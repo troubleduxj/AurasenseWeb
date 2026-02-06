@@ -1,0 +1,45 @@
+{
+  "name": "page-designer-enhancement-v2",
+  "version": "2.0.0",
+  "description": "页面设计器第二阶段功能增强，包括自由布局、图表组件、事件逻辑编排、表单设计器、组件市场等",
+  "status": "draft",
+  "createdAt": "2026-01-13",
+  "updatedAt": "2026-01-13",
+  "priority": "high",
+  "estimatedDuration": "22 weeks",
+  "dependencies": [
+    "page-designer-optimization",
+    "workflow-design"
+  ],
+  "tags": [
+    "low-code",
+    "page-designer",
+    "free-layout",
+    "charts",
+    "logic-orchestration",
+    "form-designer",
+    "component-market"
+  ],
+  "files": {
+    "requirements": "requirements.md",
+    "design": "design.md",
+    "tasks": "tasks.md"
+  },
+  "phases": [
+    {
+      "name": "Phase 1 - 核心功能",
+      "duration": "7 weeks",
+      "tasks": ["自由布局模式", "图表组件库", "事件与逻辑编排"]
+    },
+    {
+      "name": "Phase 2 - 重要功能",
+      "duration": "7 weeks",
+      "tasks": ["高级表格组件", "表单设计器", "富文本与媒体组件"]
+    },
+    {
+      "name": "Phase 3 - 扩展功能",
+      "duration": "8 weeks",
+      "tasks": ["组件市场", "移动端适配", "版本管理", "性能优化"]
+    }
+  ]
+}

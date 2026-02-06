@@ -1,0 +1,76 @@
+{
+  "name": "cross-datasource-metadata",
+  "displayName": "跨数据源元数据管理架构",
+  "description": "引入数据视图抽象层，支持跨TDengine和PostgreSQL的字段组合查询。采用渐进式扩展策略，与现有DeviceDataModel并存。",
+  "version": "1.1.0",
+  "status": "design",
+  "createdAt": "2026-01-08",
+  "updatedAt": "2026-01-08",
+  "files": {
+    "requirements": "requirements.md",
+    "design": "design.md",
+    "tasks": "tasks.md"
+  },
+  "designDecisions": [
+    {
+      "decision": "渐进式扩展而非替换",
+      "reason": "保持与现有DeviceDataModel的兼容性，避免影响已有功能",
+      "impact": "新增DataView模块与现有模块并存"
+    },
+    {
+      "decision": "菜单位置：元数据管理 > 数据视图管理",
+      "reason": "与现有元数据管理模块保持一致的入口",
+      "impact": "用户可在同一菜单下访问简单模式和高级模式"
+    }
+  ],
+  "relatedModels": {
+    "existing": ["DeviceDataModel", "DeviceField", "DeviceFieldMapping"],
+    "new": ["DataView", "ViewFieldMapping"]
+  },
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "数据模型设计与实现",
+      "estimatedDays": 3,
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "phase-2",
+      "name": "查询引擎核心功能",
+      "estimatedDays": 5,
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "phase-3",
+      "name": "API接口实现",
+      "estimatedDays": 2,
+      "priority": "high",
+      "status": "pending"
+    },
+    {
+      "id": "phase-4",
+      "name": "前端视图配置界面",
+      "estimatedDays": 3,
+      "priority": "medium",
+      "status": "pending"
+    },
+    {
+      "id": "phase-5",
+      "name": "缓存与性能优化",
+      "estimatedDays": 2,
+      "priority": "medium",
+      "status": "pending"
+    },
+    {
+      "id": "phase-6",
+      "name": "计算字段引擎增强",
+      "estimatedDays": 3,
+      "priority": "low",
+      "status": "pending"
+    }
+  ],
+  "totalEstimatedDays": 18,
+  "tags": ["architecture", "data-view", "cross-datasource", "metadata", "incremental-extension"]
+}

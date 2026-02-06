@@ -1,0 +1,299 @@
+# -*- coding: utf-8 -*-
+"""
+数据视图查询 API
+
+提供数据视图的查询接口
+"""
+
+import time
+from typing import Optional, Dict, Any
+from fastapi import APIRouter, Depends, Request, Query, Path, Body
+
+from app.models.admin import User
+from app.core.dependency import DependAuth
+from app.core.response_formatter_v2 import create_formatter
+from app.services.data_view import data_view_query_engine
+from app.log import logger
+
+from .schemas import (
+    DataViewQueryParams,
+    DataViewQueryResponse,
+    BatchQueryParams,
+    BatchQueryResponse
+)
+
+router = APIRouter()
+
+
+@router.get("/{view_code}/query", summary="查询数据视图")
+async def query_data_view(
+    request: Request,
+    view_code: str = Path(..., description="视图编码"),
+    device_code: str = Query(..., description="设备编码"),
+    use_cache: Optional[bool] = Query(None, description="是否使用缓存"),
+    current_user: User = DependAuth
+):
+    """
+    查询数据视图
+    
+    **功能说明**:
+    - 根据视图定义查询跨数据源数据
+    - 自动合并 TDengine 和 PostgreSQL 数据
+    - 执行计算字段
+    - 支持缓存
+    
+    **返回示例**:
+    ```json
+    {
+      "code": 200,
+      "data": {
+        "data": {
+          "temperature": 25.5,
+          "humidity": 60.2,
+          "device_name": "焊接机器人-001",
+          "health_score": 95
+        },
+        "from_cache": false,
+        "execution_time_ms": 45,
+        "view_info": {
+          "view_code": "welding_station_view",
+          "view_name": "焊接工作站综合视图",
+          "view_type": "composite"
+        }
+      }
+    }
+    ```
+    """
+    formatter = create_formatter(request)
+    
+    try:
+        logger.info(f"[DataViewAPI] 查询视图: view={view_code}, device={device_code}")
+        
+        result = await data_view_query_engine.query(
+            view_code=view_code,
+            device_code=device_code,
+            use_cache=use_cache
+        )
+        
+        return formatter.success(
+            data=result,
+            message="查询成功"
+        )
+        
+    except ValueError as e:
+        logger.warning(f"[DataViewAPI] 查询参数错误: {e}")
+        return formatter.error(
+            message=str(e),
+            code=400,
+            error_type="ValidationError"
+        )
+    except Exception as e:
+        logger.error(f"[DataViewAPI] 查询异常: {e}", exc_info=True)
+        return formatter.internal_error(f"查询数据视图失败: {str(e)}")
+
+
+@router.post("/{view_code}/query", summary="查询数据视图（POST）")
+async def query_data_view_post(
+    request: Request,
+    view_code: str = Path(..., description="视图编码"),
+    params: DataViewQueryParams = Body(...),
+    current_user: User = DependAuth
+):
+    """
+    查询数据视图（POST 方式）
+    
+    **功能说明**:
+    - 支持传递复杂的查询参数
+    - 适用于需要额外参数的场景
+    
+    **请求体示例**:
+    ```json
+    {
+      "device_code": "DEV001",
+      "params": {
+        "start_time": "2026-01-01T00:00:00",
+        "end_time": "2026-01-08T00:00:00"
+      },
+      "use_cache": true
+    }
+    ```
+    """
+    formatter = create_formatter(request)
+    
+    try:
+        logger.info(f"[DataViewAPI] POST查询视图: view={view_code}, device={params.device_code}")
+        
+        result = await data_view_query_engine.query(
+            view_code=view_code,
+            device_code=params.device_code,
+            params=params.params,
+            use_cache=params.use_cache
+        )
+        
+        return formatter.success(
+            data=result,
+            message="查询成功"
+        )
+        
+    except ValueError as e:
+        logger.warning(f"[DataViewAPI] 查询参数错误: {e}")
+        return formatter.error(
+            message=str(e),
+            code=400,
+            error_type="ValidationError"
+        )
+    except Exception as e:
+        logger.error(f"[DataViewAPI] 查询异常: {e}", exc_info=True)
+        return formatter.internal_error(f"查询数据视图失败: {str(e)}")
+
+
+@router.post("/{view_code}/batch-query", summary="批量查询数据视图")
+async def batch_query_data_view(
+    request: Request,
+    view_code: str = Path(..., description="视图编码"),
+    params: BatchQueryParams = Body(...),
+    current_user: User = DependAuth
+):
+    """
+    批量查询多个设备的数据视图
+    
+    **功能说明**:
+    - 一次查询多个设备的数据
+    - 并行执行，提高效率
+    - 返回每个设备的查询结果
+    
+    **请求体示例**:
+    ```json
+    {
+      "device_codes": ["DEV001", "DEV002", "DEV003"],
+      "params": {},
+      "use_cache": true
+    }
+    ```
+    
+    **返回示例**:
+    ```json
+    {
+      "code": 200,
+      "data": {
+        "results": {
+          "DEV001": {"data": {...}, "from_cache": false},
+          "DEV002": {"data": {...}, "from_cache": true},
+          "DEV003": {"error": "设备不存在"}
+        },
+        "total_devices": 3,
+        "success_count": 2,
+        "failed_count": 1,
+        "execution_time_ms": 120
+      }
+    }
+    ```
+    """
+    formatter = create_formatter(request)
+    
+    try:
+        start_time = time.time()
+        
+        logger.info(f"[DataViewAPI] 批量查询视图: view={view_code}, devices={len(params.device_codes)}")
+        
+        results = await data_view_query_engine.batch_query(
+            view_code=view_code,
+            device_codes=params.device_codes,
+            params=params.params,
+            use_cache=params.use_cache
+        )
+        
+        # 统计成功/失败数量
+        success_count = sum(1 for r in results.values() if 'error' not in r)
+        failed_count = len(results) - success_count
+        
+        execution_time_ms = int((time.time() - start_time) * 1000)
+        
+        return formatter.success(
+            data={
+                "results": results,
+                "total_devices": len(params.device_codes),
+                "success_count": success_count,
+                "failed_count": failed_count,
+                "execution_time_ms": execution_time_ms
+            },
+            message=f"批量查询完成，成功 {success_count} 个，失败 {failed_count} 个"
+        )
+        
+    except ValueError as e:
+        logger.warning(f"[DataViewAPI] 批量查询参数错误: {e}")
+        return formatter.error(
+            message=str(e),
+            code=400,
+            error_type="ValidationError"
+        )
+    except Exception as e:
+        logger.error(f"[DataViewAPI] 批量查询异常: {e}", exc_info=True)
+        return formatter.internal_error(f"批量查询数据视图失败: {str(e)}")
+
+
+@router.delete("/{view_code}/cache", summary="清除视图缓存")
+async def clear_view_cache(
+    request: Request,
+    view_code: str = Path(..., description="视图编码"),
+    device_code: Optional[str] = Query(None, description="设备编码（不传则清除该视图所有缓存）"),
+    current_user: User = DependAuth
+):
+    """
+    清除数据视图缓存
+    
+    **功能说明**:
+    - 清除指定视图的缓存
+    - 可以指定设备编码只清除特定设备的缓存
+    - 不指定设备编码则清除该视图的所有缓存
+    """
+    formatter = create_formatter(request)
+    
+    try:
+        logger.info(f"[DataViewAPI] 清除缓存: view={view_code}, device={device_code}")
+        
+        await data_view_query_engine.invalidate_cache(view_code, device_code)
+        
+        return formatter.success(
+            data={
+                "view_code": view_code,
+                "device_code": device_code,
+                "cleared": True
+            },
+            message="缓存清除成功"
+        )
+        
+    except Exception as e:
+        logger.error(f"[DataViewAPI] 清除缓存异常: {e}", exc_info=True)
+        return formatter.internal_error(f"清除缓存失败: {str(e)}")
+
+
+@router.get("/{view_code}/cache/stats", summary="获取视图缓存统计")
+async def get_cache_stats(
+    request: Request,
+    view_code: str = Path(..., description="视图编码"),
+    current_user: User = DependAuth
+):
+    """
+    获取数据视图缓存统计信息
+    
+    **功能说明**:
+    - 查看缓存命中情况
+    - 监控缓存使用状态
+    """
+    formatter = create_formatter(request)
+    
+    try:
+        stats = data_view_query_engine._cache.get_stats()
+        
+        return formatter.success(
+            data={
+                "view_code": view_code,
+                "cache_stats": stats
+            },
+            message="获取缓存统计成功"
+        )
+        
+    except Exception as e:
+        logger.error(f"[DataViewAPI] 获取缓存统计异常: {e}", exc_info=True)
+        return formatter.internal_error(f"获取缓存统计失败: {str(e)}")
