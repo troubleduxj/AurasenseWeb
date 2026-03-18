@@ -821,17 +821,26 @@ onMounted(async () => {
   gap: 24px;
 }
 
-/* 欢迎卡片 */
+/* 欢迎卡片 - 采用简洁的卡片式设计，与页面整体风格统一 */
 .welcome-card {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
+  background: var(--card);
   border-radius: 16px;
-  overflow: visible;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  min-height: 180px;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  min-height: 160px;
   position: relative;
-  z-index: 1;
   margin-bottom: 24px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.welcome-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, #1890ff 0%, #40a9ff 100%);
 }
 
 .welcome-content {
@@ -841,7 +850,7 @@ onMounted(async () => {
   align-items: center;
   flex-wrap: wrap;
   gap: 24px;
-  min-height: 116px;
+  min-height: 96px;
 }
 
 .user-info {
@@ -855,11 +864,11 @@ onMounted(async () => {
 }
 
 .user-avatar {
-  width: 80px;
-  height: 80px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  border: 4px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  border: 3px solid #e6f7ff;
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.15);
 }
 
 .status-indicator {
@@ -887,15 +896,15 @@ onMounted(async () => {
 }
 
 .user-details h1.welcome-title {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   margin: 0 0 8px 0;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  color: #262626;
 }
 
 .welcome-subtitle {
-  font-size: 16px;
-  opacity: 0.9;
+  font-size: 15px;
+  color: #595959;
   margin: 0;
 }
 
@@ -918,7 +927,7 @@ onMounted(async () => {
   }
 
   .welcome-card {
-    min-height: 220px;
+    min-height: auto;
   }
 }
 
@@ -929,24 +938,21 @@ onMounted(async () => {
 }
 
 .quick-actions .n-button {
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.1);
-  color: white;
-  font-weight: 600;
+  border: 1px solid #d9d9d9;
+  background: #f5f5f5;
+  color: #595959;
+  font-weight: 500;
   transition: all 0.3s ease;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .quick-actions .n-button:hover {
-  background: rgba(255, 165, 0, 0.8);
-  border-color: rgba(255, 165, 0, 0.9);
+  background: #1890ff;
+  border-color: #1890ff;
   color: white;
   transform: translateY(-2px);
-}
-
-.quick-actions .n-button {
-  border-radius: 12px;
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
 }
 
 /* 统计数据区域 */
@@ -1512,8 +1518,17 @@ onMounted(async () => {
   border-color: var(--border);
 }
 
+.dark .welcome-card::before {
+  background: linear-gradient(90deg, #1890ff 0%, #40a9ff 100%);
+}
+
 .dark .welcome-content {
   color: var(--card-foreground);
+}
+
+.dark .user-avatar {
+  border-color: rgba(24, 144, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.2);
 }
 
 .dark .user-details h1.welcome-title {
@@ -1522,6 +1537,18 @@ onMounted(async () => {
 
 .dark .user-details .welcome-subtitle {
   color: var(--muted-foreground);
+}
+
+.dark .quick-actions .n-button {
+  background: var(--muted);
+  border-color: var(--border);
+  color: var(--muted-foreground);
+}
+
+.dark .quick-actions .n-button:hover {
+  background: #1890ff;
+  border-color: #1890ff;
+  color: white;
 }
 
 .dark .section-title {
