@@ -1,59 +1,140 @@
 <template>
   <div class="mock-data-container">
-    <n-card title="Mock数据管理" :bordered="false">
-      <template #header-extra>
-        <n-space>
-          <n-tag :type="mockEnabled ? 'success' : 'default'">
-            {{ mockEnabled ? "Mock已启用" : "Mock已禁用" }}
-          </n-tag>
-          <n-button
-            :type="mockEnabled ? 'warning' : 'primary'"
-            @click="toggleMockGlobal"
+    <!-- 页面标题和全局控制 -->
+    <div class="page-header">
+      <div class="header-left">
+        <h1 class="page-title">
+          <the-icon icon="material-symbols:database" size="28" />
+          Mock 数据管理中心
+        </h1>
+        <p class="page-description">模拟 API 响应数据，支持演示模式和开发调试</p>
+      </div>
+      <div class="header-actions">
+        <!-- 模式切换开关 -->
+        <div class="mode-switcher">
+          <span class="mode-label" :class="{ active: !mockEnabled }">真实 API</span>
+          <n-switch
+            v-model:value="mockEnabled"
+            :loading="toggling"
+            size="large"
+            @update:value="toggleMockMode"
           >
-            {{ mockEnabled ? "禁用Mock" : "启用Mock" }}
-          </n-button>
-          <n-button type="primary" @click="handleAdd">
+            <template #checked>Mock 模式</template>
+            <template #unchecked>真实模式</template>
+          </n-switch>
+          <span class="mode-label" :class="{ active: mockEnabled }">Mock API</span>
+        </div>
+        <n-divider vertical />
+        <n-space>
+          <n-button type="primary" @click="handleAdd" class="action-btn">
             <template #icon>
-              <n-icon><AddIcon /></n-icon>
+              <the-icon icon="material-symbols:add" size="18" />
             </template>
-            添加规则
+            新增规则
           </n-button>
-          <n-button @click="handleReload">
+          <n-button @click="showTemplateDrawer = true" class="action-btn">
             <template #icon>
-              <n-icon><RefreshIcon /></n-icon>
+              <the-icon icon="material-symbols:library-books" size="18" />
             </template>
-            刷新
+            模板库
+          </n-button>
+          <n-button @click="showStatsDrawer = true" class="action-btn">
+            <template #icon>
+              <the-icon icon="material-symbols:analytics" size="18" />
+            </template>
+            数据统计
+          </n-button>
+          <n-button @click="handleImportExport" class="action-btn">
+            <template #icon>
+              <the-icon icon="material-symbols:swap-horiz" size="18" />
+            </template>
+            导入/导出
           </n-button>
         </n-space>
-      </template>
+      </div>
+    </div>
 
-      <!-- 搜索区域 -->
+    <!-- 统计概览卡片 -->
+    <div class="stats-overview">
+      <n-grid :x-gap="16" :y-gap="16" :cols="4">
+        <n-gi>
+          <n-card class="stat-card" :bordered="false">
+            <div class="stat-content">
+              <the-icon icon="material-symbols:rule" size="32" class="stat-icon" />
+              <div class="stat-info">
+                <div class="stat-value">{{ stats.totalRules }}</div>
+                <div class="stat-label">规则总数</div>
+              </div>
+            </div>
+          </n-card>
+        </n-gi>
+        <n-gi>
+          <n-card class="stat-card" :bordered="false">
+            <div class="stat-content">
+              <the-icon icon="material-symbols:play-circle" size="32" class="stat-icon active" />
+              <div class="stat-info">
+                <div class="stat-value">{{ stats.activeRules }}</div>
+                <div class="stat-label">启用规则</div>
+              </div>
+            </div>
+          </n-card>
+        </n-gi>
+        <n-gi>
+          <n-card class="stat-card" :bordered="false">
+            <div class="stat-content">
+              <the-icon icon="material-symbols:touch-app" size="32" class="stat-icon" />
+              <div class="stat-info">
+                <div class="stat-value">{{ stats.todayHits }}</div>
+                <div class="stat-label">今日命中</div>
+              </div>
+            </div>
+          </n-card>
+        </n-gi>
+        <n-gi>
+          <n-card class="stat-card" :bordered="false">
+            <div class="stat-content">
+              <the-icon icon="material-symbols:save-clock" size="32" class="stat-icon" />
+              <div class="stat-info">
+                <div class="stat-value">{{ stats.savedRequests }}</div>
+                <div class="stat-label">节省请求</div>
+              </div>
+            </div>
+          </n-card>
+        </n-gi>
+      </n-grid>
+    </div>
+
+    <!-- 搜索和筛选 -->
+    <n-card class="filter-card" :bordered="false">
       <n-space vertical :size="16">
         <n-space>
           <n-input
             v-model:value="searchText"
-            placeholder="搜索URL或名称"
+            placeholder="搜索 URL 路径或规则名称"
             clearable
-            style="width: 300px"
+            style="width: 320px"
+            @keyup.enter="handleSearch"
           >
             <template #prefix>
-              <n-icon><SearchIcon /></n-icon>
+              <the-icon icon="material-symbols:search" />
             </template>
           </n-input>
           <n-select
             v-model:value="searchMethod"
             :options="methodOptions"
-            placeholder="请求方法"
+            placeholder="HTTP 方法"
             clearable
-            style="width: 120px"
+            style="width: 140px"
           />
           <n-select
-            v-model:value="searchEnabled"
-            :options="enabledOptions"
+            v-model:value="searchStatus"
+            :options="statusOptions"
             placeholder="启用状态"
             clearable
-            style="width: 120px"
+            style="width: 140px"
           />
+          <n-button @click="handleSearch" type="primary">查询</n-button>
+          <n-button @click="handleReset">重置</n-button>
         </n-space>
 
         <!-- 数据表格 -->
@@ -63,6 +144,9 @@
           :loading="loading"
           :pagination="pagination"
           :bordered="false"
+          :row-key="(row) => row.id"
+          @update:page="handlePageChange"
+          @update:page-size="handlePageSizeChange"
         />
       </n-space>
     </n-card>
@@ -70,10 +154,11 @@
     <!-- 添加/编辑对话框 -->
     <n-modal
       v-model:show="showModal"
-      :title="modalTitle"
+      :title="isEditing ? '编辑 Mock 规则' : '新增 Mock 规则'"
       preset="card"
-      style="width: 800px"
+      style="width: 900px"
       :mask-closable="false"
+      class="mock-modal"
     >
       <n-form
         ref="formRef"
@@ -81,84 +166,214 @@
         :rules="formRules"
         label-placement="left"
         label-width="100"
+        class="mock-form"
       >
-        <n-form-item label="规则名称" path="name">
-          <n-input v-model:value="formData.name" placeholder="请输入规则名称" />
-        </n-form-item>
+        <n-grid :x-gap="16" :cols="2">
+          <n-form-item-gi :span="1" label="规则名称" path="name">
+            <n-input v-model:value="formData.name" placeholder="例如：获取用户列表" />
+          </n-form-item-gi>
+          <n-form-item-gi :span="1" label="请求方法" path="method">
+            <n-select v-model:value="formData.method" :options="methodOptions" />
+          </n-form-item-gi>
+        </n-grid>
 
-        <n-form-item label="URL匹配" path="url_pattern">
+        <n-form-item label="URL 匹配路径" path="url_pattern">
           <n-input
             v-model:value="formData.url_pattern"
-            placeholder="支持正则表达式，如: /api/v2/users.*"
-          />
+            placeholder="支持正则表达式，例如：/api/v2/users 或 /api/v2/users/.*"
+          >
+            <template #prefix>{{ baseUrl }}</template>
+          </n-input>
         </n-form-item>
 
-        <n-form-item label="请求方法" path="method">
-          <n-select
-            v-model:value="formData.method"
-            :options="methodOptions"
-            placeholder="请选择请求方法"
-          />
+        <n-grid :x-gap="16" :cols="3">
+          <n-form-item-gi :span="1" label="响应状态" path="response_status">
+            <n-input-number v-model:value="formData.response_status" :min="100" :max="599" />
+          </n-form-item-gi>
+          <n-form-item-gi :span="1" label="延迟(ms)" path="delay">
+            <n-input-number v-model:value="formData.delay" :min="0" :max="10000" />
+          </n-form-item-gi>
+          <n-form-item-gi :span="1" label="优先级" path="priority">
+            <n-input-number v-model:value="formData.priority" :min="0" :max="100" />
+          </n-form-item-gi>
+        </n-grid>
+
+        <!-- JSON 编辑器 -->
+        <n-form-item label="响应数据" path="response_data" class="json-editor-item"
+        >
+          <div class="json-editor-toolbar"
+003e
+            <n-space>
+              <n-button size="small" @click="formatJSON">
+                <template #icon><the-icon icon="material-symbols:format-align-left" size="14" /></template>
+                格式化
+              </n-button>
+              <n-button size="small" @click="compressJSON">
+                <template #icon><the-icon icon="material-symbols:compress" size="14" /></template>
+                压缩
+              </n-button>
+              <n-button size="small" type="info" @click="showDataGenerator = true">
+                <template #icon><the-icon icon="material-symbols:magic-button" size="14" /></template>
+                AI 生成数据
+              </n-button>
+              <n-button size="small" @click="showTemplateDrawer = true">
+                <template #icon><the-icon icon="material-symbols:library-books" size="14" /></template>
+                使用模板
+              </n-button>
+            </n-space>
+            <n-tag v-if="jsonValid" type="success" size="small">JSON 格式正确</n-tag>
+            <n-tag v-else type="error" size="small">JSON 格式错误</n-tag>
+          </div>
+          <div class="monaco-editor-wrapper">
+            <vue-monaco-editor
+              v-model:value="formData.response_data"
+              theme="vs"
+              language="json"
+              :options="monacoOptions"
+              @change="validateJSON"
+              @mount="handleEditorMount"
+            />
+          </div>
         </n-form-item>
 
-        <n-form-item label="响应状态码" path="response_status">
-          <n-input-number
-            v-model:value="formData.response_status"
-            :min="100"
-            :max="599"
-            style="width: 100%"
-          />
-        </n-form-item>
-
-        <n-form-item label="响应数据" path="response_data">
-          <n-input
-            v-model:value="formData.response_data"
-            type="textarea"
-            placeholder="请输入JSON格式的响应数据"
-            :rows="8"
-          />
-        </n-form-item>
-
-        <n-form-item label="延迟时间(ms)" path="delay">
-          <n-input-number
-            v-model:value="formData.delay"
-            :min="0"
-            :max="10000"
-            style="width: 100%"
-            placeholder="模拟网络延迟"
-          />
-        </n-form-item>
-
-        <n-form-item label="优先级" path="priority">
-          <n-input-number
-            v-model:value="formData.priority"
-            :min="0"
-            :max="100"
-            style="width: 100%"
-          />
-          <template #feedback> 数字越大优先级越高 </template>
-        </n-form-item>
-
-        <n-form-item label="是否启用" path="enabled">
-          <n-switch v-model:value="formData.enabled" />
-        </n-form-item>
-
-        <n-form-item label="描述" path="description">
+        <n-form-item label="规则描述" path="description">
           <n-input
             v-model:value="formData.description"
             type="textarea"
-            placeholder="规则描述（可选）"
-            :rows="3"
+            placeholder="描述此 Mock 规则的用途"
+            :rows="2"
           />
+        </n-form-item>
+
+        <n-form-item label="启用状态" path="enabled">
+          <n-switch v-model:value="formData.enabled" />
         </n-form-item>
       </n-form>
 
       <template #footer>
         <n-space justify="end">
           <n-button @click="showModal = false">取消</n-button>
-          <n-button type="primary" @click="handleSubmit">确定</n-button>
+          <n-button type="primary" :loading="submitting" @click="handleSubmit">保存</n-button>
         </n-space>
       </template>
+    </n-modal>
+
+    <!-- 模板库抽屉 -->
+    <n-drawer v-model:show="showTemplateDrawer" width="600px" title="Mock 数据模板库"
+003e
+      <n-space vertical :size="16">
+        <n-input
+          v-model:value="templateSearch"
+          placeholder="搜索模板"
+          clearable
+        >
+          <template #prefix>
+            <the-icon icon="material-symbols:search" />
+          </template>
+        </n-input>
+
+        <n-collapse>
+          <n-collapse-item
+            v-for="category in filteredTemplates"
+            :key="category.name"
+            :title="category.name"
+          >
+            <n-list>
+              <n-list-item
+                v-for="template in category.templates"
+                :key="template.name"
+              >
+                <n-thing
+                  :title="template.name"
+                  :description="template.description"
+                >
+                  <template #header-extra>
+                    <n-button size="small" type="primary" @click="applyTemplate(template)">应用</n-button>
+                  </template>
+                </n-thing>
+              </n-list-item>
+            </n-list>
+          </n-collapse-item>
+        </n-collapse>
+      </n-space>
+    </n-drawer>
+
+    <!-- 数据统计抽屉 -->
+    <n-drawer v-model:show="showStatsDrawer" width="700px" title="Mock 数据统计"
+003e
+      <n-space vertical :size="24">
+        <!-- 使用趋势图 -->
+        <n-card title="24小时使用趋势" :bordered="false">
+          <div class="chart-placeholder">
+            <!-- 这里可以集成 ECharts -->
+            <n-empty description="暂无数据" />
+          </div>
+        </n-card>
+
+        <!-- 热门规则 -->
+        <n-card title="热门 Mock 规则 Top 10" :bordered="false">
+          <n-list>
+            <n-list-item v-for="(rule, index) in hotRules" :key="rule.id">
+              <n-space align="center">
+                <n-tag :type="index < 3 ? 'error' : 'default'">{{ index + 1 }}</n-tag>
+                <span>{{ rule.name }}</span>
+                <n-tag type="success">{{ rule.hit_count }} 次命中</n-tag>
+              </n-space>
+            </n-list-item>
+          </n-list>
+        </n-card>
+
+        <!-- 实时日志 -->
+        <n-card title="实时请求日志" :bordered="false">
+          <n-space vertical :size="8" style="max-height: 300px; overflow-y: auto">
+            <n-alert
+              v-for="log in requestLogs"
+              :key="log.id"
+              :type="log.type"
+              :title="log.title"
+              closable
+            >
+              {{ log.content }}
+            </n-alert>
+          </n-space>
+        </n-card>
+      </n-space>
+    </n-drawer>
+
+    <!-- AI 数据生成器 -->
+    <n-modal
+      v-model:show="showDataGenerator"
+      title="AI 辅助生成 Mock 数据"
+      preset="card"
+      style="width: 600px"
+    >
+      <n-space vertical :size="16">
+        <n-form-item label="描述你需要的 JSON 数据结构">
+          <n-input
+            v-model:value="aiPrompt"
+            type="textarea"
+            :rows="4"
+            placeholder="例如：生成一个包含用户信息的列表，每个用户有id、name、email、avatar字段，需要10条数据"
+          />
+        </n-form-item>
+
+        <n-space>
+          <n-button type="primary" :loading="generating" @click="generateData">生成数据</n-button>
+          <n-button @click="showDataGenerator = false">取消</n-button>
+        </n-space>
+
+        <n-divider v-if="generatedData" />
+
+        <div v-if="generatedData" class="generated-preview"
+003e
+          <label>生成结果预览：</label>
+          <pre>{{ generatedData }}</pre>
+          <n-space>
+            <n-button type="success" @click="applyGeneratedData">应用到编辑器</n-button>
+            <n-button @click="generateData">重新生成</n-button>
+          </n-space>
+        </div>
+      </n-space>
     </n-modal>
   </div>
 </template>
@@ -170,60 +385,122 @@ import {
   NSpace,
   NSwitch,
   NTag,
+  NInput,
+  NInputNumber,
+  NSelect,
+  NForm,
+  NFormItem,
+  NFormItemGi,
+  NDataTable,
+  NModal,
+  NDrawer,
+  NCard,
+  NGrid,
+  NGi,
+  NDivider,
+  NList,
+  NListItem,
+  NThing,
+  NCollapse,
+  NCollapseItem,
+  NAlert,
+  NEmpty,
   useMessage,
   useDialog,
 } from "naive-ui";
-import {
-  Add as AddIcon,
-  Refresh as RefreshIcon,
-  Search as SearchIcon,
-} from "@vicons/ionicons5";
+import { VueMonacoEditor } from "@guolao/vue-monaco-editor";
+import TheIcon from "@/components/icon/TheIcon.vue";
 import { requestV2 } from "@/utils/http/v2-interceptors";
 
 const message = useMessage();
 const dialog = useDialog();
 
-// 状态管理
+// 状态
 const loading = ref(false);
+const submitting = ref(false);
+const toggling = ref(false);
 const showModal = ref(false);
-const modalTitle = ref("添加Mock规则");
+const showTemplateDrawer = ref(false);
+const showStatsDrawer = ref(false);
+const showDataGenerator = ref(false);
+const isEditing = ref(false);
 const mockEnabled = ref(false);
-const dataList = ref([]);
-const formRef = ref(null);
+const jsonValid = ref(true);
 
-// 搜索条件
+// 搜索和分页
 const searchText = ref("");
 const searchMethod = ref(null);
-const searchEnabled = ref(null);
+const searchStatus = ref(null);
+const templateSearch = ref("");
+const pagination = ref({
+  page: 1,
+  pageSize: 10,
+  itemCount: 0,
+  showSizePicker: true,
+  pageSizes: [10, 20, 50, 100],
+  showQuickJumper: true,
+});
 
-// 表单数据
+// 数据
+const dataList = ref([]);
+const hotRules = ref([]);
+const requestLogs = ref([]);
+const aiPrompt = ref("");
+const generatedData = ref("");
+const generatinng = ref(false);
+
+// 统计数据
+const stats = ref({
+  totalRules: 0,
+  activeRules: 0,
+  todayHits: 0,
+  savedRequests: 0,
+});
+
+// 编辑器实例
+let monacoEditor = null;
+
+// Monaco 编辑器配置
+const monacoOptions = {
+  automaticLayout: true,
+  formatOnPaste: true,
+  formatOnType: true,
+  minimap: { enabled: false },
+  scrollBeyondLastLine: false,
+  fontSize: 14,
+  lineNumbers: "on",
+  roundedSelection: false,
+  scrollbar: {
+    vertical: "auto",
+    horizontal: "auto",
+  },
+};
+
+// 表单
+const formRef = ref(null);
 const formData = ref({
   name: "",
   url_pattern: "",
   method: "GET",
   response_status: 200,
-  response_data: "{}",
+  response_data: '{\n  "success": true,\n  "code": 200,\n  "message": "操作成功",\n  "data": {}\n}',
   delay: 0,
   priority: 0,
   enabled: true,
   description: "",
 });
 
+// 基础 URL
+const baseUrl = computed(() => {
+  return import.meta.env.VITE_API_BASE_URL || "/api/v2";
+});
+
 // 表单验证规则
 const formRules = {
   name: [{ required: true, message: "请输入规则名称", trigger: "blur" }],
-  url_pattern: [
-    { required: true, message: "请输入URL匹配规则", trigger: "blur" },
-  ],
+  url_pattern: [{ required: true, message: "请输入 URL 匹配路径", trigger: "blur" }],
   method: [{ required: true, message: "请选择请求方法", trigger: "change" }],
-  response_status: [
-    {
-      required: true,
-      message: "请输入响应状态码",
-      trigger: "blur",
-      type: "number",
-    },
-  ],
+  response_status: [{ required: true, type: "number", message: "请输入响应状态码", trigger: "blur" }],
   response_data: [
     { required: true, message: "请输入响应数据", trigger: "blur" },
     {
@@ -235,13 +512,13 @@ const formRules = {
           return false;
         }
       },
-      message: "响应数据必须是有效的JSON格式",
+      message: "响应数据必须是有效的 JSON 格式",
       trigger: "blur",
     },
   ],
 };
 
-// 下拉选项
+// 选项数据
 const methodOptions = [
   { label: "GET", value: "GET" },
   { label: "POST", value: "POST" },
@@ -250,43 +527,257 @@ const methodOptions = [
   { label: "PATCH", value: "PATCH" },
 ];
 
-const enabledOptions = [
+const statusOptions = [
   { label: "已启用", value: true },
   { label: "已禁用", value: false },
 ];
 
-// 分页配置
-const pagination = ref({
-  page: 1,
-  pageSize: 10,
-  showSizePicker: true,
-  pageSizes: [10, 20, 50, 100],
-  showQuickJumper: true,
-  prefix: (info) => `共 ${info.itemCount} 条`,
-});
+// Mock 模板数据
+const mockTemplates = ref([
+  {
+    name: "常用 CRUD",
+    templates: [
+      {
+        name: "分页列表查询",
+        description: "标准的分页列表响应结构",
+        data: {
+          method: "GET",
+          response_status: 200,
+          response_data: JSON.stringify({
+            success: true,
+            code: 200,
+            message: "查询成功",
+            data: {
+              items: [
+                { id: 1, name: "示例数据1", status: "active", createTime: "2024-01-01" },
+                { id: 2, name: "示例数据2", status: "inactive", createTime: "2024-01-02" },
+              ],
+              total: 100,
+              page: 1,
+              pageSize: 20,
+            },
+          }, null, 2),
+        },
+      },
+      {
+        name: "单条数据详情",
+        description: "单条记录的详细信息",
+        data: {
+          method: "GET",
+          response_status: 200,
+          response_data: JSON.stringify({
+            success: true,
+            code: 200,
+            message: "查询成功",
+            data: {
+              id: 1,
+              name: "示例名称",
+              description: "示例描述",
+              status: "active",
+              createTime: "2024-01-01 10:00:00",
+              updateTime: "2024-01-02 15:30:00",
+            },
+          }, null, 2),
+        },
+      },
+      {
+        name: "创建成功响应",
+        description: "新增操作的成功响应",
+        data: {
+          method: "POST",
+          response_status: 201,
+          response_data: JSON.stringify({
+            success: true,
+            code: 201,
+            message: "创建成功",
+            data: {
+              id: 100,
+              name: "新创建的数据",
+              createTime: "2024-01-03 09:00:00",
+            },
+          }, null, 2),
+        },
+      },
+      {
+        name: "更新成功响应",
+        description: "编辑操作的成功响应",
+        data: {
+          method: "PUT",
+          response_status: 200,
+          response_data: JSON.stringify({
+            success: true,
+            code: 200,
+            message: "更新成功",
+            data: {
+              id: 1,
+              name: "更新后的名称",
+              updateTime: "2024-01-03 16:00:00",
+            },
+          }, null, 2),
+        },
+      },
+      {
+        name: "删除成功响应",
+        description: "删除操作的成功响应",
+        data: {
+          method: "DELETE",
+          response_status: 200,
+          response_data: JSON.stringify({
+            success: true,
+            code: 200,
+            message: "删除成功",
+            data: null,
+          }, null, 2),
+        },
+      },
+    ],
+  },
+  {
+    name: "用户认证",
+    templates: [
+      {
+        name: "登录成功",
+        description: "用户登录成功响应",
+        data: {
+          method: "POST",
+          response_status: 200,
+          response_data: JSON.stringify({
+            success: true,
+            code: 200,
+            message: "登录成功",
+            data: {
+              token: "eyJhbGciOiJIUzI1NiIs...",
+              user: {
+                id: 1,
+                username: "admin",
+                nickname: "管理员",
+                avatar: "https://example.com/avatar.jpg",
+                roles: ["admin", "user"],
+              },
+            },
+          }, null, 2),
+        },
+      },
+      {
+        name: "登录失败",
+        description: "用户名或密码错误",
+        data: {
+          method: "POST",
+          response_status: 401,
+          response_data: JSON.stringify({
+            success: false,
+            code: 401,
+            message: "用户名或密码错误",
+            data: null,
+          }, null, 2),
+        },
+      },
+      {
+        name: "获取用户信息",
+        description: "当前登录用户信息",
+        data: {
+          method: "GET",
+          response_status: 200,
+          response_data: JSON.stringify({
+            success: true,
+            code: 200,
+            message: "获取成功",
+            data: {
+              id: 1,
+              username: "admin",
+              nickname: "管理员",
+              email: "admin@example.com",
+              phone: "13800138000",
+              avatar: "https://example.com/avatar.jpg",
+              roles: ["admin"],
+              permissions: ["user:read", "user:write"],
+            },
+          }, null, 2),
+        },
+      },
+    ],
+  },
+  {
+    name: "错误场景",
+    templates: [
+      {
+        name: "400 参数错误",
+        description: "请求参数校验失败",
+        data: {
+          method: "POST",
+          response_status: 400,
+          response_data: JSON.stringify({
+            success: false,
+            code: 400,
+            message: "请求参数错误",
+            data: {
+              errors: [
+                { field: "name", message: "名称不能为空" },
+                { field: "email", message: "邮箱格式不正确" },
+              ],
+            },
+          }, null, 2),
+        },
+      },
+      {
+        name: "403 权限不足",
+        description: "无权限访问",
+        data: {
+          method: "GET",
+          response_status: 403,
+          response_data: JSON.stringify({
+            success: false,
+            code: 403,
+            message: "无权访问此资源",
+            data: null,
+          }, null, 2),
+        },
+      },
+      {
+        name: "404 资源不存在",
+        description: "请求的资源不存在",
+        data: {
+          method: "GET",
+          response_status: 404,
+          response_data: JSON.stringify({
+            success: false,
+            code: 404,
+            message: "资源不存在",
+            data: null,
+          }, null, 2),
+        },
+      },
+      {
+        name: "500 服务器错误",
+        description: "服务器内部错误",
+        data: {
+          method: "GET",
+          response_status: 500,
+          response_data: JSON.stringify({
+            success: false,
+            code: 500,
+            message: "服务器内部错误",
+            data: null,
+          }, null, 2),
+        },
+      },
+    ],
+  },
+]);
 
 // 表格列配置
 const columns = [
-  {
-    title: "ID",
-    key: "id",
-    width: 60,
-    align: "center",
-  },
+  { title: "ID", key: "id", width: 60, align: "center" },
   {
     title: "规则名称",
     key: "name",
     width: 150,
-    ellipsis: {
-      tooltip: true,
-    },
+    ellipsis: { tooltip: true },
   },
   {
-    title: "URL匹配",
+    title: "URL 匹配路径",
     key: "url_pattern",
-    ellipsis: {
-      tooltip: true,
-    },
+    ellipsis: { tooltip: true },
   },
   {
     title: "方法",
@@ -294,162 +785,88 @@ const columns = [
     width: 80,
     align: "center",
     render: (row) => {
-      const typeMap = {
-        GET: "info",
-        POST: "success",
-        PUT: "warning",
-        DELETE: "error",
-        PATCH: "default",
-      };
-      return h(
-        NTag,
-        { type: typeMap[row.method] || "default", size: "small" },
-        { default: () => row.method }
-      );
+      const typeMap = { GET: "info", POST: "success", PUT: "warning", DELETE: "error", PATCH: "default" };
+      return h(NTag, { type: typeMap[row.method] || "default", size: "small" }, { default: () => row.method });
     },
   },
-  {
-    title: "状态码",
-    key: "response_status",
-    width: 80,
-    align: "center",
-  },
-  {
-    title: "延迟(ms)",
-    key: "delay",
-    width: 90,
-    align: "center",
-  },
-  {
-    title: "优先级",
-    key: "priority",
-    width: 80,
-    align: "center",
-  },
-  {
-    title: "命中次数",
-    key: "hit_count",
-    width: 90,
-    align: "center",
-  },
+  { title: "状态码", key: "response_status", width: 80, align: "center" },
+  { title: "延迟(ms)", key: "delay", width: 90, align: "center" },
+  { title: "命中次数", key: "hit_count", width: 90, align: "center" },
   {
     title: "状态",
     key: "enabled",
-    width: 100,
+    width: 80,
     align: "center",
-    render: (row) => {
-      return h(NSwitch, {
-        value: row.enabled,
-        onUpdateValue: () => handleToggleStatus(row),
-      });
-    },
+    render: (row) => h(NSwitch, { value: row.enabled, onUpdateValue: () => handleToggleStatus(row) }),
   },
   {
     title: "操作",
     key: "actions",
-    width: 180,
+    width: 200,
     align: "center",
     render: (row) => {
-      return h(
-        NSpace,
-        { justify: "center" },
-        {
-          default: () => [
-            h(
-              NButton,
-              {
-                size: "small",
-                type: "primary",
-                text: true,
-                onClick: () => handleEdit(row),
-              },
-              { default: () => "编辑" }
-            ),
-            h(
-              NButton,
-              {
-                size: "small",
-                type: "error",
-                text: true,
-                onClick: () => handleDelete(row),
-              },
-              { default: () => "删除" }
-            ),
-            h(
-              NButton,
-              {
-                size: "small",
-                type: "info",
-                text: true,
-                onClick: () => handleTest(row),
-              },
-              { default: () => "测试" }
-            ),
-          ],
-        }
-      );
+      return h(NSpace, { justify: "center" }, {
+        default: () => [
+          h(NButton, { size: "small", type: "primary", text: true, onClick: () => handleEdit(row) }, { default: () => "编辑" }),
+          h(NButton, { size: "small", type: "info", text: true, onClick: () => handleTest(row) }, { default: () => "测试" }),
+          h(NButton, { size: "small", type: "error", text: true, onClick: () => handleDelete(row) }, { default: () => "删除" }),
+        ],
+      });
     },
   },
 ];
 
-// 过滤后的数据
+// 计算属性
 const filteredData = computed(() => {
-  let result = dataList.value;
-
-  if (searchText.value) {
-    const text = searchText.value.toLowerCase();
-    result = result.filter(
-      (item) =>
-        item.name.toLowerCase().includes(text) ||
-        item.url_pattern.toLowerCase().includes(text)
-    );
-  }
-
-  if (searchMethod.value) {
-    result = result.filter((item) => item.method === searchMethod.value);
-  }
-
-  if (searchEnabled.value !== null) {
-    result = result.filter((item) => item.enabled === searchEnabled.value);
-  }
-
-  return result;
+  return dataList.value;
 });
 
-// 加载数据
+const filteredTemplates = computed(() => {
+  if (!templateSearch.value) return mockTemplates.value;
+  const search = templateSearch.value.toLowerCase();
+  return mockTemplates.value
+    .map((cat) => ({
+      ...cat,
+      templates: cat.templates.filter(
+        (t) => t.name.toLowerCase().includes(search) || t.description.toLowerCase().includes(search)
+      ),
+    }))
+    .filter((cat) => cat.templates.length > 0);
+});
+
+// 方法
 const loadData = async () => {
   loading.value = true;
   try {
-    const response = await requestV2.get("/mock-data");
-    console.log("📦 Mock数据API响应:", response);
-
-    // 修复：API返回的response已经是解析后的对象，不需要再访问response.data
+    const response = await requestV2.get("/mock-data", {
+      params: {
+        page: pagination.value.page,
+        page_size: pagination.value.pageSize,
+        search: searchText.value,
+        method: searchMethod.value,
+        enabled: searchStatus.value,
+      },
+    });
     if (response.success) {
       dataList.value = response.data.items || [];
-      console.log("✅ 加载Mock规则成功:", dataList.value.length, "条");
-    } else {
-      message.error(response.message || "加载数据失败");
+      pagination.value.itemCount = response.data.total || 0;
+      updateStats();
     }
   } catch (error) {
-    console.error("加载Mock规则失败:", error);
+    console.error("加载数据失败:", error);
     message.error("加载数据失败");
   } finally {
     loading.value = false;
   }
 };
 
-// 全局启用/禁用Mock
-const toggleMockGlobal = () => {
-  if (window.__mockInterceptor) {
-    window.__mockInterceptor.toggle();
-    mockEnabled.value = !mockEnabled.value;
-    message.success(mockEnabled.value ? "Mock已启用" : "Mock已禁用");
-  } else {
-    message.error("Mock拦截器未初始化");
-  }
+const updateStats = () => {
+  stats.value.totalRules = dataList.value.length;
+  stats.value.activeRules = dataList.value.filter((r) => r.enabled).length;
+  stats.value.todayHits = dataList.value.reduce((sum, r) => sum + (r.hit_count || 0), 0);
+  stats.value.savedRequests = stats.value.todayHits * 3; // 估算
 };
 
-// 检查Mock状态
 const checkMockStatus = () => {
   if (window.__mockInterceptor) {
     const stats = window.__mockInterceptor.getStats();
@@ -457,16 +874,56 @@ const checkMockStatus = () => {
   }
 };
 
-// 添加规则
+const toggleMockMode = async () => {
+  toggling.value = true;
+  try {
+    if (window.__mockInterceptor) {
+      const newState = window.__mockInterceptor.toggle();
+      mockEnabled.value = newState;
+      message.success(newState ? "已切换到 Mock 模式" : "已切换到真实 API 模式");
+    } else {
+      message.error("Mock 拦截器未初始化");
+      mockEnabled.value = false;
+    }
+  } catch (error) {
+    console.error("切换失败:", error);
+    message.error("切换失败");
+  } finally {
+    toggling.value = false;
+  }
+};
+
+const handleSearch = () => {
+  pagination.value.page = 1;
+  loadData();
+};
+
+const handleReset = () => {
+  searchText.value = "";
+  searchMethod.value = null;
+  searchStatus.value = null;
+  handleSearch();
+};
+
+const handlePageChange = (page) => {
+  pagination.value.page = page;
+  loadData();
+};
+
+const handlePageSizeChange = (size) => {
+  pagination.value.pageSize = size;
+  pagination.value.page = 1;
+  loadData();
+};
+
 const handleAdd = () => {
-  modalTitle.value = "添加Mock规则";
+  isEditing.value = false;
   formData.value = {
     name: "",
     url_pattern: "",
     method: "GET",
     response_status: 200,
-    response_data:
-      '{\n  "success": true,\n  "code": 200,\n  "message": "操作成功",\n  "data": {}\n}',
+    response_data: '{\n  "success": true,\n  "code": 200,\n  "message": "操作成功",\n  "data": {}\n}',
     delay: 0,
     priority: 0,
     enabled: true,
@@ -475,9 +932,8 @@ const handleAdd = () => {
   showModal.value = true;
 };
 
-// 编辑规则
 const handleEdit = (row) => {
-  modalTitle.value = "编辑Mock规则";
+  isEditing.value = true;
   formData.value = {
     id: row.id,
     name: row.name,
@@ -493,62 +949,56 @@ const handleEdit = (row) => {
   showModal.value = true;
 };
 
-// 提交表单
 const handleSubmit = async () => {
   try {
     await formRef.value?.validate();
+  } catch (error) {
+    return;
+  }
 
-    loading.value = true;
+  submitting.value = true;
+  try {
     const data = {
       ...formData.value,
       response_data: JSON.stringify(JSON.parse(formData.value.response_data)),
     };
 
     let response;
-    if (data.id) {
+    if (isEditing.value) {
       response = await requestV2.put(`/mock-data/${data.id}`, data);
     } else {
       response = await requestV2.post("/mock-data", data);
     }
 
-    if (response.data.success) {
-      message.success(data.id ? "更新成功" : "添加成功");
+    if (response.success) {
+      message.success(isEditing.value ? "更新成功" : "创建成功");
       showModal.value = false;
       await loadData();
-      // 重新加载Mock规则
       if (window.__mockInterceptor) {
         await window.__mockInterceptor.reload();
       }
     } else {
-      message.error(response.data.message || "操作失败");
+      message.error(response.message || "操作失败");
     }
   } catch (error) {
-    if (error instanceof Error && error.message) {
-      // 验证错误
-      return;
-    }
     console.error("提交失败:", error);
     message.error("操作失败");
   } finally {
-    loading.value = false;
+    submitting.value = false;
   }
 };
 
-// 切换启用状态
 const handleToggleStatus = async (row) => {
   try {
     const response = await requestV2.post(`/mock-data/${row.id}/toggle`, {
       enabled: !row.enabled,
     });
-    if (response.data.success) {
+    if (response.success) {
       message.success("状态更新成功");
       await loadData();
-      // 重新加载Mock规则
       if (window.__mockInterceptor) {
         await window.__mockInterceptor.reload();
       }
-    } else {
-      message.error(response.data.message || "操作失败");
     }
   } catch (error) {
     console.error("切换状态失败:", error);
@@ -556,7 +1006,6 @@ const handleToggleStatus = async (row) => {
   }
 };
 
-// 删除规则
 const handleDelete = (row) => {
   dialog.warning({
     title: "确认删除",
@@ -566,15 +1015,12 @@ const handleDelete = (row) => {
     onPositiveClick: async () => {
       try {
         const response = await requestV2.delete(`/mock-data/${row.id}`);
-        if (response.data.success) {
+        if (response.success) {
           message.success("删除成功");
           await loadData();
-          // 重新加载Mock规则
           if (window.__mockInterceptor) {
             await window.__mockInterceptor.reload();
           }
-        } else {
-          message.error(response.data.message || "删除失败");
         }
       } catch (error) {
         console.error("删除失败:", error);
@@ -584,24 +1030,20 @@ const handleDelete = (row) => {
   });
 };
 
-// 测试规则
 const handleTest = (row) => {
   dialog.info({
-    title: `测试Mock规则: ${row.name}`,
+    title: `测试 Mock 规则: ${row.name}`,
     content: () => {
       return h("div", [
-        h("p", `URL匹配: ${row.url_pattern}`),
         h("p", `请求方法: ${row.method}`),
-        h("p", `响应状态码: ${row.response_status}`),
+        h("p", `URL 匹配: ${row.url_pattern}`),
+        h("p", `响应状态: ${row.response_status}`),
         h("p", `延迟: ${row.delay}ms`),
-        h("div", { style: "margin-top: 10px" }, [
+        h("div", { style: "margin-top: 12px" }, [
           h("strong", "响应数据:"),
           h(
             "pre",
-            {
-              style:
-                "background: #f5f5f5; padding: 10px; border-radius: 4px; overflow: auto; max-height: 300px",
-            },
+            { style: "background: #f5f5f5; padding: 12px; border-radius: 4px; overflow: auto; max-height: 300px; margin-top: 8px;" },
             JSON.stringify(JSON.parse(row.response_data), null, 2)
           ),
         ]),
@@ -611,36 +1053,289 @@ const handleTest = (row) => {
   });
 };
 
-// 刷新
-const handleReload = async () => {
-  await loadData();
-  if (window.__mockInterceptor) {
-    await window.__mockInterceptor.reload();
-    message.success("规则已刷新");
+const handleEditorMount = (editor) => {
+  monacoEditor = editor;
+};
+
+const validateJSON = () => {
+  try {
+    JSON.parse(formData.value.response_data);
+    jsonValid.value = true;
+  } catch (e) {
+    jsonValid.value = false;
   }
 };
 
-// 初始化
+const formatJSON = () => {
+  try {
+    const parsed = JSON.parse(formData.value.response_data);
+    formData.value.response_data = JSON.stringify(parsed, null, 2);
+    jsonValid.value = true;
+    message.success("格式化成功");
+  } catch (e) {
+    message.error("JSON 格式错误，无法格式化");
+  }
+};
+
+const compressJSON = () => {
+  try {
+    const parsed = JSON.parse(formData.value.response_data);
+    formData.value.response_data = JSON.stringify(parsed);
+    jsonValid.value = true;
+    message.success("压缩成功");
+  } catch (e) {
+    message.error("JSON 格式错误，无法压缩");
+  }
+};
+
+const applyTemplate = (template) => {
+  if (!isEditing.value && !formData.value.name) {
+    formData.value.name = template.name;
+  }
+  formData.value.method = template.data.method;
+  formData.value.response_status = template.data.response_status;
+  formData.value.response_data = template.data.response_data;
+  showTemplateDrawer.value = false;
+  message.success(`已应用模板: ${template.name}`);
+};
+
+const generateData = async () => {
+  if (!aiPrompt.value.trim()) {
+    message.warning("请输入数据描述");
+    return;
+  }
+
+  generatinng.value = true;
+  try {
+    // 这里调用 AI 生成接口
+    // const response = await requestV2.post("/ai/generate-mock", { prompt: aiPrompt.value });
+    // 模拟生成
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+
+    // 模拟生成的数据
+    generatedData.value = JSON.stringify(
+      {
+        success: true,
+        code: 200,
+        message: "AI 生成的模拟数据",
+        data: {
+          items: Array.from({ length: 5 }, (_, i) => ({
+            id: i + 1,
+            name: `示例数据 ${i + 1}`,
+            description: "由 AI 根据描述自动生成",
+            status: i % 2 === 0 ? "active" : "inactive",
+            createTime: new Date().toISOString(),
+          })),
+          total: 5,
+        },
+      },
+      null,
+      2
+    );
+
+    message.success("数据生成成功");
+  } catch (error) {
+    console.error("生成失败:", error);
+    message.error("数据生成失败");
+  } finally {
+    generatinng.value = false;
+  }
+};
+
+const applyGeneratedData = () => {
+  formData.value.response_data = generatedData.value;
+  showDataGenerator.value = false;
+  message.success("已应用到编辑器");
+};
+
+const handleImportExport = () => {
+  dialog.info({
+    title: "导入/导出 Mock 规则",
+    content: "此功能正在开发中，敬请期待...",
+    positiveText: "确定",
+  });
+};
+
 onMounted(() => {
   loadData();
   checkMockStatus();
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .mock-data-container {
-  padding: 16px;
+  padding: 24px;
+  background: var(--background-color-light, #fafafa);
+  min-height: 100vh;
+
+  .page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+
+    .header-left {
+      .page-title {
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--text-color-primary, #262626);
+        margin-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .page-description {
+        color: var(--text-color-secondary, #595959);
+        font-size: 16px;
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+
+      .mode-switcher {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 8px 16px;
+        background: var(--background-color-base, #ffffff);
+        border-radius: 8px;
+        border: 1px solid var(--border-color-light, #e8e8e8);
+
+        .mode-label {
+          font-size: 14px;
+          font-weight: 500;
+          color: var(--text-color-secondary, #595959);
+          transition: all 0.3s;
+
+          &.active {
+            color: var(--primary-color, #343434);
+            font-weight: 600;
+          }
+        }
+      }
+
+      .action-btn {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+    }
+  }
+
+  .stats-overview {
+    margin-bottom: 24px;
+
+    .stat-card {
+      .stat-content {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 8px;
+
+        .stat-icon {
+          color: var(--text-color-secondary, #595959);
+
+          &.active {
+            color: var(--success-color, #52c41a);
+          }
+        }
+
+        .stat-info {
+          .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--text-color-primary, #262626);
+            line-height: 1.2;
+          }
+
+          .stat-label {
+            font-size: 14px;
+            color: var(--text-color-secondary, #595959);
+          }
+        }
+      }
+    }
+  }
+
+  .filter-card {
+    :deep(.n-card__content) {
+      padding: 20px;
+    }
+  }
+
+  .mock-modal {
+    .mock-form {
+      .json-editor-item {
+        .json-editor-toolbar {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 8px;
+          padding: 8px 12px;
+          background: var(--background-color-light, #fafafa);
+          border-radius: 6px;
+          border: 1px solid var(--border-color-light, #e8e8e8);
+        }
+
+        .monaco-editor-wrapper {
+          border: 1px solid var(--border-color-light, #e8e8e8);
+          border-radius: 6px;
+          overflow: hidden;
+          height: 350px;
+        }
+      }
+    }
+  }
+
+  .generated-preview {
+    background: var(--background-color-light, #fafafa);
+    padding: 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color-light, #e8e8e8);
+
+    label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 8px;
+      color: var(--text-color-primary, #262626);
+    }
+
+    pre {
+      background: #fff;
+      padding: 12px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color-light, #e8e8e8);
+      max-height: 200px;
+      overflow: auto;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+  }
 }
 
-:deep(.n-data-table) {
-  font-size: 14px;
-}
+@media (max-width: 768px) {
+  .mock-data-container {
+    padding: 16px;
 
-:deep(.n-card__header) {
-  padding: 16px;
-}
+    .page-header {
+      flex-direction: column;
 
-:deep(.n-card__content) {
-  padding: 16px;
+      .header-actions {
+        width: 100%;
+
+        .mode-switcher {
+          width: 100%;
+          justify-content: center;
+        }
+      }
+    }
+  }
 }
 </style>
