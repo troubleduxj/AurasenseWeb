@@ -556,6 +556,20 @@ export const useThemeStore = defineStore("theme", () => {
     );
   };
 
+  /**
+   * 重置为默认主题
+   * 功能：恢复默认主题设置
+   * 参数：无
+   * 返回值：无
+   */
+  const resetToDefault = () => {
+    primaryColor.value = "#F4511E";
+    themeMode.value = "light";
+    applyThemeColorToCSSVariables(primaryColor.value);
+    applyThemeModeToDocument(themeMode.value);
+    saveThemeToStorage();
+  };
+
   return {
     // 状态
     primaryColor,
@@ -576,6 +590,7 @@ export const useThemeStore = defineStore("theme", () => {
     toggleThemeMode,
     applyThemePreset,
     resetTheme,
+    resetToDefault,
     initTheme,
     loadThemeFromStorage,
     saveThemeToStorage,
