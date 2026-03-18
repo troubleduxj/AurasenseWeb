@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from app.models.alarm import AlarmRule, AlarmRecord
 from app.core.response_formatter_v2 import create_formatter
 from app.core.pagination import get_pagination_params, create_pagination_response
-from app.core.exceptions.alarm_exceptions import AlarmRecordNotFound, AlarmProcessingError, AlarmPermissionDenied
+from app.core.exceptions import AlarmRecordNotFound, AlarmProcessingError, AlarmPermissionDenied
 from app.log import logger
 
 router = APIRouter(tags=["报警记录管理"])
