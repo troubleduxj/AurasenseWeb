@@ -2,7 +2,7 @@
  * 连接配置管理API
  * 用于"连接配置"页面管理TDengine、Redis等服务配置
  */
-import requestV2 from "@/utils/http/v2-interceptors";
+import { requestV2 } from "@/utils/http/v2-interceptors";
 
 export const connectionConfigApi = {
   /**
