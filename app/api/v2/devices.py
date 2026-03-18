@@ -219,9 +219,13 @@ async def get_device_types(
                 "type_name": device_type.type_name,
                 "type_code": device_type.type_code,
                 "tdengine_stable_name": device_type.tdengine_stable_name,
+                "datasource_code": device_type.datasource_code,
                 "description": device_type.description,
                 "icon": device_type.icon,
                 "is_active": device_type.is_active,
+                "device_model": device_type.device_model,
+                "default_display_field": device_type.default_display_field,
+                "extended_info": device_type.extended_info,
                 "created_at": device_type.created_at.isoformat() if device_type.created_at else None,
                 "updated_at": device_type.updated_at.isoformat() if device_type.updated_at else None
             }
@@ -310,9 +314,13 @@ async def get_device_type_detail(
             "type_name": device_type.type_name,
             "type_code": device_type.type_code,
             "tdengine_stable_name": device_type.tdengine_stable_name,
+            "datasource_code": device_type.datasource_code,
             "description": device_type.description,
             "icon": device_type.icon,
             "is_active": device_type.is_active,
+            "device_model": device_type.device_model,
+            "default_display_field": device_type.default_display_field,
+            "extended_info": device_type.extended_info,
             "device_count": device_type.device_count,
             "field_count": len(field_list),
             "created_at": device_type.created_at.isoformat() if device_type.created_at else None,
@@ -2124,59 +2132,6 @@ async def get_maintenance_records(
 
 
 # =====================================================
-# 设备字段管理 API v2
-# =====================================================
-
-@router.get("/types/{type_code}/fields", summary="获取设备类型字段列表", response_model=None)
-async def get_device_type_fields(
-    request: Request,
-    type_code: str,
-    current_user: User = DependAuth
-):
-    """
-    获取指定设备类型的字段定义列表
-    
-    - **type_code**: 设备类型编码
-    """
-    try:
-        formatter = create_formatter(request)
-        
-        # 检查设备类型是否存在
-        if not await DeviceType.filter(type_code=type_code).exists():
-            return formatter.not_found(f"设备类型 {type_code} 不存在", "device_type")
-        
-        # 获取字段列表
-        fields = await DeviceField.filter(device_type_code=type_code).order_by('sort_order', 'field_name')
-        
-        result = []
-        for field in fields:
-            field_data = {
-                "id": field.id,
-                "device_type_code": field.device_type_code,
-                "field_name": field.field_name,
-                "field_type": field.field_type,
-                "field_description": field.field_description,
-                "is_required": field.is_required,
-                "is_tag": field.is_tag,
-                "sort_order": field.sort_order,
-                "created_at": field.created_at.isoformat() if field.created_at else None,
-                "updated_at": field.updated_at.isoformat() if field.updated_at else None
-            }
-            result.append(field_data)
-        
-        return formatter.success(
-            data=result,
-            message="获取设备字段列表成功",
-            resource_type="devices/types/fields"
-        )
-
-    except Exception as e:
-        logger.error(f"获取设备字段列表失败: {str(e)}", exc_info=True)
-        formatter = create_formatter(request)
-        return formatter.internal_error(f"获取设备字段列表失败: {str(e)}")
-
-
-# =====================================================
 # 设备监控 API v2
 # =====================================================
 
@@ -2645,9 +2600,9 @@ class ConnectionManagerV2:
         # 创建设备查询参数
         from app.schemas.devices import DeviceRealtimeQuery
         
-        # 如果没有指定type_code，默认使用welding（焊接设备）
-        # 不要使用"all"，因为这会查询所有设备类型，造成性能问题
-        effective_type_code = type_code or "welding"
+        # 如果没有指定type_code，则查询所有设备类型
+        # 注意：当type_code为None时，后端会查询所有超级表并合并结果
+        effective_type_code = type_code if type_code else None
         
         query = DeviceRealtimeQuery(
             device_code=device_code,
@@ -2658,7 +2613,7 @@ class ConnectionManagerV2:
             paged=True,  # 启用分页查询
         )
         
-        logger.info(f"WebSocket订阅参数: type_code={effective_type_code}, page={page}, page_size={page_size}, device_codes={device_codes}")
+        logger.info(f"WebSocket订阅参数: type_code={effective_type_code or '全部类型'}, page={page}, page_size={page_size}, device_codes={device_codes}")
 
         self.device_subscriptions[websocket] = {
             "device_code": device_code,
@@ -2670,7 +2625,7 @@ class ConnectionManagerV2:
         device_info = (
             device_code or f"{len(device_codes) if device_codes else 0}个指定设备" if device_codes else "全部设备"
         )
-        logger.info(f"WebSocket V2连接已建立，设备类型: {type_code or 'welding'}，设备编号: {device_info}")
+        logger.info(f"WebSocket V2连接已建立，设备类型: {effective_type_code or '全部类型'}，设备编号: {device_info}")
 
     def disconnect(self, websocket: WebSocket):
         """断开WebSocket连接"""
@@ -2690,7 +2645,7 @@ class ConnectionManagerV2:
             )
             del self.device_subscriptions[websocket]
 
-        logger.info(f"WebSocket V2连接已断开，设备类型: {type_code or 'welding'}，设备编号: {device_info}")
+        logger.info(f"WebSocket V2连接已断开，设备类型: {type_code or '全部类型'}，设备编号: {device_info}")
 
     async def send_personal_message(self, message: str, websocket: WebSocket):
         """发送个人消息"""
@@ -2801,6 +2756,60 @@ async def websocket_realtime_data_v2(
                         )
                         await manager_v2.send_personal_message(error_message, websocket)
                     else:
+                        # ================================
+                        # 集成告警检测：对每条设备数据进行告警检测
+                        # ================================
+                        try:
+                            from app.services.alarm_detection import check_and_trigger_alarms
+                            
+                            items = result.get("items", [])
+                            logger.debug(f"[告警检测][WS v2] 本次实时数据设备数量: {len(items) if isinstance(items, list) else 'N/A'}")
+
+                            if isinstance(items, list):
+                                for device_data in items:
+                                    if not isinstance(device_data, dict):
+                                        continue
+                                    
+                                    device_code = device_data.get("device_code")
+                                    device_name = device_data.get("device_name")
+                                    # 在实时数据中统一使用 type_code 作为设备类型代码
+                                    device_type_code = device_data.get("type_code") or subscription.get("type_code")
+                                    
+                                    logger.debug(
+                                        f"[告警检测][WS v2] 准备检测设备: code={device_code}, "
+                                        f"type={device_type_code}, name={device_name}"
+                                    )
+
+                                    if not device_code or not device_type_code:
+                                        logger.debug("[告警检测][WS v2] 跳过：缺少 device_code 或 device_type_code")
+                                        continue
+                                    
+                                    try:
+                                        triggered_alarms = await check_and_trigger_alarms(
+                                            device_code=device_code,
+                                            device_name=device_name,
+                                            device_type_code=device_type_code,
+                                            data=device_data,
+                                        )
+                                        logger.debug(
+                                            f"[告警检测][WS v2] 设备 {device_code} 规则检测结束，触发数量: "
+                                            f"{len(triggered_alarms) if triggered_alarms else 0}"
+                                        )
+                                        if triggered_alarms:
+                                            logger.info(
+                                                f"[告警检测][WS v2] 设备 {device_code} ({device_type_code}) "
+                                                f"触发了 {len(triggered_alarms)} 条告警"
+                                            )
+                                    except Exception as alarm_error:
+                                        # 不中断整体推送，只记录日志
+                                        logger.error(
+                                            f"[告警检测][WS v2] 设备 {device_code} 告警检测失败: {alarm_error}",
+                                            exc_info=True,
+                                        )
+                        except Exception as alarm_outer_error:
+                            # 告警检测链路整体失败时，同样不中断实时数据推送
+                            logger.error(f"[告警检测][WS v2] 告警检测流程失败: {alarm_outer_error}", exc_info=True)
+                        
                         # 发送正常数据（使用V2格式，包含分页信息）
                         message = json.dumps(
                             {

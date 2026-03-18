@@ -177,6 +177,8 @@ async def get_device_field_config(
                 "data_range": field.data_range,
                 "alarm_threshold": field.alarm_threshold,
                 "display_config": field.display_config,
+                "is_card_visible": field.is_card_visible,  # ⭐ 新增：卡片显示
+                "card_display_order": field.card_display_order,  # ⭐ 新增：卡片显示顺序
                 "options": None
             }
             
@@ -394,6 +396,8 @@ async def create_device_field_config(
                 data_range=field_data.data_range,  # JSONField自动处理
                 alarm_threshold=field_data.alarm_threshold,  # JSONField自动处理
                 display_config=field_data.display_config,  # JSONField自动处理
+                is_card_visible=getattr(field_data, 'is_card_visible', False),  # ⭐ 新增：卡片显示
+                card_display_order=getattr(field_data, 'card_display_order', 0),  # ⭐ 新增：卡片显示顺序
                 is_active=True
             )
         
@@ -416,7 +420,10 @@ async def create_device_field_config(
             "validation_rule": json.loads(field_config.validation_rule) if field_config.validation_rule else None,
             "unit": field_config.unit,
             "description": field_config.description,
+            "is_monitoring_key": field_config.is_monitoring_key,
             "is_alarm_enabled": field_config.is_alarm_enabled,
+            "is_card_visible": field_config.is_card_visible,  # ⭐ 新增：卡片显示
+            "card_display_order": field_config.card_display_order,  # ⭐ 新增：卡片显示顺序
             "is_active": field_config.is_active,
             "created_at": field_config.created_at,
             "updated_at": field_config.updated_at
@@ -485,7 +492,10 @@ async def update_device_field_config(
             "validation_rule": json.loads(updated_field.validation_rule) if updated_field.validation_rule else None,
             "unit": updated_field.unit,
             "description": updated_field.description,
+            "is_monitoring_key": updated_field.is_monitoring_key,
             "is_alarm_enabled": updated_field.is_alarm_enabled,
+            "is_card_visible": updated_field.is_card_visible,  # ⭐ 新增：卡片显示
+            "card_display_order": updated_field.card_display_order,  # ⭐ 新增：卡片显示顺序
             "is_active": updated_field.is_active,
             "created_at": updated_field.created_at,
             "updated_at": updated_field.updated_at

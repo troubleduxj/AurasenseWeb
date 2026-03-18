@@ -58,18 +58,6 @@ export const BUTTON_PERMISSION_MAP = {
     export: "GET /api/v1/alarms/export",
   },
 
-  // AI监控相关
-  "ai-monitor": {
-    create: "POST /api/v1/ai-monitor",
-    read: "GET /api/v1/ai-monitor",
-    update: "PUT /api/v1/ai-monitor",
-    delete: "DELETE /api/v1/ai-monitor",
-    refresh: "GET /api/v1/ai-monitor",
-    predict: "POST /api/v1/ai-monitor/predict",
-    train: "POST /api/v1/ai-monitor/train",
-    export: "GET /api/v1/ai-monitor/export",
-  },
-
   // 数据分析相关
   analysis: {
     create: "POST /api/v1/analysis",
@@ -78,17 +66,6 @@ export const BUTTON_PERMISSION_MAP = {
     delete: "DELETE /api/v1/analysis",
     refresh: "GET /api/v1/analysis",
     export: "GET /api/v1/analysis/export",
-  },
-
-  // 工作流相关
-  workflow: {
-    create: "POST /api/v1/workflows",
-    read: "GET /api/v1/workflows",
-    update: "PUT /api/v1/workflows",
-    delete: "DELETE /api/v1/workflows",
-    refresh: "GET /api/v1/workflows",
-    execute: "POST /api/v1/workflows/execute",
-    export: "GET /api/v1/workflows/export",
   },
 };
 
@@ -100,10 +77,8 @@ export const PAGE_PERMISSION_MAP = {
   "/device": "device:read",
   "/device-monitor": "device:monitor",
   "/alarm": "alarm:read",
-  "/ai-monitor": "ai-monitor:read",
   "/dashboard": "dashboard:read",
   "/statistics": "analysis:read",
-  "/workflow": "workflow:read",
 };
 
 // 按钮类型识别
@@ -144,10 +119,8 @@ export function inferButtonPermission(buttonText, pagePath, context = "") {
   else if (pagePath.includes("/system")) resource = "system";
   else if (pagePath.includes("/device")) resource = "device";
   else if (pagePath.includes("/alarm")) resource = "alarm";
-  else if (pagePath.includes("/ai-monitor")) resource = "ai-monitor";
   else if (pagePath.includes("/analysis") || pagePath.includes("/statistics"))
     resource = "analysis";
-  else if (pagePath.includes("/workflow")) resource = "workflow";
 
   // 确定操作类型
   let action = "read";

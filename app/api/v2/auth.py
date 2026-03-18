@@ -130,8 +130,8 @@ async def get_user_info(request: Request, current_user=DependAuth):
         )
 
 
-@router.get("/user/apis", summary="获取当前用户API权限", dependencies=[DependAuth])
-@router.get("/user-apis", summary="获取当前用户API权限 (兼容路径)", dependencies=[DependAuth])
+@router.get("/user/apis", summary="获取当前用户API权限", dependencies=[DependAuth], operation_id="get_user_apis_v2")
+@router.get("/user-apis", summary="获取当前用户API权限 (兼容路径)", dependencies=[DependAuth], operation_id="get_user_apis_compat")
 async def get_user_apis(request: Request, current_user=DependAuth):
     """
     获取当前用户的API权限列表 - API v2版本

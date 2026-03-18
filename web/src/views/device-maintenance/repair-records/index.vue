@@ -147,6 +147,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, h, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import { NButton, NModal, NDropdown, NPagination, useMessage } from "naive-ui";
 import CommonPage from "@/components/page/CommonPage.vue";
 import TheIcon from "@/components/icon/TheIcon.vue";
@@ -163,6 +164,7 @@ import { useResponsiveLayout } from "./composables/useResponsiveLayout.js";
 import { useRepairDictOptions } from "./composables/useRepairDictOptions";
 
 const message = useMessage();
+const route = useRoute();
 const { exportToExcel, exportToCSV, exportToPDF, exportTemplate, exporting } =
   useDataExport();
 const { formConfig, getResponsiveClasses, getContainerStyle } =
@@ -788,6 +790,12 @@ const handleContactAdmin = () => {
 
 // 生命周期
 onMounted(() => {
+  // 检查路由参数，如果有 device_number，自动填充并查询
+  if (route.query.device_number) {
+    queryItems.device_number = route.query.device_number as string;
+    console.log('从路由参数获取设备编号:', queryItems.device_number);
+  }
+  
   loadTableData();
 });
 </script>

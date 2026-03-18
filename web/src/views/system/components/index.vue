@@ -1265,7 +1265,6 @@ watch(activeTab, (newTab) => {
 // ==================== 辅助函数 ====================
 const getCategoryLabel = (category) => {
   const labelMap = {
-    "ai-monitor": "AI监控",
     business: "业务组件",
     card: "卡片组件",
     chart: "图表组件",

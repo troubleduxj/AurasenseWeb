@@ -1,15 +1,11 @@
 /**
  * 权限路由守卫
  * 实现基于权限的路由访问控制
- * 支持动态页面路由的权限检查
  */
 
 import { useUserStore } from "@/store/modules/user";
 import { useEnhancedPermissionStore } from "@/store/modules/permission";
-import { useAIModuleStore } from "@/store/modules/ai";
 import { getToken, isNullOrWhitespace } from "@/utils";
-import { dynamicPageRouteManager } from "@/router/dynamic-page-routes";
-import { getPageConfig } from "@/api/v2/page-config";
 
 /**
  * 白名单路由 - 不需要权限检查的路由
@@ -24,11 +20,6 @@ const PUBLIC_ROUTES = [
   "/profile",
   "/test", // 测试路由也设为公开
 ];
-
-/**
- * 动态页面路由前缀 - 用于识别动态页面路由
- */
-const DYNAMIC_PAGE_PREFIXES = ["/custom/", "/dynamic-page"];
 
 /**
  * 检查路由是否在白名单中
@@ -56,115 +47,6 @@ function isPublicRoute(path) {
 }
 
 /**
- * 检查路由是否为动态页面路由
- * @param {Object} route 路由对象
- * @returns {boolean}
- */
-function isDynamicPageRoute(route) {
-  // 1. 检查路由 meta 中的 isDynamicPage 标记
-  if (route.meta?.isDynamicPage) {
-    return true;
-  }
-  
-  // 2. 检查路由路径是否匹配动态页面前缀
-  const path = route.path;
-  return DYNAMIC_PAGE_PREFIXES.some(prefix => path.startsWith(prefix));
-}
-
-/**
- * 检查动态页面权限
- * @param {Object} route 路由对象
- * @param {Object} permissionStore 权限Store
- * @param {Object} userStore 用户Store
- * @returns {Promise<boolean>}
- */
-async function checkDynamicPagePermission(route, permissionStore, userStore) {
-  // 超级用户拥有所有权限
-  if (userStore.isSuperUser) {
-    return true;
-  }
-
-  // 获取页面ID
-  const pageId = route.meta?.pageId || route.query?.pageId;
-  
-  if (!pageId) {
-    // 如果没有页面ID，检查路由是否已注册
-    // 已注册的动态页面路由说明用户有权限访问
-    return true;
-  }
-
-  try {
-    // 获取页面配置以检查权限
-    const res = await getPageConfig(pageId);
-    
-    if (res.code !== 200 || !res.data) {
-      console.warn(`Dynamic page ${pageId} not found`);
-      return false;
-    }
-
-    const page = res.data;
-
-    // 检查页面是否已发布
-    if (!page.is_published) {
-      console.warn(`Dynamic page ${pageId} is not published`);
-      return false;
-    }
-
-    // 检查页面权限配置
-    const pagePermissions = page.permission_code;
-    
-    if (!pagePermissions) {
-      // 没有配置权限的页面允许所有登录用户访问
-      return true;
-    }
-
-    // 使用权限Store检查权限
-    const permissions = Array.isArray(pagePermissions) 
-      ? pagePermissions 
-      : [pagePermissions];
-    
-    return permissionStore.hasPermission(permissions, "any");
-  } catch (error) {
-    console.error(`Failed to check dynamic page permission for page ${pageId}:`, error);
-    // 出错时默认允许访问，让页面自己处理错误
-    return true;
-  }
-}
-
-/**
- * 确保动态页面路由已加载
- * @param {Object} route 路由对象
- * @returns {Promise<boolean>} 是否成功加载
- */
-async function ensureDynamicPageRouteLoaded(route) {
-  const pageId = route.meta?.pageId || route.query?.pageId;
-  
-  if (!pageId) {
-    return true;
-  }
-
-  // 检查路由是否已加载
-  if (dynamicPageRouteManager.isPageRouteLoaded(pageId)) {
-    return true;
-  }
-
-  try {
-    // 尝试加载页面路由
-    const res = await getPageConfig(pageId);
-    
-    if (res.code === 200 && res.data && res.data.is_published) {
-      await dynamicPageRouteManager.registerPageRoute(res.data);
-      return true;
-    }
-    
-    return false;
-  } catch (error) {
-    console.error(`Failed to load dynamic page route for page ${pageId}:`, error);
-    return false;
-  }
-}
-
-/**
  * 检查路由权限
  */
 function checkRoutePermission(route, permissionStore, userStore) {
@@ -181,22 +63,6 @@ function checkRoutePermission(route, permissionStore, userStore) {
 
   // 使用权限Store检查权限
   return permissionStore.hasPermission(routePermissions, "any");
-}
-
-/**
- * 检查AI模块权限
- */
-function checkAIModuleAccess(route) {
-  // 检查路由是否需要AI模块
-  if (!route.meta?.requiresAIModule) {
-    return true; // 不需要AI模块的路由允许访问
-  }
-
-  // 获取AI模块Store
-  const aiModuleStore = useAIModuleStore();
-
-  // 检查AI模块是否启用
-  return aiModuleStore.isEnabled;
 }
 
 /**
@@ -243,7 +109,6 @@ export function createPermissionGuard(router) {
       from: from.path,
       hasToken: !isNullOrWhitespace(token),
       isLoggingOut: userStore.isLoggingOut,
-      isDynamicPage: isDynamicPageRoute(to),
     });
 
     // 如果正在登出，允许访问白名单路由
@@ -331,43 +196,6 @@ export function createPermissionGuard(router) {
       return;
     }
 
-    // 动态页面路由特殊处理
-    if (isDynamicPageRoute(to)) {
-      console.log("检测到动态页面路由:", to.path);
-      
-      // 确保动态页面路由已加载
-      const routeLoaded = await ensureDynamicPageRouteLoaded(to);
-      
-      if (!routeLoaded) {
-        console.log("动态页面路由加载失败，重定向到404");
-        next("/404");
-        return;
-      }
-
-      // 检查动态页面权限
-      const hasDynamicPagePermission = await checkDynamicPagePermission(
-        to,
-        permissionStore,
-        userStore
-      );
-
-      console.log("动态页面权限检查结果:", {
-        route: to.path,
-        pageId: to.meta?.pageId || to.query?.pageId,
-        hasPermission: hasDynamicPagePermission,
-      });
-
-      if (!hasDynamicPagePermission) {
-        console.log("动态页面权限不足，重定向到403页面");
-        next("/403");
-        return;
-      }
-
-      // 动态页面权限检查通过
-      next();
-      return;
-    }
-
     // 检查路由权限
     const hasPermission = checkRoutePermission(to, permissionStore, userStore);
 
@@ -380,21 +208,6 @@ export function createPermissionGuard(router) {
 
     if (!hasPermission) {
       console.log("权限不足，重定向到403页面");
-      next("/403");
-      return;
-    }
-
-    // 检查AI模块权限
-    const hasAIModuleAccess = checkAIModuleAccess(to);
-
-    console.log("AI模块权限检查结果:", {
-      route: to.path,
-      requiresAIModule: to.meta?.requiresAIModule,
-      hasAIModuleAccess,
-    });
-
-    if (!hasAIModuleAccess) {
-      console.log("AI模块未启用，重定向到403页面");
       next("/403");
       return;
     }
@@ -414,9 +227,6 @@ export const PermissionGuardConfig = {
   // 公开路由配置
   publicRoutes: PUBLIC_ROUTES,
 
-  // 动态页面路由前缀配置
-  dynamicPagePrefixes: DYNAMIC_PAGE_PREFIXES,
-
   // 添加白名单路由
   addWhiteListRoute(route) {
     if (!WHITE_LIST.includes(route)) {
@@ -428,13 +238,6 @@ export const PermissionGuardConfig = {
   addPublicRoute(route) {
     if (!PUBLIC_ROUTES.includes(route)) {
       PUBLIC_ROUTES.push(route);
-    }
-  },
-
-  // 添加动态页面路由前缀
-  addDynamicPagePrefix(prefix) {
-    if (!DYNAMIC_PAGE_PREFIXES.includes(prefix)) {
-      DYNAMIC_PAGE_PREFIXES.push(prefix);
     }
   },
 
@@ -451,14 +254,6 @@ export const PermissionGuardConfig = {
     const index = PUBLIC_ROUTES.indexOf(route);
     if (index > -1) {
       PUBLIC_ROUTES.splice(index, 1);
-    }
-  },
-
-  // 移除动态页面路由前缀
-  removeDynamicPagePrefix(prefix) {
-    const index = DYNAMIC_PAGE_PREFIXES.indexOf(prefix);
-    if (index > -1) {
-      DYNAMIC_PAGE_PREFIXES.splice(index, 1);
     }
   },
 };

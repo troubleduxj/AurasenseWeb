@@ -97,8 +97,10 @@ async def get_alarm_records(
                 "field_code": record.field_code,
                 "field_name": record.field_name,
                 "trigger_value": float(record.trigger_value) if record.trigger_value else None,
+                "trigger_count": record.trigger_count or 1,
                 "threshold_value": record.threshold_value,
                 "triggered_at": record.triggered_at.isoformat() if record.triggered_at else None,
+                "last_triggered_at": record.last_triggered_at.isoformat() if record.last_triggered_at else None,
                 "recovered_at": record.recovered_at.isoformat() if record.recovered_at else None,
                 "duration_seconds": record.duration_seconds,
                 "status": record.status,
@@ -389,3 +391,55 @@ async def batch_handle_alarms(request: BatchHandleRequest):
         logger.error(f"批量处理报警失败: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="批量处理报警失败")
+
+
+@router.get("/{record_id}/trigger-history", summary="获取报警触发历史")
+async def get_trigger_history(
+    record_id: int,
+    page: int = Query(1, ge=1, description="页码"),
+    page_size: int = Query(20, ge=1, le=100, description="每页数量")
+):
+    """获取报警记录的触发历史"""
+    try:
+        # 检查报警记录是否存在
+        record = await AlarmRecord.get_or_none(id=record_id)
+        if not record:
+            formatter = create_formatter()
+            return formatter.error(message="报警记录不存在", code=404)
+        
+        # 查询触发历史
+        from app.models.alarm import AlarmTriggerHistory
+        
+        query = AlarmTriggerHistory.filter(alarm_record_id=record_id)
+        total = await query.count()
+        
+        offset = (page - 1) * page_size
+        history_records = await query.offset(offset).limit(page_size).order_by("-triggered_at")
+        
+        items = []
+        for h in history_records:
+            items.append({
+                "id": h.id,
+                "trigger_value": float(h.trigger_value) if h.trigger_value else None,
+                "trigger_data": h.trigger_data,
+                "triggered_at": h.triggered_at.isoformat() if h.triggered_at else None,
+                "created_at": h.created_at.isoformat() if h.created_at else None,
+            })
+        
+        paginated = create_pagination_response(
+            data=items,
+            total=total,
+            page=page,
+            page_size=page_size
+        )
+        
+        formatter = create_formatter()
+        return formatter.success(
+            data=paginated,
+            message=f"获取触发历史成功，共{total}条记录"
+        )
+        
+    except Exception as e:
+        logger.error(f"获取触发历史失败: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.error(message="获取触发历史失败")

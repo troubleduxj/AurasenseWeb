@@ -24,15 +24,6 @@
 - 🧪 **完整测试**: 单元测试 + E2E测试 + API测试框架
 - 💎 **类型安全**: 100% TypeScript 类型覆盖，编译时错误检测
 
-### 🆕 AI智能监测 (NEW!)
-- 🤖 **趋势预测**: 基于ARIMA/MA/ES/LR等算法的设备状态趋势预测
-- 🔍 **异常检测**: 自动检测设备运行异常，支持多种检测算法
-- 💯 **健康评分**: 设备健康度智能评估和风险预警
-- 📊 **特征提取**: 自动提取设备运行特征，支持多维度分析
-- 🎯 **批量预测**: 一键为多个设备批量创建预测任务
-- 📜 **历史查询**: 高性能JSONB索引，快速查询预测历史（查询性能提升99.7%）
-- 📈 **可视化分析**: 丰富的图表展示和趋势分析
-
 ### 🆕 元数据管理 (NEW!)
 - 🧩 **统一配置管理**: 整合设备模型、字段定义、映射配置于一体的统一工作台
 - 🔄 **双向同步引擎**: 自动比对并同步 PostgreSQL 元数据与 TDengine 超级表结构
@@ -98,22 +89,6 @@ scripts\deployment\管理打包版本.bat
 
 ---
 
-### 🆕 AI预测管理功能
-
-**AI智能监测功能已集成，支持趋势预测和异常检测！**
-
-📖 [查看快速开始指南 →](docs/device-data-model/阶段1核心完善-快速开始指南.md)  
-📊 [查看实施总结 →](docs/device-data-model/阶段1核心完善-实施总结.md)
-
-**主要功能**:
-1. ✅ 趋势预测（ARIMA/MA/ES/LR）
-2. ✅ 异常检测
-3. ✅ 健康评分
-4. ✅ 批量预测
-5. ✅ 独立训练系统 (支持断点续训与实时进度)
-
----
-
 ### 🛠️ 手动启动开发环境
 
 如果您需要手动控制各个服务，请按以下步骤操作：
@@ -127,14 +102,7 @@ scripts\deployment\管理打包版本.bat
 python -m uvicorn app:app --reload --host 0.0.0.0 --port 8001
 ```
 
-**2. 启动 AI 任务队列**
-```bash
-# Windows 下推荐使用 solo 模式以避免 asyncio 冲突
-# 注意：必须启动此服务，AI 训练任务（进度条、日志）才能正常运行
-celery -A app.celery_app worker --loglevel=info -P solo -Q celery,ai_training,ai_evaluation
-```
-
-**3. 启动前端**
+**2. 启动前端**
 ```bash
 cd web
 npm run dev
@@ -162,7 +130,7 @@ npm run dev
 ```bash
 # 数据库信息
 地址: 127.0.0.1:5432
-数据库: devicemonitor
+数据库: devicemonitorV3
 用户名: postgres
 密码: Hanatech@123
 ```
@@ -171,7 +139,7 @@ npm run dev
 ```bash
 # 时序数据库信息
 地址: 127.0.0.1:6041
-数据库: devicemonitor
+数据库: hlzg_db
 用户名: root
 密码: taosdata
 ```
@@ -250,21 +218,20 @@ scripts\startup\start_frontend_only.bat
 python run.py
 ```
 
-# 终端3 - AI任务队列：
-```bash
-# 激活虚拟环境
-.venv\Scripts\activate
-# 启动 Celery 任务队列
-# 注意：必须启动此服务，AI 训练任务（进度条、日志）才能正常运行
-celery -A app.celery_app worker --loglevel=info -P solo -Q celery,ai_training,ai_evaluation
-```
-
 **终端2 - 前端服务：**
 ```bash
 # 进入前端目录
 cd web
 # 启动前端
 pnpm dev
+```
+
+**终端3 - 任务队列（可选）**：
+```bash
+# 激活虚拟环境
+.venv\Scripts\activate
+# 启动 Celery 任务队列
+celery -A app.celery_app worker --loglevel=info -P solo
 ```
 
 📖 [查看更多启动脚本 →](scripts/startup/)
@@ -337,7 +304,6 @@ DeviceMonitorV2/
 │   │   ├── admin.py          # 管理员模型
 │   │   ├── device.py         # 设备模型
 │   │   ├── system.py         # 系统模型
-│   │   └── ai_monitoring.py  # AI监控模型
 │   ├── 📁 schemas/            # Pydantic数据模式
 │   ├── 📁 services/           # 业务逻辑服务
 │   ├── 📁 settings/           # 配置管理
@@ -546,7 +512,6 @@ const devices = await deviceApi.getList({ page: 1, pageSize: 20 })
 - **用户管理**: `/api/v2/users/*` - 用户CRUD操作
 - **设备管理**: `/api/v2/devices/*` - 设备监控和管理
 - **系统管理**: `/api/v2/system/*` - 系统配置和监控
-- **AI监控**: `/api/v2/ai-monitoring/*` - AI相关功能
 
 ## 🧪 测试框架
 
@@ -820,7 +785,6 @@ git push origin feature/your-feature-name
 - [开发指南](docs/development_guide.md)
 - [API 文档](docs/api_documentation.md)
 - [Shared 层迁移](docs/Web端Shared层迁移进度.md)
-- [设备测试指南](docs/device_test/新增设备类型与AI检测实现指南.md)
 
 ### 部署文档
 - [部署指南](docs/deployment_guide.md)

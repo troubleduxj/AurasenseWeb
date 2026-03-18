@@ -67,23 +67,56 @@ async def get_stable_fields(
         if not device_type.tdengine_stable_name:
             return formatter.bad_request(f"设备类型 {device_type.type_name} 未配置 TDengine 超级表")
         
-        # 2. 连接 TDengine 并查询超级表结构
+        # 2. 获取数据源配置
+        from app.models.datasource import Datasource
+        datasource = None
+        if device_type.datasource_code:
+            datasource = await Datasource.get_or_none(datasource_code=device_type.datasource_code)
+        
+        # 3. 连接 TDengine 并查询超级表结构
         try:
-            connector = TDengineConnector()
+            # 如果有数据源配置，使用数据源的数据库；否则使用默认连接
+            if datasource and datasource.connection_config:
+                config = datasource.connection_config
+                connector = TDengineConnector(
+                    host=config.get('host'),
+                    port=config.get('port', 6041),
+                    user=config.get('user', 'root'),
+                    password=config.get('password', 'taosdata'),
+                    database=config.get('database', 'hlzg_db')
+                )
+                logger.info(f"使用数据源配置: {datasource.name}, 数据库: {config.get('database')}")
+            else:
+                connector = TDengineConnector()
+                logger.info(f"使用默认TDengine连接, 数据库: {connector.database}")
             
             # 查询超级表结构 - 使用完整的表名（数据库.表名）
             stable_name = device_type.tdengine_stable_name
+            logger.info(f"原始超级表名称: {stable_name}")
+            
             # 如果表名不包含数据库前缀，添加数据库名
             if '.' not in stable_name:
                 stable_name = f"{connector.database}.{stable_name}"
             
-            sql = f"DESCRIBE {stable_name}"
-            logger.info(f"查询超级表结构: {sql}")
+            logger.info(f"完整超级表名称: {stable_name}")
+            
+            # TDengine 对表名大小写敏感
+            # 注意：反引号不能包裹 database.table 格式，需要分别处理
+            if '.' in stable_name:
+                db_name, table_name = stable_name.split('.', 1)
+                sql = f"DESCRIBE `{db_name}`.`{table_name}`"
+            else:
+                sql = f"DESCRIBE `{stable_name}`"
+            
+            logger.info(f"查询超级表结构 SQL: {sql}")
+            
             result = await connector.execute_sql(sql)
+            logger.info(f"TDengine 查询结果: {result}")
             
             if not result or 'data' not in result:
-                logger.error(f"查询 TDengine 超级表结构失败: {result}")
-                return formatter.internal_error(f"查询 TDengine 超级表结构失败: {result.get('desc', '未知错误') if result else '无响应'}")
+                error_msg = f"查询 TDengine 超级表结构失败: {result.get('desc', '未知错误') if result else '无响应'}"
+                logger.error(error_msg)
+                return formatter.internal_error(error_msg)
             
             rows = result['data']
             
@@ -95,23 +128,30 @@ async def get_stable_fields(
                 length = row[2]
                 note = row[3] if len(row) > 3 else ''
                 
-                # 排除时间戳字段和 TAG 字段
-                if field_code == 'ts':
-                    continue
-                
-                if note == 'TAG':
-                    continue
+                # 判断是否为 TAG 字段
+                is_tag = False
+                if note:
+                    # 处理各种 TAG 标记格式
+                    note_str = str(note).strip().upper()
+                    if note_str in ['TAG', 'TAGS'] or 'TAG' in note_str:
+                        is_tag = True
                 
                 # 映射字段类型
                 field_type = map_tdengine_type_to_field_type(tdengine_type)
                 
+                # 确定字段分类
+                field_category = 'TAG' if is_tag else 'COL'
+                
                 fields.append({
                     'field_code': field_code,
+                    'field_name': field_code,  # 默认使用字段代码作为名称
                     'field_type': field_type,
+                    'field_category': field_category,  # 添加字段分类
                     'tdengine_type': tdengine_type,
                     'length': length,
                     'note': note,
-                    'is_tag': note == 'TAG'
+                    'is_tag': is_tag,
+                    'is_monitoring_key': not is_tag  # TAG 字段通常不作为监控字段
                 })
             
             await connector.close()
@@ -130,11 +170,11 @@ async def get_stable_fields(
             )
             
         except Exception as e:
-            logger.error(f"查询 TDengine 超级表失败: {str(e)}")
+            logger.error(f"查询 TDengine 超级表失败: {str(e)}", exc_info=True)
             return formatter.internal_error(f"查询 TDengine 超级表失败: {str(e)}")
         
     except Exception as e:
-        logger.error(f"获取 TDengine 字段失败: {str(e)}")
+        logger.error(f"获取 TDengine 字段失败: {str(e)}", exc_info=True)
         return formatter.internal_error(f"获取字段失败: {str(e)}")
 
 
@@ -192,7 +232,8 @@ async def get_field_suggestions(
             if '.' not in stable_name:
                 stable_name = f"{connector.database}.{stable_name}"
             
-            sql = f"DESCRIBE {stable_name}"
+            # TDengine 对表名大小写敏感，使用反引号包裹表名
+            sql = f"DESCRIBE `{stable_name}`"
             logger.info(f"查询超级表结构: {sql}")
             result = await connector.execute_sql(sql)
             
@@ -323,6 +364,146 @@ class SyncFieldsRequest(BaseModel):
     device_type_code: str
     field_codes: List[str]
 
+
+@router.get("/tdengine/device-tags/{stable_name}/{device_code}", summary="获取设备TAG数据")
+async def get_device_tags(
+    request: Request,
+    stable_name: str,
+    device_code: str,
+    current_user: User = DependAuth
+):
+    """
+    从 TDengine 获取指定设备的 TAG 字段数据
+    
+    - **stable_name**: 超级表名称
+    - **device_code**: 设备编码
+    
+    返回该设备的所有 TAG 字段值
+    """
+    try:
+        formatter = create_formatter(request)
+        
+        logger.info(f"开始获取设备TAG数据: stable_name={stable_name}, device_code={device_code}")
+        
+        # 连接 TDengine
+        connector = TDengineConnector()
+        
+        try:
+            # 如果表名不包含数据库前缀，添加数据库名
+            if '.' not in stable_name:
+                full_stable_name = f"{connector.database}.{stable_name}"
+            else:
+                full_stable_name = stable_name
+            
+            logger.info(f"完整超级表名: {full_stable_name}")
+            
+            # 1. 先获取超级表结构，识别 TAG 字段
+            if '.' in full_stable_name:
+                db_name, table_name = full_stable_name.split('.', 1)
+                describe_sql = f"DESCRIBE `{db_name}`.`{table_name}`"
+            else:
+                describe_sql = f"DESCRIBE `{full_stable_name}`"
+            
+            logger.info(f"查询超级表结构SQL: {describe_sql}")
+            describe_result = await connector.execute_sql(describe_sql)
+            
+            if not describe_result or 'data' not in describe_result:
+                logger.error(f"无法获取超级表结构: {describe_result}")
+                return formatter.internal_error("无法获取超级表结构")
+            
+            logger.info(f"超级表结构查询结果: {describe_result}")
+            
+            # 提取 TAG 字段名
+            tag_fields = []
+            for row in describe_result['data']:
+                field_name = row[0]
+                note = row[3] if len(row) > 3 else ''
+                
+                # 判断是否为 TAG
+                if note:
+                    note_str = str(note).strip().upper()
+                    if note_str in ['TAG', 'TAGS'] or 'TAG' in note_str:
+                        tag_fields.append(field_name)
+                        logger.info(f"识别到TAG字段: {field_name}")
+            
+            logger.info(f"所有TAG字段: {tag_fields}")
+            
+            if not tag_fields:
+                return formatter.bad_request(
+                    message="该超级表没有TAG字段"
+                )
+            
+            # 2. 查询设备的 TAG 数据
+            # 尝试多种可能的设备编码字段名
+            device_code_fields = ['device_code', 'device_id', 'deviceCode', 'deviceId', 'tbname']
+            query_field = None
+            for field in device_code_fields:
+                if field in tag_fields:
+                    query_field = field
+                    logger.info(f"找到设备编码字段: {query_field}")
+                    break
+            
+            if not query_field:
+                logger.error(f"未找到设备编码字段，可用TAG字段: {tag_fields}")
+                return formatter.bad_request(
+                    message=f"超级表中未找到设备编码字段。可用TAG字段: {', '.join(tag_fields)}"
+                )
+            
+            # 构建查询 SQL - 查询最新的一条记录获取 TAG 值
+            tag_fields_str = ', '.join(tag_fields)
+            
+            # 构建完整的表名查询
+            if '.' in full_stable_name:
+                db_name, table_name = full_stable_name.split('.', 1)
+                query_sql = f"SELECT {tag_fields_str} FROM `{db_name}`.`{table_name}` WHERE `{query_field}`='{device_code}' LIMIT 1"
+            else:
+                query_sql = f"SELECT {tag_fields_str} FROM `{full_stable_name}` WHERE `{query_field}`='{device_code}' LIMIT 1"
+            
+            logger.info(f"查询设备TAG数据SQL: {query_sql}")
+            
+            query_result = await connector.execute_sql(query_sql)
+            logger.info(f"查询结果: {query_result}")
+            
+            if not query_result or 'data' not in query_result or not query_result['data']:
+                logger.warning(f"未找到设备数据: device_code={device_code}, stable_name={stable_name}")
+                
+                # 构建友好的错误提示
+                error_message = f"未找到设备 '{device_code}' 的TAG数据\n\n"
+                error_message += "可能的原因：\n"
+                error_message += "1. 该设备尚未向TDengine写入任何数据\n"
+                error_message += "2. 设备编码不匹配（请检查设备编码是否正确）\n"
+                error_message += f"3. 数据可能在其他超级表中（当前查询: {stable_name}）\n\n"
+                error_message += "建议操作：\n"
+                error_message += "• 确认设备已启动并正常运行\n"
+                error_message += "• 检查数据采集服务是否正常\n"
+                error_message += "• 在TDengine中手动查询确认数据是否存在"
+                
+                return formatter.not_found(message=error_message)
+            
+            # 3. 构建返回数据
+            row = query_result['data'][0]
+            tag_data = {}
+            for i, field_name in enumerate(tag_fields):
+                if i < len(row):
+                    tag_data[field_name] = row[i]
+            
+            logger.info(f"成功获取设备 {device_code} 的 TAG 数据: {tag_data}")
+            
+            return formatter.success(
+                data=tag_data,
+                message=f"成功获取 {len(tag_data)} 个TAG字段"
+            )
+            
+        except Exception as e:
+            logger.error(f"查询TDengine时发生异常: {str(e)}", exc_info=True)
+            return formatter.internal_error(f"查询TDengine失败: {str(e)}")
+        finally:
+            await connector.close()
+        
+    except Exception as e:
+        logger.error(f"获取设备TAG数据失败: {str(e)}", exc_info=True)
+        return formatter.internal_error(f"获取设备TAG数据失败: {str(e)}")
+
 @router.post("/tdengine/sync-fields", summary="同步TDengine字段到配置")
 async def sync_fields(
     request: Request,
@@ -354,8 +535,9 @@ async def sync_fields(
             stable_name = device_type.tdengine_stable_name
             if '.' not in stable_name:
                 stable_name = f"{connector.database}.{stable_name}"
-                
-            result = await connector.execute_sql(f"DESCRIBE {stable_name}")
+            
+            # TDengine 对表名大小写敏感，使用反引号包裹表名
+            result = await connector.execute_sql(f"DESCRIBE `{stable_name}`")
             if not result or 'data' not in result:
                 return formatter.internal_error("无法获取TDengine表结构")
                 
@@ -366,11 +548,21 @@ async def sync_fields(
                 name = row[0]
                 type_ = row[1]
                 note = row[3] if len(row) > 3 else ''
-                if name != 'ts' and note != 'TAG':
-                    td_fields[name] = {
-                        'type': type_,
-                        'field_type': map_tdengine_type_to_field_type(type_)
-                    }
+                
+                # 不排除任何字段，包括 ts 时间戳字段
+                # 判断是否为 TAG
+                is_tag = False
+                if note:
+                    note_str = str(note).strip().upper()
+                    if note_str in ['TAG', 'TAGS'] or 'TAG' in note_str:
+                        is_tag = True
+                
+                td_fields[name] = {
+                    'type': type_,
+                    'field_type': map_tdengine_type_to_field_type(type_),
+                    'is_tag': is_tag,
+                    'field_category': 'TAG' if is_tag else 'COL'
+                }
         finally:
             await connector.close()
             

@@ -260,6 +260,7 @@ class DeviceType(BaseModel):
     type_name: str = Field(..., description="设备类型名称", example="焊接设备")
     type_code: str = Field(..., description="设备类型代码", example="welding")
     tdengine_stable_name: str = Field(..., description="TDengine超级表名", example="welding_real_data")
+    datasource_code: Optional[str] = Field(None, description="关联的数据源编码")
     description: Optional[str] = Field(None, description="类型描述")
     icon: Optional[str] = Field(None, description="设备类型图标（Iconify图标名称）", example="material-symbols:precision-manufacturing")
     is_active: bool = Field(True, description="是否激活")
@@ -273,9 +274,13 @@ class DeviceTypeCreate(BaseModel):
     type_name: str = Field(..., description="设备类型名称")
     type_code: str = Field(..., description="设备类型代码")
     tdengine_stable_name: str = Field(..., description="TDengine超级表名")
+    datasource_code: Optional[str] = Field(None, description="关联的数据源编码")
     description: Optional[str] = Field(None, description="类型描述")
     icon: Optional[str] = Field(None, description="设备类型图标（Iconify图标名称）", example="material-symbols:precision-manufacturing")
     is_active: bool = Field(True, description="是否激活")
+    device_model: Optional[str] = Field(None, max_length=100, description="设备型号")
+    default_display_field: Optional[str] = Field(None, max_length=50, description="默认显示指标字段编码")
+    extended_info: Optional[Dict[str, Any]] = Field(None, description="扩展信息")
 
 
 class DeviceTypeUpdate(BaseModel):
@@ -284,9 +289,13 @@ class DeviceTypeUpdate(BaseModel):
     type_name: Optional[str] = Field(None, description="设备类型名称")
     type_code: Optional[str] = Field(None, description="设备类型代码")
     tdengine_stable_name: Optional[str] = Field(None, description="TDengine超级表名")
+    datasource_code: Optional[str] = Field(None, description="关联的数据源编码")
     description: Optional[str] = Field(None, description="类型描述")
     icon: Optional[str] = Field(None, description="设备类型图标（Iconify图标名称）")
     is_active: Optional[bool] = Field(None, description="是否激活")
+    device_model: Optional[str] = Field(None, max_length=100, description="设备型号")
+    default_display_field: Optional[str] = Field(None, max_length=50, description="默认显示指标字段编码")
+    extended_info: Optional[Dict[str, Any]] = Field(None, description="扩展信息")
 
 
 class DeviceTypeResponse(BaseModel):
@@ -296,9 +305,13 @@ class DeviceTypeResponse(BaseModel):
     type_name: str = Field(..., description="设备类型名称")
     type_code: str = Field(..., description="设备类型代码")
     tdengine_stable_name: str = Field(..., description="TDengine超级表名")
+    datasource_code: Optional[str] = Field(None, description="关联的数据源编码")
     description: Optional[str] = Field(None, description="类型描述")
     icon: Optional[str] = Field(None, description="设备类型图标（Iconify图标名称）")
     is_active: bool = Field(..., description="是否激活")
+    device_model: Optional[str] = Field(None, description="设备型号")
+    default_display_field: Optional[str] = Field(None, description="默认显示指标字段编码")
+    extended_info: Optional[Dict[str, Any]] = Field(None, description="扩展信息")
     created_at: datetime = Field(..., description="创建时间")
     updated_at: datetime = Field(..., description="更新时间")
 
@@ -440,6 +453,7 @@ class DeviceTypeDetailResponse(BaseModel):
     type_name: str = Field(..., description="设备类型名称")
     type_code: str = Field(..., description="设备类型代码")
     tdengine_stable_name: str = Field(..., description="TDengine超级表名")
+    datasource_code: Optional[str] = Field(None, description="关联的数据源编码")
     description: Optional[str] = Field(None, description="类型描述")
     is_active: bool = Field(..., description="是否激活")
     device_count: int = Field(0, description="设备数量")
@@ -752,6 +766,8 @@ class DeviceFieldConfigUpdate(BaseModel):
     data_range: Optional[Dict[str, Any]] = Field(None, description="正常数据范围")
     alarm_threshold: Optional[Dict[str, Any]] = Field(None, description="报警阈值配置")
     display_config: Optional[Dict[str, Any]] = Field(None, description="前端显示配置")
+    is_card_visible: Optional[bool] = Field(None, description="是否在卡片中显示")  # ⭐ 新增：卡片显示
+    card_display_order: Optional[int] = Field(None, description="卡片显示顺序")  # ⭐ 新增：卡片显示顺序
 
 
 # =====================================================

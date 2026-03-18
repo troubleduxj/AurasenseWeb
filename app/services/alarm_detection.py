@@ -207,11 +207,19 @@ class AlarmDetectionEngine:
                 if device_code in self._recovery_counts and rule_code in self._recovery_counts[device_code]:
                     self._recovery_counts[device_code][rule_code] = 0
                 
-                # 如果已经是活跃状态，则不需要重复创建报警
+                # 如果已经是活跃状态，检查是否应该合并
                 if is_active:
-                    # 报警合并: 更新活跃报警的状态
-                    await self._merge_active_alarm(active_alarm_id, check_value)
-                    continue
+                    # 检查合并策略
+                    should_merge = await self._should_merge_alarm(rule, active_alarm_id, result["level"])
+                    
+                    if should_merge:
+                        # 报警合并: 更新活跃报警的状态
+                        await self._merge_active_alarm(active_alarm_id, check_value)
+                        continue
+                    else:
+                        # 不合并，先解决旧报警，再创建新报警
+                        await self._resolve_alarm(active_alarm_id, device_code, rule_code)
+                        # 继续执行创建新报警的逻辑
 
                 # 检查触发条件（连续次数）
                 if self._check_trigger_condition(device_code, rule, result["triggered"]):
@@ -639,6 +647,149 @@ class AlarmDetectionEngine:
         except Exception as e:
             logger.error(f"合并报警失败: {str(e)}")
 
+
+    async def _should_merge_alarm(self, rule: AlarmRule, alarm_id: int, current_level: str) -> bool:
+        """
+        判断是否应该合并报警
+        
+        Args:
+            rule: 报警规则
+            alarm_id: 活跃报警ID
+            current_level: 当前触发级别
+            
+        Returns:
+            True: 应该合并, False: 不合并（创建新记录）
+        """
+        try:
+            trigger_config = rule.trigger_config or {}
+            merge_strategy = trigger_config.get("merge_strategy", "auto")
+            
+            # 策略1: 从不合并
+            if merge_strategy == "never":
+                return False
+            
+            # 策略2: 智能合并（根据级别）
+            if merge_strategy == "smart":
+                smart_config = trigger_config.get("smart_config", {})
+                level_config = smart_config.get(current_level, {})
+                level_strategy = level_config.get("merge_strategy", "auto")
+                
+                if level_strategy == "never":
+                    return False
+                
+                # 使用级别特定的配置
+                merge_strategy = level_strategy
+                trigger_config = {**trigger_config, **level_config}
+            
+            # 获取报警记录
+            record = await AlarmRecord.get_or_none(id=alarm_id)
+            if not record:
+                return False
+            
+            # 策略3: 时间窗口合并
+            if merge_strategy == "time_window":
+                merge_window = trigger_config.get("merge_window", 3600)  # 默认1小时
+                
+                # 计算时间差 - 确保时区一致
+                now = datetime.now()
+                if now.tzinfo is not None:
+                    now = now.replace(tzinfo=None)
+                
+                last_triggered = record.last_triggered_at or record.triggered_at
+                if last_triggered.tzinfo is not None:
+                    last_triggered = last_triggered.replace(tzinfo=None)
+                
+                time_diff = (now - last_triggered).total_seconds()
+                
+                # 超过时间窗口，不合并
+                if time_diff > merge_window:
+                    logger.info(f"报警超过时间窗口({merge_window}秒)，创建新记录")
+                    return False
+            
+            # 策略4: 检查最大合并次数
+            max_merge_count = trigger_config.get("max_merge_count")
+            if max_merge_count and record.trigger_count >= max_merge_count:
+                logger.info(f"报警达到最大合并次数({max_merge_count})，创建新记录")
+                return False
+            
+            # 默认：自动合并
+            return True
+            
+        except Exception as e:
+            logger.error(f"判断合并策略失败: {str(e)}")
+            return True  # 出错时默认合并
+
+    async def _should_merge_alarm(self, rule: AlarmRule, alarm_id: int, current_level: str) -> bool:
+        """
+        判断是否应该合并报警
+        
+        Args:
+            rule: 报警规则
+            alarm_id: 活跃报警ID
+            current_level: 当前触发级别
+            
+        Returns:
+            True: 应该合并, False: 不合并（创建新记录）
+        """
+        try:
+            trigger_config = rule.trigger_config or {}
+            merge_strategy = trigger_config.get("merge_strategy", "auto")
+            
+            # 策略1: 从不合并
+            if merge_strategy == "never":
+                return False
+            
+            # 策略2: 智能合并（根据级别）
+            if merge_strategy == "smart":
+                smart_config = trigger_config.get("smart_config", {})
+                level_config = smart_config.get(current_level, {})
+                level_strategy = level_config.get("merge_strategy", "auto")
+                
+                if level_strategy == "never":
+                    return False
+                
+                # 使用级别特定的配置
+                merge_strategy = level_strategy
+                trigger_config = {**trigger_config, **level_config}
+            
+            # 获取报警记录
+            record = await AlarmRecord.get_or_none(id=alarm_id)
+            if not record:
+                return False
+            
+            # 策略3: 时间窗口合并
+            if merge_strategy == "time_window":
+                merge_window = trigger_config.get("merge_window", 3600)  # 默认1小时
+                
+                # 计算时间差 - 确保时区一致
+                now = datetime.now()
+                if now.tzinfo is not None:
+                    now = now.replace(tzinfo=None)
+                
+                last_triggered = record.last_triggered_at or record.triggered_at
+                if last_triggered.tzinfo is not None:
+                    last_triggered = last_triggered.replace(tzinfo=None)
+                
+                time_diff = (now - last_triggered).total_seconds()
+                
+                # 超过时间窗口，不合并
+                if time_diff > merge_window:
+                    logger.info(f"报警超过时间窗口({merge_window}秒)，创建新记录")
+                    return False
+            
+            # 策略4: 检查最大合并次数
+            max_merge_count = trigger_config.get("max_merge_count")
+            if max_merge_count and record.trigger_count >= max_merge_count:
+                logger.info(f"报警达到最大合并次数({max_merge_count})，创建新记录")
+                return False
+            
+            # 默认：自动合并
+            return True
+            
+        except Exception as e:
+            logger.error(f"判断合并策略失败: {str(e)}")
+            return True  # 出错时默认合并
+
     async def _load_active_alarms_from_db(self) -> None:
         """从数据库加载当前活跃的报警"""
         try:
@@ -675,7 +826,14 @@ class AlarmDetectionEngine:
             record = await AlarmRecord.get_or_none(id=alarm_id)
             if record and record.status == "active":
                 now = datetime.now()
-                duration = (now - record.triggered_at).total_seconds()
+                if now.tzinfo is not None:
+                    now = now.replace(tzinfo=None)
+                
+                triggered_at = record.triggered_at
+                if triggered_at.tzinfo is not None:
+                    triggered_at = triggered_at.replace(tzinfo=None)
+                
+                duration = (now - triggered_at).total_seconds()
                 
                 record.status = "resolved"
                 record.resolved_at = now

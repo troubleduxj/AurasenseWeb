@@ -473,17 +473,17 @@ onMounted(async () => {
       // 设备类型默认选择焊机
       filterType.value = "welding";
     } else {
-      // 如果没有路由参数，使用默认参数：设备类型为焊机，时间范围为前一天到今天
+      // 如果没有路由参数，使用默认参数：设备类型为焊机，时间范围为最近30天
       filterType.value = "welding";
-      // 使用前一天到今天作为默认时间范围
+      // 使用最近30天作为默认时间范围
       const today = new Date();
       today.setHours(23, 59, 59, 999); // 今天的结束时刻
 
-      const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000);
-      yesterday.setHours(0, 0, 0, 0); // 前一天的开始时刻
+      const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+      thirtyDaysAgo.setHours(0, 0, 0, 0); // 30天前的开始时刻
 
-      dateRange.value = [yesterday.getTime(), today.getTime()];
-      console.log("默认时间范围:", { start: yesterday, end: today });
+      dateRange.value = [thirtyDaysAgo.getTime(), today.getTime()];
+      console.log("默认时间范围（最近30天）:", { start: thirtyDaysAgo, end: today });
     }
 
     // 然后查询报警数据

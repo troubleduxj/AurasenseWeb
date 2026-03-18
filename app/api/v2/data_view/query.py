@@ -3,10 +3,12 @@
 数据视图查询 API
 
 提供数据视图的查询接口
+支持时间范围查询和时间维度聚合（增强功能）
 """
 
 import time
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Literal
+from datetime import datetime
 from fastapi import APIRouter, Depends, Request, Query, Path, Body
 
 from app.models.admin import User
@@ -31,6 +33,27 @@ async def query_data_view(
     view_code: str = Path(..., description="视图编码"),
     device_code: str = Query(..., description="设备编码"),
     use_cache: Optional[bool] = Query(None, description="是否使用缓存"),
+    # 新增时间查询参数 - Validates: Requirements 10.2, 10.3, 10.4
+    time_range: Optional[Literal["1m", "5m", "15m", "1h", "6h", "24h", "7d", "30d"]] = Query(
+        None, 
+        description="时间范围快捷方式: 1m/5m/15m/1h/6h/24h/7d/30d"
+    ),
+    start_time: Optional[datetime] = Query(
+        None, 
+        description="开始时间（ISO 8601 格式）"
+    ),
+    end_time: Optional[datetime] = Query(
+        None, 
+        description="结束时间（ISO 8601 格式）"
+    ),
+    interval: Optional[Literal["1m", "5m", "15m", "1h", "6h", "1d"]] = Query(
+        None, 
+        description="时间聚合间隔: 1m/5m/15m/1h/6h/1d"
+    ),
+    fill_method: Optional[Literal["null", "previous", "linear", "zero"]] = Query(
+        "null", 
+        description="数据填充策略: null/previous/linear/zero"
+    ),
     current_user: User = DependAuth
 ):
     """
@@ -41,8 +64,15 @@ async def query_data_view(
     - 自动合并 TDengine 和 PostgreSQL 数据
     - 执行计算字段
     - 支持缓存
+    - 支持时间范围查询和时间维度聚合（增强功能）
     
-    **返回示例**:
+    **时间参数说明**:
+    - time_range: 时间范围快捷方式，如 "1h" 表示最近1小时
+    - start_time/end_time: 精确时间范围（ISO 8601 格式）
+    - interval: 时间聚合间隔，如 "1h" 表示按小时聚合
+    - fill_method: 数据填充策略，用于填充缺失的时间桶
+    
+    **返回示例（无时间参数 - 向后兼容）**:
     ```json
     {
       "code": 200,
@@ -63,16 +93,49 @@ async def query_data_view(
       }
     }
     ```
+    
+    **返回示例（有时间参数 - 时间序列格式）**:
+    ```json
+    {
+      "code": 200,
+      "data": {
+        "time_series": [
+          {"time": "2026-02-10T00:00:00", "temperature": 25.5, "humidity": 60},
+          {"time": "2026-02-10T01:00:00", "temperature": 26.0, "humidity": 58}
+        ],
+        "from_cache": false,
+        "execution_time_ms": 120,
+        "view_info": {...}
+      }
+    }
+    ```
+    
+    **Validates: Requirements 10.2, 10.3, 10.4**
     """
     formatter = create_formatter(request)
     
     try:
-        logger.info(f"[DataViewAPI] 查询视图: view={view_code}, device={device_code}")
+        # 判断是否为时间序列查询
+        has_time_params = (
+            time_range is not None or 
+            (start_time is not None and end_time is not None)
+        )
+        
+        logger.info(
+            f"[DataViewAPI] 查询视图: view={view_code}, device={device_code}, "
+            f"time_series={has_time_params}"
+        )
         
         result = await data_view_query_engine.query(
             view_code=view_code,
             device_code=device_code,
-            use_cache=use_cache
+            use_cache=use_cache,
+            # 传递时间参数
+            time_range=time_range,
+            start_time=start_time,
+            end_time=end_time,
+            interval=interval,
+            fill_method=fill_method
         )
         
         return formatter.success(
@@ -105,29 +168,93 @@ async def query_data_view_post(
     **功能说明**:
     - 支持传递复杂的查询参数
     - 适用于需要额外参数的场景
+    - 支持时间范围查询和时间维度聚合（增强功能）
     
-    **请求体示例**:
+    **时间参数说明**:
+    - time_range: 时间范围快捷方式，如 "1h" 表示最近1小时
+    - start_time/end_time: 精确时间范围（ISO 8601 格式）
+    - interval: 时间聚合间隔，如 "1h" 表示按小时聚合
+    - fill_method: 数据填充策略，用于填充缺失的时间桶
+    
+    **请求体示例（无时间参数 - 向后兼容）**:
     ```json
     {
       "device_code": "DEV001",
-      "params": {
-        "start_time": "2026-01-01T00:00:00",
-        "end_time": "2026-01-08T00:00:00"
-      },
+      "params": {},
       "use_cache": true
     }
     ```
+    
+    **请求体示例（有时间参数 - 时间序列查询）**:
+    ```json
+    {
+      "device_code": "DEV001",
+      "time_range": "24h",
+      "interval": "1h",
+      "fill_method": "null",
+      "use_cache": true
+    }
+    ```
+    
+    **返回示例（无时间参数 - 向后兼容）**:
+    ```json
+    {
+      "code": 200,
+      "data": {
+        "data": {
+          "temperature": 25.5,
+          "humidity": 60.2
+        },
+        "from_cache": false,
+        "execution_time_ms": 45,
+        "view_info": {...}
+      }
+    }
+    ```
+    
+    **返回示例（有时间参数 - 时间序列格式）**:
+    ```json
+    {
+      "code": 200,
+      "data": {
+        "time_series": [
+          {"time": "2026-02-10T00:00:00", "temperature": 25.5, "humidity": 60},
+          {"time": "2026-02-10T01:00:00", "temperature": 26.0, "humidity": 58}
+        ],
+        "from_cache": false,
+        "execution_time_ms": 120,
+        "view_info": {...}
+      }
+    }
+    ```
+    
+    **Validates: Requirements 10.1, 10.3, 10.4**
     """
     formatter = create_formatter(request)
     
     try:
-        logger.info(f"[DataViewAPI] POST查询视图: view={view_code}, device={params.device_code}")
+        # 判断是否为时间序列查询
+        has_time_params = (
+            params.time_range is not None or 
+            (params.start_time is not None and params.end_time is not None)
+        )
+        
+        logger.info(
+            f"[DataViewAPI] POST查询视图: view={view_code}, device={params.device_code}, "
+            f"time_series={has_time_params}"
+        )
         
         result = await data_view_query_engine.query(
             view_code=view_code,
             device_code=params.device_code,
             params=params.params,
-            use_cache=params.use_cache
+            use_cache=params.use_cache,
+            # 传递时间参数
+            time_range=params.time_range,
+            start_time=params.start_time,
+            end_time=params.end_time,
+            interval=params.interval,
+            fill_method=params.fill_method
         )
         
         return formatter.success(

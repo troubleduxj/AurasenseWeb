@@ -58,14 +58,6 @@ export const useChatWidgetStore = defineStore("chatWidget", {
           iconColor: "#fa8c16",
           route: "/alerts",
         },
-        {
-          id: 4,
-          title: "AI监测",
-          description: "智能分析和预测性维护",
-          icon: "ant-design:robot-outlined",
-          iconColor: "#eb2f96",
-          route: "/ai-monitoring",
-        },
       ],
     };
   },

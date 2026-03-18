@@ -4,95 +4,83 @@
     :class="cardClass"
     hoverable
     v-bind="$attrs"
-    :theme-overrides="{ common: { transition: 'none' } }"
+    :theme-overrides="cardThemeOverrides"
     @click="handleClick"
   >
     <!-- 设备头部信息 -->
     <div class="device-header">
-      <div class="device-info">
+      <div class="device-title-row">
         <h3 class="device-name">
           {{ displayData.name || displayData.device_name || "未命名设备" }}
         </h3>
-        <p class="device-id">
-          {{ displayData.id || displayData.device_code || "N/A" }}
-        </p>
+        <div class="device-type-badge" :data-theme="colorTheme">
+          {{ deviceTypeInfo.type_name || getDeviceTypeText(displayData.device_type) }}
+        </div>
       </div>
-      <div class="device-badges">
-        <NTag
-          :type="getDeviceTypeTagType(displayData.device_type)"
-          size="small"
-        >
-          {{ getDeviceTypeText(displayData.device_type) }}
-        </NTag>
-        <!-- 数据视图状态指示器 -->
-        <span
-          v-if="useDataView"
-          class="dataview-badge"
-          :class="dataViewStatusClass"
-          :title="dataViewStatusTitle"
-        >
-          <TheIcon :icon="dataViewStatusIcon" :size="12" />
+      <div class="device-subtitle-row">
+        <p class="device-code">
+          {{ displayData.device_code || displayData.id || "N/A" }}
+        </p>
+        <div class="status-indicator" :class="`status-${getStatusClass(displayData.status || displayData.device_status)}`">
+          <span class="status-dot"></span>
+          <span class="status-text">{{ getStatusText(displayData.status || displayData.device_status) }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 批次信息 -->
+    <div v-if="displayData.batch_info" class="batch-info">
+      {{ displayData.batch_info }}
+    </div>
+
+    <!-- 关键参数 -->
+    <div class="key-params">
+      <div class="param-item">
+        <span class="param-label">采样率 (ms):</span>
+        <span class="param-value">{{ displayData.sampling_rate || "1000ms" }}</span>
+      </div>
+      <div class="param-item">
+        <span class="param-label">参数数量:</span>
+        <span class="param-value">{{ displayFields.length || 0 }}</span>
+      </div>
+    </div>
+
+    <!-- 实时预览区域 -->
+    <div v-if="showMonitoringData" class="live-preview">
+      <div class="preview-header">
+        <span class="preview-title">实时预览</span>
+        <span v-if="displayData.timestamp" class="preview-time">
+          {{ formatTimestamp(displayData.timestamp) }}
         </span>
       </div>
-    </div>
-
-    <!-- 设备状态 -->
-    <div class="device-status">
-      <NTag
-        :type="
-          getStatusTagType(displayData.status || displayData.device_status)
-        "
-        size="medium"
-        :bordered="false"
-      >
-        {{ getStatusText(displayData.status || displayData.device_status) }}
-      </NTag>
-      <span v-if="displayData.timestamp" class="update-time">
-        <TheIcon icon="material-symbols:schedule" :size="12" />
-        {{ formatTimestamp(displayData.timestamp) }}
-      </span>
-    </div>
-
-    <!-- 设备监控数据 - 数据视图模式 -->
-    <div v-if="showMonitoringData" class="monitoring-data">
-      <!-- 数据视图模式：使用视图配置的字段 -->
-      <template v-if="useDataView && viewFields.length > 0">
-        <div class="dataview-fields">
-          <div v-for="field in viewFields" :key="field.field" class="data-row">
-            <span class="data-label">
-              <span v-if="field.icon" class="field-icon">{{ field.icon }}</span>
-              {{ field.label }}:
-            </span>
-            <span
-              class="data-value"
-              :class="{ 'data-mono': field.mono }"
-              :style="{ color: field.color }"
-            >
-              {{ formatFieldValue(field) }}
-            </span>
-          </div>
+      
+      <!-- 显示设备分类中勾选的监测指标（最多4个） -->
+      <div v-if="displayFields.length > 0" class="preview-data">
+        <div
+          v-for="field in displayFields"
+          :key="field.field_code"
+          class="data-item"
+        >
+          <span class="data-label">{{ field.field_name }}</span>
+          <span class="data-value" :style="{ color: field.display_config?.color || '#10b981' }">
+            {{ formatMetricValue(field) }}
+          </span>
+          <span class="data-extra">{{ getFieldExtra(field) }}</span>
         </div>
-      </template>
+      </div>
 
-      <!-- 传统模式：使用 GroupedMonitoringData 组件 -->
-      <template v-else-if="monitoringFields && monitoringFields.length > 0">
-        <GroupedMonitoringData
-          :monitoring-fields="monitoringFields"
-          :realtime-data="displayData"
-          :loading="loading"
-        />
-      </template>
-
-      <!-- 降级显示：硬编码数据 -->
-      <div v-else class="data-row fallback-data">
-        <span class="data-label">⚡ 预设电流:</span>
-        <span class="data-value"
-          >{{ displayData.preset_current || "--" }} A</span
-        >
-        <span class="data-label ml-20">🔌 预设电压:</span>
-        <span class="data-value"
-          >{{ displayData.preset_voltage || "--" }} V</span
-        >
+      <!-- 降级显示：如果没有配置监测指标 -->
+      <div v-else class="preview-data">
+        <div class="data-item">
+          <span class="data-label">预设电流</span>
+          <span class="data-value" style="color: #f59e0b">{{ displayData.preset_current || "--" }}</span>
+          <span class="data-extra">A</span>
+        </div>
+        <div class="data-item">
+          <span class="data-label">预设电压</span>
+          <span class="data-value" style="color: #3b82f6">{{ displayData.preset_voltage || "--" }}</span>
+          <span class="data-extra">V</span>
+        </div>
       </div>
     </div>
 
@@ -101,25 +89,20 @@
       <slot name="content" :device="displayData"></slot>
     </div>
 
-    <!-- 设备位置 -->
-    <div v-if="showLocation" class="device-location">
-      <TheIcon icon="material-symbols:location-on" :size="14" class="mr-5" />
-      {{ displayData.location || displayData.install_location || "未设置" }}
-    </div>
-
-    <!-- 操作按钮 -->
-    <div v-if="showActions" class="device-actions">
-      <slot name="actions" :device="displayData">
-        <NButton
-          type="primary"
-          size="small"
-          secondary
-          @click.stop="$emit('view-details', displayData)"
-        >
-          <TheIcon icon="material-symbols:analytics" :size="14" class="mr-5" />
-          查看详情
-        </NButton>
-      </slot>
+    <!-- 操作按钮栏 -->
+    <div class="action-bar">
+      <button class="action-btn action-realtime" @click.stop="handleAction('realtime')" title="实时数据">
+        <TheIcon icon="mdi:chart-box-outline" :size="16" />
+        <span>实时数据</span>
+      </button>
+      <button class="action-btn action-history" @click.stop="handleAction('history')" title="历史查询">
+        <TheIcon icon="mdi:history" :size="16" />
+        <span>历史查询</span>
+      </button>
+      <button class="action-btn action-maintenance" @click.stop="handleAction('maintenance')" title="维护记录">
+        <TheIcon icon="mdi:wrench" :size="16" />
+        <span>维护</span>
+      </button>
     </div>
 
     <!-- 加载遮罩 -->
@@ -130,18 +113,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, shallowRef } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { NCard, NTag, NButton, NSpin } from "naive-ui";
 import TheIcon from "@/components/icon/TheIcon.vue";
-import GroupedMonitoringData from "@/components/device/GroupedMonitoringData.vue";
-import { useAutoDataView } from "@/composables/useAutoDataView";
 
 /**
  * 设备实时监测卡片组件
- *
- * 支持两种数据模式：
- * 1. 传统模式：使用 monitoringFields 配置 + GroupedMonitoringData 组件
- * 2. 数据视图模式：通过数据视图获取扩展数据和字段配置
+ * 显示设备基本信息和监测指标（从设备分类配置中获取）
  */
 const props = defineProps({
   /** 设备数据 */
@@ -151,36 +129,7 @@ const props = defineProps({
     default: () => ({}),
   },
 
-  /** 是否启用数据视图 */
-  useDataView: {
-    type: Boolean,
-    default: false,
-  },
-
-  /** 视图编码 (快捷方式，优先级高于 dataViewConfig.viewCode) */
-  viewCode: {
-    type: String,
-    default: null,
-  },
-
-  /** 数据视图配置 */
-  dataViewConfig: {
-    type: Object,
-    default: () => ({
-      viewCode: null, // 手动指定视图编码
-      autoMatch: true, // 是否自动匹配
-      fallbackViewCode: null, // 降级视图
-    }),
-  },
-
-  /** 字段显示配置（覆盖数据视图配置） */
-  fieldConfig: {
-    type: Array,
-    default: null,
-    // 格式: [{ field: 'preset_current', label: '预设电流', unit: 'A', icon: '⚡' }]
-  },
-
-  /** 监控字段配置（传统模式） */
+  /** 监控字段配置 */
   monitoringFields: {
     type: Array,
     default: () => [],
@@ -211,354 +160,116 @@ const props = defineProps({
     validator: (value) => ["small", "medium", "large"].includes(value),
   },
 
-  /** 组件编码（用于匹配数据视图绑定） */
-  componentCode: {
+  /** 设备分类信息 */
+  deviceTypeInfo: {
+    type: Object,
+    default: () => ({}),
+  },
+
+  /** 颜色主题 */
+  colorTheme: {
     type: String,
-    default: "device_monitor_card",
+    default: 'blue',
   },
 });
 
-const emit = defineEmits(["click", "view-details", "view-history"]);
+const emit = defineEmits(["click", "view-details", "view-history", "view-maintenance", "action"]);
 
-// ==================== 数据视图集成 ====================
+// ==================== 数据处理 ====================
 
-const viewData = ref(null);
 const loading = ref(false);
 
-// 自动数据视图 Hook
-const dataViewHook = shallowRef(null);
+// 显示数据（直接使用设备数据）
+const displayData = computed(() => props.device);
 
-// 初始化数据视图
-async function initDataView() {
-  // 如果提供了 viewCode，自动启用数据视图
-  const shouldEnable = props.useDataView || !!props.viewCode;
-  if (!shouldEnable) return;
-
-  const config = props.dataViewConfig;
-  const targetViewCode = props.viewCode || config.viewCode;
-
-  if (targetViewCode) {
-    // 手动指定视图 - 使用动态导入
-    const { useDataView: useDataViewHook } = await import(
-      "@/composables/useDataView"
-    );
-    dataViewHook.value = useDataViewHook(targetViewCode);
-  } else if (config.autoMatch) {
-    // 自动匹配视图
-    // 注意：useAutoDataView 内部的 onMounted 不会在这里触发
-    // 因为组件已经挂载完成，所以需要手动调用 rematch
-    dataViewHook.value = useAutoDataView(props.device.device_type, {
-      fallbackViewCode: config.fallbackViewCode,
-    });
-
-    // 手动触发视图匹配和初始化（因为 onMounted 不会再次执行）
-    // rematch() 会同时调用 findMatchingView() 和内部的 initDataView()
-    if (dataViewHook.value.rematch) {
-      await dataViewHook.value.rematch();
-      console.debug("[DeviceMonitorCard] 视图匹配完成:", {
-        viewCode: dataViewHook.value.viewCode?.value,
-        isMatched: dataViewHook.value.isMatched?.value,
-      });
-    }
+// 卡片主题覆盖
+const cardThemeOverrides = {
+  common: { 
+    transition: 'none'
+  },
+  Card: {
+    color: '#ffffff',
+    colorModal: '#ffffff',
+    colorTarget: '#ffffff',
+    borderColor: 'rgba(0, 0, 0, 0.08)',
+    borderRadius: '12px',
+    paddingMedium: '20px',
   }
-}
+};
 
-// 查询数据视图数据
-async function fetchViewData() {
-  if (!dataViewHook.value) {
-    // 没有数据视图 hook，直接使用设备数据
-    console.debug("[DeviceMonitorCard] 没有数据视图 hook，使用设备原始数据");
-    dataViewStatus.value = "fallback";
-    return;
+// 获取要显示的监测字段（从设备分类的 extended_info.monitoring_fields 中获取）
+const displayFields = computed(() => {
+  if (!props.monitoringFields || props.monitoringFields.length === 0) {
+    console.log("displayFields: monitoringFields为空");
+    return [];
   }
 
-  const deviceCode = props.device.device_code || props.device.id;
-  if (!deviceCode) {
-    console.debug("[DeviceMonitorCard] 没有设备编码，使用设备原始数据");
-    dataViewStatus.value = "fallback";
-    return;
-  }
-
-  loading.value = true;
-  try {
-    // 检查视图匹配状态
-    const viewCode = dataViewHook.value.viewCode?.value;
-    const isMatched = dataViewHook.value.isMatched?.value;
-
-    console.debug("[DeviceMonitorCard] 数据视图状态:", {
-      deviceCode,
-      deviceType: props.device.device_type,
-      viewCode,
-      isMatched,
-      matchLoading: dataViewHook.value.matchLoading?.value,
-    });
-
-    // 如果视图未匹配，直接使用设备原始数据
-    if (dataViewHook.value.isMatched !== undefined && !isMatched) {
-      console.debug("[DeviceMonitorCard] 视图未匹配，使用设备原始数据");
-      dataViewStatus.value = "fallback";
-      loading.value = false;
-      return;
-    }
-
-    // 执行查询
-    console.debug("[DeviceMonitorCard] 开始查询数据视图:", viewCode);
-    await dataViewHook.value.query({ device_code: deviceCode });
-    viewData.value = dataViewHook.value.data.value;
-
-    console.debug("[DeviceMonitorCard] 查询结果:", viewData.value);
-
-    if (viewData.value && Object.keys(viewData.value).length > 0) {
-      dataViewStatus.value = "success";
-    } else {
-      dataViewStatus.value = "fallback";
-    }
-  } catch (err) {
-    // 静默处理错误，使用设备原始数据
-    // 常见错误：视图不存在、数据库连接失败等
-    const errorMsg = err?.message || String(err);
-    if (errorMsg.includes("视图不存在") || errorMsg.includes("400")) {
-      // 视图不存在是预期情况，不需要警告
-      console.debug("[DeviceMonitorCard] 数据视图不存在，使用设备原始数据");
-    } else {
-      console.warn(
-        "[DeviceMonitorCard] 获取数据视图数据失败，使用设备原始数据:",
-        errorMsg
-      );
-    }
-    dataViewStatus.value = "fallback";
-    // 不设置 error，让组件继续使用设备原始数据
-  } finally {
-    loading.value = false;
-  }
-}
-
-// 获取组件绑定配置
-const componentBinding = computed(() => {
-  if (
-    !props.useDataView ||
-    !dataViewHook.value?.viewInfo?.value?.component_bindings
-  )
-    return null;
-
-  const bindings = dataViewHook.value.viewInfo.value.component_bindings;
-  // 优先匹配指定 componentCode
-  let binding = bindings.find((b) => b.component_code === props.componentCode);
-
-  // 如果没找到，尝试找默认绑定
-  if (!binding) {
-    binding = bindings.find((b) => b.is_default);
-  }
-
-  return binding;
+  console.log("displayFields: 收到的monitoringFields:", props.monitoringFields);
+  
+  // ⭐ 修复：使用 is_card_visible 过滤，而不是 is_monitoring_key
+  // 并且按照 card_display_order 排序
+  const filtered = props.monitoringFields
+    .filter(field => {
+      const isVisible = field.is_card_visible === true;
+      console.log(`字段 ${field.field_name} (${field.field_code}): is_card_visible=${field.is_card_visible}, card_display_order=${field.card_display_order}, 是否显示=${isVisible}`);
+      return isVisible;
+    })
+    .sort((a, b) => (a.card_display_order || 0) - (b.card_display_order || 0));
+  
+  console.log("displayFields: 过滤后的字段数量:", filtered.length);
+  console.log("displayFields: 字段顺序:", filtered.map(f => `${f.field_code}(${f.card_display_order})`).join(', '));
+  return filtered;
 });
 
-// ==================== 显示数据计算 ====================
-
-// 合并设备数据和视图数据
-const displayData = computed(() => {
-  const rawViewData = viewData.value || {};
-  const binding = componentBinding.value;
-
-  // 如果有组件绑定，根据映射关系转换数据
-  if (binding && binding.field_mappings && binding.field_mappings.length > 0) {
-    const mappedData = {};
-    binding.field_mappings.forEach((m) => {
-      // 将视图字段的值映射到组件属性上
-      if (
-        m.view_field &&
-        m.component_prop &&
-        rawViewData[m.view_field] !== undefined
-      ) {
-        mappedData[m.component_prop] = rawViewData[m.view_field];
-      }
-    });
-    return {
-      ...props.device,
-      ...mappedData,
-    };
-  }
-
-  return {
-    ...props.device,
-    ...rawViewData,
-  };
-});
-
-// 默认字段配置（用于数据视图模式）
-const defaultViewFieldConfig = [
-  {
-    field: "preset_current",
-    label: "预设电流",
-    unit: "A",
-    icon: "⚡",
-    type: "float",
-  },
-  {
-    field: "preset_voltage",
-    label: "预设电压",
-    unit: "V",
-    icon: "🔌",
-    type: "float",
-  },
-  {
-    field: "welding_current",
-    label: "焊接电流",
-    unit: "A",
-    icon: "⚡",
-    type: "float",
-  },
-  {
-    field: "welding_voltage",
-    label: "焊接电压",
-    unit: "V",
-    icon: "🔌",
-    type: "float",
-  },
-];
-
-// 视图字段列表
-const viewFields = computed(() => {
-  // 优先使用 props 配置
-  if (props.fieldConfig && props.fieldConfig.length > 0) {
-    return props.fieldConfig;
-  }
-
-  const binding = componentBinding.value;
-  const viewInfo = dataViewHook.value?.viewInfo?.value;
-
-  // 1. 如果有组件绑定配置，严格按照配置显示
-  if (binding && binding.field_mappings && binding.field_mappings.length > 0) {
-    const viewFieldDefs = viewInfo?.field_mappings || [];
-
-    // 过滤出需要显示的字段（这里我们假设所有映射的字段都应该显示，除非明确排除）
-    const excludedFields = [
-      "device_name",
-      "device_code",
-      "status",
-      "device_type",
+// 格式化监测指标值
+function formatMetricValue(field) {
+  // 尝试从设备数据中获取字段值
+  let value = displayData.value[field.field_code];
+  
+  console.log(`formatMetricValue: 字段=${field.field_name}(${field.field_code}), 初始值=${value}`);
+  
+  // 如果找不到，尝试从原始数据中查找（可能字段名不完全匹配）
+  if (value === null || value === undefined || value === "") {
+    // 尝试其他可能的字段名
+    const possibleKeys = [
+      field.field_code,
+      field.field_code.replace('weld_', 'welding_'),
+      field.field_code.replace('welding_', 'weld_'),
     ];
-
-    return binding.field_mappings
-      .filter((m) => !excludedFields.includes(m.component_prop))
-      .map((m) => {
-        const viewFieldDef = viewFieldDefs.find(
-          (f) => f.field_name === m.view_field
-        );
-        const displayConfig = viewFieldDef?.display_config || {};
-
-        // 尝试获取合理的 Label
-        // 优先顺序: 视图别名 > 组件属性名 > 视图字段名
-        const label =
-          viewFieldDef?.field_alias ||
-          viewFieldDef?.field_name ||
-          m.component_prop;
-
-        return {
-          field: m.component_prop,
-          label: label,
-          type: viewFieldDef?.field_type,
-          unit: displayConfig.unit || "",
-          icon: displayConfig.icon || "",
-          color: displayConfig.color || "",
-          mono: viewFieldDef?.field_type === "string",
-        };
-      });
-  }
-
-  // 2. 如果没有绑定，尝试匹配默认字段
-  const shouldEnable = props.useDataView || !!props.viewCode;
-  if (shouldEnable && viewInfo?.field_mappings) {
-    const viewFields = viewInfo.field_mappings;
-
-    // 尝试在视图字段中查找与默认配置匹配的字段 (name match)
-    const matchedFields = defaultViewFieldConfig
-      .map((defaultField) => {
-        const match = viewFields.find(
-          (vf) => vf.field_name === defaultField.field
-        );
-        if (match) {
-          const displayConfig = match.display_config || {};
-          return {
-            ...defaultField,
-            label: match.field_alias || defaultField.label,
-            unit: displayConfig.unit || defaultField.unit,
-            icon: displayConfig.icon || defaultField.icon,
-          };
-        }
-        return null;
-      })
-      .filter(Boolean);
-
-    if (matchedFields.length > 0) {
-      return matchedFields;
+    
+    console.log(`formatMetricValue: 尝试其他字段名:`, possibleKeys);
+    
+    for (const key of possibleKeys) {
+      if (displayData.value[key] !== null && displayData.value[key] !== undefined && displayData.value[key] !== "") {
+        value = displayData.value[key];
+        console.log(`formatMetricValue: 找到值 ${key}=${value}`);
+        break;
+      }
     }
-
-    // 如果一个都没匹配上，降级显示所有字段（或者前6个）
-    return viewFields.slice(0, 6).map((f) => ({
-      field: f.field_name,
-      label: f.field_alias || f.field_name,
-      type: f.field_type,
-      unit: f.display_config?.unit || "",
-      icon: f.display_config?.icon || "",
-      color: f.display_config?.color || "",
-      mono: f.field_type === "string",
-    }));
   }
-
-  // 使用默认配置
-  return defaultViewFieldConfig;
-});
-
-// 格式化字段值
-function formatFieldValue(field) {
-  const value = displayData.value[field.field];
 
   if (value === null || value === undefined || value === "") {
+    console.log(`formatMetricValue: 最终未找到值，返回"--"`);
     return "--";
   }
 
-  let formattedValue = value;
-
-  // 数值格式化
-  if (field.type === "float") {
+  // 根据字段类型格式化
+  if (field.field_type === "float") {
     const num = Number(value);
-    if (!isNaN(num)) {
-      formattedValue = num.toFixed(2);
-    }
-  } else if (field.type === "int" || field.type === "integer") {
+    return !isNaN(num) ? num.toFixed(2) : value;
+  } else if (field.field_type === "int" || field.field_type === "integer") {
     const num = Number(value);
-    if (!isNaN(num)) {
-      formattedValue = Math.round(num);
-    }
-  } else if (field.type === "boolean") {
-    formattedValue = value ? "是" : "否";
-  } else if (field.type === "datetime" || field.format === "datetime") {
-    formattedValue = formatDateTime(value);
+    return !isNaN(num) ? Math.round(num) : value;
+  } else if (field.field_type === "boolean") {
+    return value ? "是" : "否";
   }
 
-  // 添加单位
-  if (field.unit) {
-    return `${formattedValue} ${field.unit}`;
-  }
-
-  return String(formattedValue);
+  return String(value);
 }
 
-// 日期时间格式化
-function formatDateTime(value) {
-  if (!value) return "--";
-  try {
-    const date = new Date(value);
-    return date.toLocaleString("zh-CN", {
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return value;
-  }
+// 获取字段额外信息（单位等）
+function getFieldExtra(field) {
+  return field.unit || '';
 }
 
 // 时间戳格式化
@@ -583,87 +294,51 @@ const cardClass = computed(() => {
   const status =
     props.device.status || props.device.device_status || "inactive";
   return {
-    [`device-monitor-card--${status}`]: true,
+    [`device-monitor-card--${getStatusClass(status)}`]: true,
     [`device-monitor-card--${props.size}`]: props.size !== "medium",
   };
 });
 
-// 数据视图状态
-const dataViewStatus = ref("idle"); // idle | loading | success | error | fallback
-
-const dataViewStatusClass = computed(() => {
-  const classMap = {
-    idle: "dv-idle",
-    loading: "dv-loading",
-    success: "dv-success",
-    error: "dv-error",
-    fallback: "dv-fallback",
-  };
-  return classMap[dataViewStatus.value] || "dv-idle";
-});
-
-const dataViewStatusIcon = computed(() => {
-  const iconMap = {
-    idle: "mdi:database-outline",
-    loading: "mdi:loading",
-    success: "mdi:database-check",
-    error: "mdi:database-alert",
-    fallback: "mdi:database-off",
-  };
-  return iconMap[dataViewStatus.value] || "mdi:database-outline";
-});
-
-const dataViewStatusTitle = computed(() => {
-  const titleMap = {
-    idle: "数据视图：未启用",
-    loading: "数据视图：加载中...",
-    success: "数据视图：已加载",
-    error: "数据视图：加载失败",
-    fallback: "数据视图：未匹配，使用默认数据",
-  };
-  return titleMap[dataViewStatus.value] || "";
-});
-
 // ==================== 辅助函数 ====================
+
+/**
+ * 获取设备状态类名
+ */
+function getStatusClass(status) {
+  const classMap = {
+    active: "running",
+    online: "running",
+    inactive: "offline",
+    offline: "offline",
+    maintenance: "maintenance",
+    fault: "fault",
+    error: "fault",
+    焊接: "running",
+    待机: "standby",
+    报警: "fault",
+    关机: "offline",
+  };
+  return classMap[status] || "offline";
+}
 
 /**
  * 获取设备状态文本
  */
 function getStatusText(status) {
   const statusMap = {
-    active: "运行中",
-    online: "运行中",
-    inactive: "离线",
-    offline: "离线",
-    maintenance: "维护中",
-    fault: "故障",
-    error: "故障",
-    焊接: "焊接中",
-    待机: "待机",
-    报警: "报警",
-    关机: "关机",
+    active: "Running",
+    online: "Running",
+    inactive: "Offline",
+    offline: "Offline",
+    maintenance: "Maintenance",
+    fault: "Fault",
+    error: "Fault",
+    焊接: "Running",
+    待机: "Standby",
+    报警: "Alert",
+    关机: "Offline",
   };
-  return statusMap[status] || status || "未知";
-}
-
-/**
- * 获取设备状态标签类型
- */
-function getStatusTagType(status) {
-  const typeMap = {
-    active: "success",
-    online: "success",
-    inactive: "default",
-    offline: "default",
-    maintenance: "warning",
-    fault: "error",
-    error: "error",
-    焊接: "success",
-    待机: "info",
-    报警: "error",
-    关机: "default",
-  };
-  return typeMap[status] || "default";
+  return statusMap[status] || status || "Unknown";
 }
 
 /**
@@ -671,25 +346,12 @@ function getStatusTagType(status) {
  */
 function getDeviceTypeText(deviceType) {
   const typeMap = {
-    welding: "焊接设备",
-    cutting: "切割设备",
-    assembly: "装配设备",
-    inspection: "检测设备",
+    welding: "Welder",
+    cutting: "Cutter",
+    assembly: "Assembly",
+    inspection: "Inspection",
   };
-  return typeMap[deviceType] || deviceType || "未知类型";
-}
-
-/**
- * 获取设备类型标签类型
- */
-function getDeviceTypeTagType(deviceType) {
-  const typeMap = {
-    welding: "info",
-    cutting: "warning",
-    assembly: "success",
-    inspection: "primary",
-  };
-  return typeMap[deviceType] || "default";
+  return typeMap[deviceType] || deviceType || "Device";
 }
 
 // ==================== 事件处理 ====================
@@ -698,250 +360,344 @@ function handleClick(event) {
   emit("click", displayData.value, event);
 }
 
-// ==================== 生命周期 ====================
-
-onMounted(async () => {
-  if (props.useDataView) {
-    dataViewStatus.value = "loading";
-    try {
-      await initDataView();
-      await fetchViewData();
-    } catch (err) {
-      console.warn("数据视图初始化失败，使用设备原始数据:", err.message || err);
-      dataViewStatus.value = "fallback";
-    }
+function handleAction(action) {
+  emit("action", action, displayData.value);
+  
+  // 实时数据按钮 - 触发详情弹窗
+  if (action === 'realtime') {
+    emit("view-details", displayData.value);
+  } 
+  // 历史查询按钮 - 触发历史查询
+  else if (action === 'history') {
+    emit("view-history", displayData.value);
   }
-});
-
-// 监听设备变化
-watch(
-  () => props.device.device_code || props.device.id,
-  async () => {
-    if (props.useDataView) {
-      dataViewStatus.value = "loading";
-      try {
-        await fetchViewData();
-      } catch (err) {
-        console.warn("数据视图刷新失败:", err.message || err);
-        dataViewStatus.value = "fallback";
-      }
-    }
+  // 维护按钮 - 触发维护记录
+  else if (action === 'maintenance') {
+    emit("view-maintenance", displayData.value);
   }
-);
+}
 </script>
 
 <style scoped>
-/* 卡片容器 */
+/* 卡片容器 - 浅色主题设计 */
 .device-monitor-card {
   position: relative;
   cursor: pointer;
-  transition: none !important;
-  border-left: 4px solid var(--n-border-color);
-  background: var(--n-color);
-  animation: none !important;
-  will-change: auto;
-  transform: translateZ(0);
-  backface-visibility: hidden;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08), 0 1px 4px rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-left: 4px solid var(--card-status-color);
 }
 
 .device-monitor-card:hover {
-  box-shadow: 0 2px 8px var(--n-box-shadow-color);
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.08);
+  border-color: var(--card-status-color);
 }
 
-/* 状态边框颜色 */
-.device-monitor-card--active {
-  border-left-color: var(--n-success-color);
-}
-
-.device-monitor-card--inactive {
-  border-left-color: var(--n-border-color);
-}
-
-.device-monitor-card--maintenance {
-  border-left-color: var(--n-warning-color);
-}
-
-.device-monitor-card--fault {
-  border-left-color: var(--n-error-color);
-}
-
-.device-monitor-card--online {
-  border-left-color: var(--n-success-color);
+/* 根据设备状态设置左侧边框颜色 */
+.device-monitor-card--running {
+  --card-status-color: #10b981;
 }
 
 .device-monitor-card--offline {
-  border-left-color: var(--n-border-color);
+  --card-status-color: #9ca3af;
 }
 
-.device-monitor-card--error {
-  border-left-color: var(--n-error-color);
+.device-monitor-card--maintenance {
+  --card-status-color: #f59e0b;
+}
+
+.device-monitor-card--fault {
+  --card-status-color: #ef4444;
+}
+
+.device-monitor-card--standby {
+  --card-status-color: #3b82f6;
 }
 
 /* 设备头部 */
 .device-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 12px;
-  padding-right: 24px;
+  margin-bottom: 16px;
 }
 
-.device-info {
-  flex: 1;
-  min-width: 0;
+.device-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
 }
 
 .device-name {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--n-title-text-color);
-  margin: 0 0 4px 0;
-  line-height: 1.2;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  padding-right: 12px;
 }
 
-.device-id {
+.device-type-badge {
   font-size: 12px;
-  color: var(--n-secondary-text-color);
-  margin: 0;
-  line-height: 1.2;
-  font-family: "SF Mono", Monaco, monospace;
+  font-weight: 600;
+  color: white;
+  background: linear-gradient(135deg, var(--badge-start), var(--badge-end));
+  padding: 4px 10px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px var(--badge-shadow);
 }
 
-.device-badges {
+/* 主题色定义 */
+.device-type-badge[data-theme="blue"] {
+  --badge-start: #3b82f6;
+  --badge-end: #1d4ed8;
+  --badge-shadow: rgba(59, 130, 246, 0.3);
+}
+
+.device-type-badge[data-theme="orange"] {
+  --badge-start: #f97316;
+  --badge-end: #ea580c;
+  --badge-shadow: rgba(249, 115, 22, 0.3);
+}
+
+.device-type-badge[data-theme="purple"] {
+  --badge-start: #a855f7;
+  --badge-end: #7c3aed;
+  --badge-shadow: rgba(168, 85, 247, 0.3);
+}
+
+.device-type-badge[data-theme="teal"] {
+  --badge-start: #14b8a6;
+  --badge-end: #0d9488;
+  --badge-shadow: rgba(20, 184, 166, 0.3);
+}
+
+.device-type-badge[data-theme="indigo"] {
+  --badge-start: #6366f1;
+  --badge-end: #4f46e5;
+  --badge-shadow: rgba(99, 102, 241, 0.3);
+}
+
+.device-type-badge[data-theme="gray"] {
+  --badge-start: #6b7280;
+  --badge-end: #4b5563;
+  --badge-shadow: rgba(107, 114, 128, 0.3);
+}
+
+.device-type-badge[data-theme="red"] {
+  --badge-start: #ef4444;
+  --badge-end: #dc2626;
+  --badge-shadow: rgba(239, 68, 68, 0.3);
+}
+
+.device-type-badge[data-theme="slate"] {
+  --badge-start: #64748b;
+  --badge-end: #475569;
+  --badge-shadow: rgba(100, 116, 139, 0.3);
+}
+
+.device-type-badge[data-theme="pink"] {
+  --badge-start: #ec4899;
+  --badge-end: #db2777;
+  --badge-shadow: rgba(236, 72, 153, 0.3);
+}
+
+.device-type-badge[data-theme="cyan"] {
+  --badge-start: #06b6d4;
+  --badge-end: #0891b2;
+  --badge-shadow: rgba(6, 182, 212, 0.3);
+}
+
+.device-type-badge[data-theme="lime"] {
+  --badge-start: #84cc16;
+  --badge-end: #65a30d;
+  --badge-shadow: rgba(132, 204, 22, 0.3);
+}
+
+.device-subtitle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.device-code {
+  font-size: 12px;
+  color: #94a3b8;
+  margin: 0;
+  font-weight: 500;
+  font-family: "SF Mono", Monaco, "Consolas", monospace;
+}
+
+.status-indicator {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
-  margin-left: 12px;
 }
 
-/* 数据视图状态标识 */
-.dataview-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  flex-shrink: 0;
-  font-size: 10px;
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-color);
+  box-shadow: 0 0 8px var(--status-color);
+  animation: pulse 2s ease-in-out infinite;
 }
 
-.dataview-badge.dv-idle {
-  background: #f1f5f9;
-  color: #94a3b8;
-}
-
-.dataview-badge.dv-loading {
-  background: #e0f2fe;
-  color: #0284c7;
-  animation: spin 1s linear infinite;
-}
-
-.dataview-badge.dv-success {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
-}
-
-.dataview-badge.dv-error {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: white;
-  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
-}
-
-.dataview-badge.dv-fallback {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  color: white;
-  box-shadow: 0 2px 4px rgba(245, 158, 11, 0.3);
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
   }
-  to {
-    transform: rotate(360deg);
+  50% {
+    opacity: 0.6;
   }
 }
 
-/* 设备状态 */
-.device-status {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-}
-
-.update-time {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+.status-text {
   font-size: 11px;
-  color: var(--n-secondary-text-color);
+  font-weight: 600;
+  color: var(--status-color);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
-/* 监控数据 */
-.monitoring-data {
+/* 状态颜色 */
+.status-running {
+  --status-color: #10b981;
+}
+
+.status-offline {
+  --status-color: #6b7280;
+}
+
+.status-maintenance {
+  --status-color: #f59e0b;
+}
+
+.status-fault {
+  --status-color: #ef4444;
+}
+
+.status-standby {
+  --status-color: #3b82f6;
+}
+
+/* 批次信息 */
+.batch-info {
+  font-size: 13px;
+  color: #475569;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  background: rgba(59, 130, 246, 0.08);
+  border-radius: 6px;
+  border-left: 3px solid #3b82f6;
+}
+
+/* 关键参数 */
+.key-params {
+  display: flex;
+  gap: 24px;
   margin-bottom: 16px;
 }
 
-/* 数据视图字段展示 */
-.dataview-fields {
+.param-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.param-label {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.param-value {
+  font-size: 14px;
+  color: #1e293b;
+  font-weight: 700;
+  font-family: "SF Mono", Monaco, "Consolas", monospace;
+}
+
+/* 实时预览区域 */
+.live-preview {
+  margin-bottom: 16px;
+  background: rgba(241, 245, 249, 0.6);
+  border-radius: 8px;
+  padding: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.preview-title {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.preview-time {
+  font-size: 11px;
+  color: #94a3b8;
+  font-family: "SF Mono", Monaco, "Consolas", monospace;
+  font-weight: 500;
+}
+
+/* 预览数据 */
+.preview-data {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px 16px;
-  padding: 10px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 8px;
+  gap: 8px;
 }
 
-.data-row {
+.data-item {
   display: flex;
-  align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  line-height: 1.4;
-  padding: 4px 0;
-}
-
-.data-row.fallback-data {
-  padding: 10px;
-  background: #f8fafc;
-  border-radius: 8px;
-  justify-content: flex-start;
+  align-items: baseline;
+  padding: 6px 0;
 }
 
 .data-label {
-  color: var(--n-secondary-text-color);
-  display: flex;
-  align-items: center;
-  gap: 4px;
   font-size: 11px;
-}
-
-.field-icon {
-  font-size: 12px;
-  line-height: 1;
+  color: #64748b;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 60%;
 }
 
 .data-value {
-  font-weight: 600;
-  font-size: 12px;
-  font-family: "Monaco", "Consolas", monospace;
-  color: var(--n-text-color);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: "SF Mono", Monaco, "Consolas", monospace;
+  margin: 0 4px;
 }
 
-.data-value.data-mono {
-  font-family: "SF Mono", Monaco, monospace;
+.data-extra {
   font-size: 11px;
-}
-
-.ml-20 {
-  margin-left: 20px;
+  color: #64748b;
+  font-weight: 500;
 }
 
 /* 自定义内容 */
@@ -949,24 +705,73 @@ watch(
   margin-bottom: 16px;
 }
 
-/* 设备位置 */
-.device-location {
+/* 操作按钮栏 */
+.action-bar {
   display: flex;
   align-items: center;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.action-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 6px;
   font-size: 12px;
-  color: var(--n-secondary-text-color);
-  margin-bottom: 16px;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
 }
 
-.mr-5 {
-  margin-right: 5px;
+.action-btn:hover {
+  transform: translateY(-1px);
 }
 
-/* 操作按钮 */
-.device-actions {
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+.action-btn:active {
+  transform: translateY(0);
+}
+
+.action-btn span {
+  display: inline;
+}
+
+/* 实时数据按钮 */
+.action-realtime {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+.action-realtime:hover {
+  background: #bae6fd;
+  color: #0369a1;
+}
+
+/* 历史查询按钮 */
+.action-history {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.action-history:hover {
+  background: #fde68a;
+  color: #b45309;
+}
+
+/* 维护按钮 */
+.action-maintenance {
+  background: #ddd6fe;
+  color: #7c3aed;
+}
+
+.action-maintenance:hover {
+  background: #c4b5fd;
+  color: #6d28d9;
 }
 
 /* 加载遮罩 */
@@ -976,7 +781,8 @@ watch(
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -985,50 +791,39 @@ watch(
 }
 
 /* 尺寸变体 */
-.device-monitor-card--small {
+.device-monitor-card--small .device-name {
+  font-size: 16px;
+}
+
+.device-monitor-card--small .data-value {
   font-size: 12px;
 }
 
-.device-monitor-card--small .device-name {
-  font-size: 14px;
-}
-
-.device-monitor-card--small .device-id {
-  font-size: 11px;
-}
-
-.device-monitor-card--large {
-  font-size: 14px;
-}
-
 .device-monitor-card--large .device-name {
-  font-size: 18px;
+  font-size: 22px;
 }
 
-.device-monitor-card--large .device-id {
-  font-size: 13px;
+.device-monitor-card--large .data-value {
+  font-size: 16px;
 }
 
-/* 深色模式适配 */
-:deep(.dark) .dataview-fields {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.02) 0%,
-    rgba(255, 255, 255, 0.05) 100%
-  );
-}
+/* 响应式 */
+@media (max-width: 768px) {
+  .preview-data {
+    grid-template-columns: 1fr;
+  }
 
-:deep(.dark) .data-row.fallback-data {
-  background: rgba(255, 255, 255, 0.02);
-}
+  .key-params {
+    flex-direction: column;
+    gap: 8px;
+  }
 
-:deep(.dark) .dataview-badge.dv-idle {
-  background: rgba(255, 255, 255, 0.1);
-  color: #94a3b8;
-}
+  .action-bar {
+    flex-wrap: wrap;
+  }
 
-:deep(.dark) .dataview-badge.dv-loading {
-  background: rgba(2, 132, 199, 0.2);
-  color: #38bdf8;
+  .action-btn {
+    min-width: calc(25% - 6px);
+  }
 }
 </style>

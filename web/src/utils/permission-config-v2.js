@@ -173,53 +173,6 @@ export const PERMISSION_CONFIG_V2 = {
     export: "GET /api/v2/statistics/welding-reports/export",
   },
 
-  // AI监控具体资源配置
-  ai_monitor_dashboard: {
-    read: "GET /api/v2/ai/dashboard",
-    export: "GET /api/v2/ai/dashboard/export",
-  },
-
-  anomaly_detection: {
-    read: "GET /api/v2/ai/anomaly-detection",
-    control: "POST /api/v2/ai/anomaly-detection/control",
-    export: "GET /api/v2/ai/anomaly-detection/export",
-  },
-
-  data_annotation: {
-    read: "GET /api/v2/ai/annotations",
-    create: "POST /api/v2/ai/annotations",
-    update: "PUT /api/v2/ai/annotations/{id}",
-    delete: "DELETE /api/v2/ai/annotations/{id}",
-  },
-
-  model_management: {
-    read: "GET /api/v2/ai/models",
-    create: "POST /api/v2/ai/models",
-    update: "PUT /api/v2/ai/models/{id}",
-    delete: "DELETE /api/v2/ai/models/{id}",
-  },
-
-  smart_analysis: {
-    read: "GET /api/v2/ai/analysis",
-    create: "POST /api/v2/ai/analysis",
-    update: "PUT /api/v2/ai/analysis/{id}",
-    delete: "DELETE /api/v2/ai/analysis/{id}",
-  },
-
-  health_scoring: {
-    read: "GET /api/v2/ai/health-scores",
-    create: "POST /api/v2/ai/health-scores",
-    update: "PUT /api/v2/ai/health-scores/{id}",
-    delete: "DELETE /api/v2/ai/health-scores/{id}",
-  },
-
-  trend_prediction: {
-    read: "GET /api/v2/ai/predictions",
-    create: "POST /api/v2/ai/predictions",
-    update: "PUT /api/v2/ai/predictions/{id}",
-    delete: "DELETE /api/v2/ai/predictions/{id}",
-  },
-
   // 系统参数配置
   system_param: {
     read: "GET /api/v2/system/params",
@@ -279,13 +232,6 @@ export const PAGE_PERMISSION_MAP_V2 = {
   "/device-maintenance/repair-records": "device-maintenance",
   "/process/process-card": "device-processes",
   "/device-monitor": "devices",
-
-  // AI监控页面
-  "/ai-monitor/trend-prediction": "ai-predictions",
-  "/ai-monitor/model-management": "ai-models",
-  "/ai-monitor/data-annotation": "ai-annotations",
-  "/ai-monitor/health-scoring": "ai-health-scores",
-  "/ai-monitor/smart-analysis": "ai-analysis",
 
   // 报警管理页面
   "/alarm/alarm-info": "alarms",

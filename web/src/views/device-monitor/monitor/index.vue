@@ -156,29 +156,6 @@
             />重置
           </PermissionButton>
         </div>
-
-        <!-- 数据视图模式开关 -->
-        <div class="ml-auto flex items-center gap-5">
-          <span class="text-sm text-gray-500">数据视图</span>
-          <NSwitch v-model:value="enableDataView" size="small">
-            <template #checked>
-              <TheIcon icon="mdi:database-check" :size="12" />
-            </template>
-            <template #unchecked>
-              <TheIcon icon="mdi:database-outline" :size="12" />
-            </template>
-          </NSwitch>
-          <NTooltip trigger="hover">
-            <template #trigger>
-              <TheIcon
-                icon="material-symbols:help-outline"
-                :size="14"
-                class="cursor-help text-gray-400"
-              />
-            </template>
-            <span>启用数据视图模式后，卡片将通过数据视图配置获取扩展数据</span>
-          </NTooltip>
-        </div>
       </div>
     </NCard>
 
@@ -211,97 +188,18 @@
 
             <!-- 真实设备卡片 -->
             <template v-else>
-              <!-- 数据视图模式 -->
-              <template v-if="enableDataView">
-                <DeviceMonitorCard
-                  v-for="device in filteredDevices"
-                  :key="device.id"
-                  :device="device"
-                  :use-data-view="true"
-                  :data-view-config="dataViewConfig"
-                  :monitoring-fields="getDeviceFields(device.device_type)"
-                  @click="showDeviceDetails(device)"
-                >
-                  <template #actions="{ device: actionDevice }">
-                    <div class="w-full flex flex-col gap-2">
-                      <PermissionButton
-                        permission="GET /api/v2/devices/{device_id}/charts"
-                        class="w-full"
-                        type="default"
-                        size="small"
-                        @click.stop="showDeviceCharts(actionDevice)"
-                      >
-                        <TheIcon
-                          icon="material-symbols:history"
-                          :size="14"
-                          class="mr-5"
-                        />
-                        查看历史
-                      </PermissionButton>
-                      <PermissionButton
-                        permission="GET /api/v2/devices/{device_id}"
-                        class="analyze-device-btn w-full"
-                        type="primary"
-                        size="small"
-                        secondary
-                        @click.stop="showDeviceDetails(actionDevice)"
-                      >
-                        <TheIcon
-                          icon="material-symbols:analytics"
-                          :size="14"
-                          class="mr-5"
-                        />
-                        分析设备
-                      </PermissionButton>
-                    </div>
-                  </template>
-                </DeviceMonitorCard>
-              </template>
-
-              <!-- 传统模式 -->
-              <template v-else>
-                <DeviceCard
-                  v-for="device in filteredDevices"
-                  :key="device.id"
-                  :device="device"
-                  :monitoring-fields="getDeviceFields(device.device_type)"
-                  @click="showDeviceDetails(device)"
-                >
-                  <template #actions="{ device: actionDevice }">
-                    <div class="w-full flex flex-col gap-2">
-                      <PermissionButton
-                        permission="GET /api/v2/devices/{device_id}/charts"
-                        class="w-full"
-                        type="default"
-                        size="small"
-                        @click.stop="showDeviceCharts(actionDevice)"
-                      >
-                        <TheIcon
-                          icon="material-symbols:history"
-                          :size="14"
-                          class="mr-5"
-                        />
-                        查看历史
-                      </PermissionButton>
-                      <PermissionButton
-                        permission="GET /api/v2/devices/{device_id}"
-                        class="analyze-device-btn w-full"
-                        type="primary"
-                        size="small"
-                        secondary
-                        @click.stop="showDeviceDetails(actionDevice)"
-                      >
-                        <TheIcon
-                          icon="material-symbols:analytics"
-                          :size="14"
-                          class="mr-5"
-                        />
-                        分析设备
-                      </PermissionButton>
-                    </div>
-                  </template>
-                </DeviceCard>
-              </template>
+              <DeviceMonitorCard
+                v-for="device in filteredDevices"
+                :key="device.id"
+                :device="device"
+                :monitoring-fields="getDeviceFields(device.device_type)"
+                :device-type-info="getDeviceTypeInfo(device.device_type)"
+                :color-theme="getDeviceTypeColorTheme(device.device_type)"
+                @view-details="showDeviceDetails"
+                @view-history="showDeviceCharts"
+                @view-maintenance="showDeviceMaintenance"
+                @click="showDeviceDetails(device)"
+              />
             </template>
           </div>
         </template>
@@ -345,395 +243,15 @@
       </FastPermissionWrapper>
     </div>
 
-    <!-- 设备详情弹窗 -->
-    <NModal
+    <!-- 设备实时数据详情弹窗 - 新版 -->
+    <DeviceRealtimeDetailModal
       v-model:show="detailModalVisible"
-      preset="card"
-      :title="
-        selectedDevice
-          ? `${selectedDevice.name || selectedDevice.id} - 设备详情`
-          : '设备详情'
-      "
-      size="huge"
-      :mask-closable="false"
-      class="device-detail-modal"
-    >
-      <div v-if="selectedDevice" class="device-detail">
-        <!-- 设备状态概览卡片 -->
-        <div class="device-overview mb-16">
-          <div class="overview-header">
-            <div class="device-title">
-              <TheIcon
-                icon="material-symbols:precision-manufacturing"
-                :size="24"
-                class="device-icon"
-              />
-              <div class="title-info">
-                <h3 class="device-name">
-                  {{ selectedDevice.name || selectedDevice.id }}
-                </h3>
-                <p class="device-subtitle">
-                  {{ getDeviceTypeText(selectedDevice.device_type) }} · ID:
-                  {{ selectedDevice.id }}
-                </p>
-              </div>
-            </div>
-            <div class="header-right">
-              <div class="status-badge">
-                <NTag
-                  :type="getStatusTagType(selectedDevice.device_status)"
-                  size="large"
-                  :bordered="false"
-                >
-                  <template #icon>
-                    <TheIcon
-                      :icon="
-                        selectedDevice.device_status === 1
-                          ? 'material-symbols:play-circle'
-                          : 'material-symbols:pause-circle'
-                      "
-                    />
-                  </template>
-                  {{ getStatusText(selectedDevice.device_status) }}
-                </NTag>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="detail-content">
-          <!-- 2x2 网格布局 -->
-          <div class="detail-grid">
-            <!-- 基本信息 -->
-            <NCard title="基本信息" class="info-card basic-info">
-              <template #header-extra>
-                <TheIcon
-                  icon="material-symbols:info"
-                  :size="16"
-                  class="text-blue-500"
-                />
-              </template>
-              <div class="info-grid">
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:badge" :size="14" />
-                    设备名称
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.name || selectedDevice.id }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:tag" :size="14" />
-                    设备编码
-                  </div>
-                  <div class="info-value">{{ selectedDevice.id }}</div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:category" :size="14" />
-                    设备类型
-                  </div>
-                  <div class="info-value">
-                    <NTag
-                      :type="getDeviceTypeTagType(selectedDevice.device_type)"
-                      size="small"
-                    >
-                      {{ getDeviceTypeText(selectedDevice.device_type) }}
-                    </NTag>
-                  </div>
-                </div>
-              </div>
-            </NCard>
-
-            <!-- 设备状态 -->
-            <NCard title="设备状态" class="info-card status-info">
-              <template #header-extra>
-                <TheIcon
-                  icon="material-symbols:timeline"
-                  :size="16"
-                  class="text-orange-500"
-                />
-              </template>
-              <div class="status-content">
-                <div class="status-main">
-                  <div class="status-indicator">
-                    <div
-                      class="status-dot"
-                      :class="getStatusClass(selectedDevice.device_status)"
-                    ></div>
-                    <div class="status-info">
-                      <div class="status-time">
-                        {{ formatDate(new Date()) }}
-                      </div>
-                      <NTag
-                        :type="getStatusTagType(selectedDevice.device_status)"
-                        size="medium"
-                      >
-                        {{ getStatusText(selectedDevice.device_status) }}
-                      </NTag>
-                      <div class="status-description">
-                        {{
-                          getDeviceStatusDescription(
-                            selectedDevice.device_status
-                          )
-                        }}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <!-- 实时监控数据 -->
-                <div class="status-metrics">
-                  <div class="status-metric current">
-                    <div class="metric-label">
-                      <TheIcon
-                        icon="material-symbols:electric-bolt"
-                        :size="14"
-                      />
-                      电流
-                    </div>
-                    <div class="metric-values">
-                      <span class="preset"
-                        >{{ selectedDevice.preset_current ?? "--" }}A</span
-                      >
-                      <span class="separator">/</span>
-                      <span class="actual"
-                        >{{ selectedDevice.welding_current ?? "--" }}A</span
-                      >
-                    </div>
-                  </div>
-                  <div class="status-metric voltage">
-                    <div class="metric-label">
-                      <TheIcon icon="material-symbols:flash-on" :size="14" />
-                      电压
-                    </div>
-                    <div class="metric-values">
-                      <span class="preset"
-                        >{{ selectedDevice.preset_voltage ?? "--" }}V</span
-                      >
-                      <span class="separator">/</span>
-                      <span class="actual"
-                        >{{ selectedDevice.welding_voltage ?? "--" }}V</span
-                      >
-                    </div>
-                  </div>
-                </div>
-                <div class="status-meta">
-                  <div class="update-time">
-                    <TheIcon icon="material-symbols:schedule" :size="14" />
-                    <span
-                      >数据更新：{{
-                        selectedDevice.timestamp
-                          ? formatDate(selectedDevice.timestamp)
-                          : "暂无数据"
-                      }}</span
-                    >
-                  </div>
-                </div>
-              </div>
-            </NCard>
-
-            <!-- 工作信息 -->
-            <NCard title="工作信息" class="info-card work-info">
-              <template #header-extra>
-                <TheIcon
-                  icon="material-symbols:work"
-                  :size="16"
-                  class="text-green-500"
-                />
-              </template>
-              <div class="info-grid">
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:group" :size="14" />
-                    所属班组
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.team_name || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:person" :size="14" />
-                    操作员
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.operator || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:badge" :size="14" />
-                    员工ID
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.staff_id || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:inventory-2" :size="14" />
-                    工件ID
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.workpiece_id || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:lock" :size="14" />
-                    锁定状态
-                  </div>
-                  <div class="info-value">
-                    <NTag
-                      :type="
-                        selectedDevice.lock_status === 1 ? 'error' : 'success'
-                      "
-                      size="small"
-                    >
-                      <template #icon>
-                        <TheIcon
-                          :icon="
-                            selectedDevice.lock_status === 1
-                              ? 'material-symbols:lock'
-                              : 'material-symbols:lock-open'
-                          "
-                        />
-                      </template>
-                      {{
-                        selectedDevice.lock_status === 1 ? "已锁定" : "未锁定"
-                      }}
-                    </NTag>
-                  </div>
-                </div>
-              </div>
-            </NCard>
-
-            <!-- 动态监控参数 -->
-            <NCard
-              v-if="getDeviceFields(selectedDevice.device_type).length > 0"
-              title="监控参数"
-              class="info-card process-info"
-            >
-              <template #header-extra>
-                <TheIcon
-                  icon="material-symbols:settings"
-                  :size="16"
-                  class="text-purple-500"
-                />
-              </template>
-              <div class="info-grid">
-                <div
-                  v-for="field in getDeviceFields(selectedDevice.device_type)"
-                  v-show="field.is_default_visible !== false"
-                  :key="field.field_code"
-                  class="info-item"
-                >
-                  <div class="info-label">
-                    <TheIcon
-                      :icon="
-                        field.display_config?.icon || 'material-symbols:circle'
-                      "
-                      :size="14"
-                    />
-                    {{ field.field_name }}
-                  </div>
-                  <div class="info-value">
-                    {{
-                      formatFieldValue(selectedDevice[field.field_code], field)
-                    }}
-                  </div>
-                </div>
-              </div>
-            </NCard>
-
-            <!-- 降级显示：工艺参数 -->
-            <NCard v-else title="工艺参数" class="info-card process-info">
-              <template #header-extra>
-                <TheIcon
-                  icon="material-symbols:settings"
-                  :size="16"
-                  class="text-purple-500"
-                />
-              </template>
-              <div class="info-grid">
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:science" :size="14" />
-                    材料
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.material || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:linear-scale" :size="14" />
-                    焊丝直径
-                  </div>
-                  <div class="info-value">
-                    {{
-                      selectedDevice.wire_diameter
-                        ? `${selectedDevice.wire_diameter} mm`
-                        : "--"
-                    }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:air" :size="14" />
-                    气体类型
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.gas_type || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:build" :size="14" />
-                    焊接方法
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.weld_method || "--" }}
-                  </div>
-                </div>
-                <div class="info-item">
-                  <div class="info-label">
-                    <TheIcon icon="material-symbols:tune" :size="14" />
-                    焊接控制
-                  </div>
-                  <div class="info-value">
-                    {{ selectedDevice.weld_control || "--" }}
-                  </div>
-                </div>
-              </div>
-            </NCard>
-          </div>
-        </div>
-      </div>
-
-      <template #action>
-        <div class="modal-actions">
-          <NButton quaternary @click="detailModalVisible = false">
-            <template #icon>
-              <TheIcon icon="material-symbols:close" />
-            </template>
-            关闭
-          </NButton>
-          <PermissionButton
-            permission="GET /api/v2/devices/{device_id}"
-            type="primary"
-            @click="refreshDeviceDetail"
-          >
-            <template #icon>
-              <TheIcon icon="material-symbols:refresh" />
-            </template>
-            刷新数据
-          </PermissionButton>
-        </div>
-      </template>
-    </NModal>
+      :device="selectedDevice"
+      :monitoring-fields="selectedDevice ? getDeviceFields(selectedDevice.device_type) : []"
+      :device-type-info="selectedDevice ? getDeviceTypeInfo(selectedDevice.device_type) : {}"
+      :color-theme="selectedDevice ? getDeviceTypeColorTheme(selectedDevice.device_type) : 'blue'"
+      @refresh="refreshDeviceDetail"
+    />
 
     <!-- 分页组件 - 服务端分页 -->
     <div
@@ -778,8 +296,6 @@ import {
   NDataTable,
   NPagination,
   NSkeleton,
-  NSwitch,
-  NTooltip,
   useMessage,
   type PaginationProps,
   type SelectOption,
@@ -792,12 +308,10 @@ import CommonPage from "@/components/page/CommonPage.vue";
 import QueryBarItem from "@/components/page/QueryBarItem.vue";
 import TheIcon from "@/components/icon/TheIcon.vue";
 import ViewToggle from "@/components/common/ViewToggle.vue";
-import DeviceCard from "@/components/card/DeviceCard.vue";
 import DeviceMonitorCard from "@/components/card/DeviceMonitorCard.vue";
 import DeviceCardSkeleton from "@/components/card/DeviceCardSkeleton.vue";
 import FastPermissionWrapper from "@/components/Permission/FastPermissionWrapper.vue";
-import DynamicMonitoringData from "@/components/device/DynamicMonitoringData.vue";
-import GroupedMonitoringData from "@/components/device/GroupedMonitoringData.vue";
+import DeviceRealtimeDetailModal from "@/components/device/DeviceRealtimeDetailModal.vue";
 import { useDeviceWebSocket } from "@/composables/useWebSocket";
 import { useDeviceFieldStore } from "@/store/modules/device-field";
 import {
@@ -908,7 +422,7 @@ const checkMockMode = () => {
   }
   return false;
 };
-const filterType = ref<string>("welding"); // 默认选择焊接设备类型
+const filterType = ref<string>(""); // 默认显示所有设备类型
 const filterStatus = ref<string | null>(null);
 const filterLocation = ref<string>("");
 const filterDeviceCode = ref<string>(""); // 设备编码筛选
@@ -925,13 +439,6 @@ const retryCount = ref<number>(0); // 重试次数
 const maxRetries = 3; // 最大重试次数
 const deviceCount = ref<number>(0); // 当前筛选条件下的设备总数
 const skeletonCount = ref<number>(20); // 骨架屏数量，默认20个
-
-// 数据视图模式
-const enableDataView = ref<boolean>(false); // 是否启用数据视图模式
-const dataViewConfig = computed(() => ({
-  autoMatch: true, // 自动根据设备类型匹配视图
-  fallbackViewCode: "device_monitor_default_view", // 无匹配时的降级视图
-}));
 
 // 分页数据
 const pagination = ref<PaginationInfo>({
@@ -1165,8 +672,8 @@ function processWebSocketData(data) {
 
       // 从实时数据构建完整的设备对象
       // 注意：后端返回的字段是 type_code，不是 device_type
-      const deviceType =
-        item.type_code || item.device_type || filterType.value || "welding";
+      // 优先使用后端返回的type_code，不要使用filterType作为默认值
+      const deviceType = item.type_code || item.device_type || "unknown";
 
       const device = {
         // 保留所有原始字段（包括动态字段）
@@ -1425,7 +932,15 @@ async function getDeviceCount(typeCode: string) {
  * 更新骨架屏数量
  */
 async function updateSkeletonCount() {
-  const typeCode = filterType.value || "welding";
+  const typeCode = filterType.value;
+  
+  // 如果filterType为空，表示显示所有设备类型
+  if (!typeCode || typeCode === "") {
+    console.log("显示所有设备类型，使用默认骨架屏数量");
+    skeletonCount.value = 20; // 默认显示20个骨架屏
+    return;
+  }
+  
   const count = await getDeviceCount(typeCode);
 
   deviceCount.value = count;
@@ -1729,23 +1244,60 @@ async function loadDevices() {
 function getDeviceFields(deviceType: string) {
   if (!deviceType) return [];
 
-  // 从缓存获取
+  // 从本地缓存获取
   const cached = deviceFieldsCache.value.get(deviceType);
   if (cached) {
     return cached;
   }
 
-  // 如果缓存中没有，从 store 获取
+  // 如果本地缓存中没有，尝试从 store 的缓存获取（同步）
+  const storeFields = deviceFieldStore.getCachedFields(deviceType);
+  if (storeFields && storeFields.length > 0) {
+    deviceFieldsCache.value.set(deviceType, storeFields);
+    return storeFields;
+  }
+
+  // 如果 store 中也没有，异步加载
   deviceFieldStore
     .getMonitoringFields(deviceType)
     .then((fields) => {
-      deviceFieldsCache.value.set(deviceType, fields);
+      if (fields && fields.length > 0) {
+        deviceFieldsCache.value.set(deviceType, fields);
+      }
     })
     .catch((error) => {
-      console.error(`获取设备类型 ${deviceType} 的字段配置失败:`, error);
+      // 静默处理错误，避免重复日志
+      // store已经记录了错误日志
     });
 
   return [];
+}
+
+/**
+ * 获取设备分类信息
+ */
+function getDeviceTypeInfo(deviceType: string) {
+  if (!deviceType) return {};
+  
+  const typeInfo = deviceTypes.value.find(type => type.type_code === deviceType);
+  return typeInfo || {};
+}
+
+/**
+ * 获取设备分类的主题色
+ */
+function getDeviceTypeColorTheme(deviceType: string) {
+  if (!deviceType) return 'blue';
+  
+  const typeInfo = deviceTypes.value.find(type => type.type_code === deviceType);
+  
+  // 从 extended_info 中获取 card_color_theme
+  if (typeInfo && typeInfo.extended_info && typeInfo.extended_info.card_color_theme) {
+    return typeInfo.extended_info.card_color_theme;
+  }
+  
+  // 默认返回蓝色
+  return 'blue';
 }
 
 /**
@@ -1942,8 +1494,8 @@ function getFilteredDevices() {
     console.log("当前filterType.value:", filterType.value);
   }
 
-  // 按设备类型筛选
-  if (filterType.value) {
+  // 按设备类型筛选 - 修复：当filterType为空字符串时，显示所有设备类型
+  if (filterType.value && filterType.value !== "") {
     const beforeFilter = filtered.length;
     filtered = filtered.filter((device) => {
       const match = device.device_type === filterType.value;
@@ -1958,6 +1510,8 @@ function getFilteredDevices() {
       return match;
     });
     console.log(`设备类型筛选: ${beforeFilter} -> ${filtered.length}`);
+  } else {
+    console.log("显示所有设备类型，不进行类型筛选");
   }
 
   // 按设备状态筛选
@@ -2076,9 +1630,11 @@ watch(filterType, async (newType, oldType) => {
       loadDevicesByHttp();
     } else {
       // WebSocket模式：重新建立连接以切换设备类型
+      // 注意：当newType为空字符串时，表示显示所有设备类型
+      const deviceTypeForLog = newType || "全部设备类型";
       console.log(
         "🔄 重新建立WebSocket连接，切换设备类型:",
-        newType || "welding"
+        deviceTypeForLog
       );
 
       // 清空当前设备数据，避免显示旧数据
@@ -2252,8 +1808,22 @@ function handlePageSizeChange(pageSize) {
 /**
  * 显示设备详情
  */
-function showDeviceDetails(device) {
+async function showDeviceDetails(device) {
   selectedDevice.value = device;
+  
+  // 预加载设备字段配置，确保弹窗打开时有数据
+  if (device.device_type) {
+    try {
+      const fields = await deviceFieldStore.getMonitoringFields(device.device_type);
+      if (fields && fields.length > 0) {
+        deviceFieldsCache.value.set(device.device_type, fields);
+        console.log(`✅ 预加载设备字段成功: ${device.device_type}, 字段数量: ${fields.length}`);
+      }
+    } catch (error) {
+      console.error('预加载设备字段失败:', error);
+    }
+  }
+  
   detailModalVisible.value = true;
 }
 
@@ -2349,6 +1919,44 @@ async function showDeviceCharts(device) {
   }
 }
 
+/**
+ * 显示设备维护记录
+ * 跳转到维修记录页面，携带设备编码参数
+ */
+async function showDeviceMaintenance(device) {
+  console.log("showDeviceMaintenance 被调用，设备数据:", device);
+
+  // 确保使用正确的设备编码字段
+  const deviceCode = device.device_code || device.id;
+  const deviceName = device.device_name || device.name || "";
+
+  console.log("提取的设备信息:", { deviceCode, deviceName });
+
+  if (!deviceCode) {
+    console.error("设备编码不存在:", device);
+    message.error("设备编码不存在，无法查看维护记录");
+    return;
+  }
+
+  // 准备跳转参数：携带设备编码
+  const routeParams = {
+    path: "/device-maintenance/repair-records",
+    query: {
+      device_code: deviceCode,
+    },
+  };
+
+  console.log("准备跳转到维修记录页面，路由参数:", routeParams);
+
+  try {
+    await router.push(routeParams);
+    console.log("路由跳转成功");
+  } catch (error) {
+    console.error("路由跳转失败:", error);
+    message.error("跳转到维修记录页面失败");
+  }
+}
+
 // 生命周期 - 性能优化版本
 onMounted(async () => {
   loading.value = true;
@@ -2369,30 +1977,17 @@ onMounted(async () => {
     // 并行执行：设备类型加载和WebSocket连接
     loadingProgress.value = "正在初始化...";
 
-    // 如果不是Mock模式，立即开始WebSocket连接
+    // 如果不是Mock模式，WebSocket会自动连接
+    // 不需要在这里订阅，因为连接还没建立
     if (!mockEnabled) {
-      const defaultDeviceType = "welding";
-      console.log("提前订阅默认设备类型WebSocket数据:", defaultDeviceType);
-      subscribeDeviceType(defaultDeviceType);
+      console.log("WebSocket将自动连接（所有设备类型）");
     }
 
     // 并行加载设备类型
     const deviceTypesPromise = loadDeviceTypes().then(async () => {
-      // 设备类型加载完成后，更新筛选类型
-      if (!filterType.value && deviceTypes.value.length > 0) {
-        const weldingType = deviceTypes.value.find(
-          (type) => type.type_code === "welding"
-        );
-        if (weldingType) {
-          filterType.value = "welding";
-          console.log("确认选择焊机类型:", weldingType);
-        } else {
-          // 如果没有焊机类型，选择第一个可用类型并重新订阅
-          filterType.value = deviceTypes.value[0].type_code;
-          console.log("切换到第一个设备类型:", deviceTypes.value[0]);
-          subscribeDeviceType(filterType.value);
-        }
-      }
+      // 设备类型加载完成后，不自动设置filterType
+      // 保持filterType为空字符串，显示所有设备类型
+      console.log("设备类型加载完成，当前filterType:", filterType.value);
 
       const typeLoadTime = performance.now();
       console.log(
@@ -2568,26 +2163,40 @@ onUnmounted(() => {
   }
 }
 
-/* 设备网格布局 - 紧凑简洁版本 */
+/* 设备网格布局 - 现代化响应式设计 */
 .device-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-  margin-top: 16px;
-  padding: 2px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-top: 20px;
+  padding: 4px;
+}
+
+@media (max-width: 1600px) {
+  .device-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 18px;
+  }
 }
 
 @media (max-width: 1400px) {
   .device-grid {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .device-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
   }
 }
 
 @media (max-width: 768px) {
   .device-grid {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 14px;
   }
 }
 

@@ -787,7 +787,12 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
 
         try:
             # 1. 构建基础查询，并应用分页
-            device_query = DeviceInfo.filter(device_type=query.type_code)
+            # 如果type_code为None，则查询所有设备类型
+            if query.type_code:
+                device_query = DeviceInfo.filter(device_type=query.type_code)
+            else:
+                device_query = DeviceInfo.all()
+            
             if query.device_code:
                 device_query = device_query.filter(device_code=query.device_code)
             elif query.device_codes:
@@ -823,36 +828,78 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             )
 
             # 根据设备类型获取对应的TDengine超级表名
-            device_type_obj = await DeviceType.filter(type_code=query.type_code, is_active=True).first()
-            if not device_type_obj:
-                raise HTTPException(status_code=404, detail=f"设备类型 {query.type_code} 不存在或未激活")
-            
-            super_table_name = device_type_obj.tdengine_stable_name
-            logger.info(f"使用TDengine超级表: {super_table_name} (设备类型: {query.type_code})")
-            
             # 统一使用 device_code 作为 tag 列名
             tag_col = "device_code"
-            # 移除对 plasma_cutter_2025 的特殊处理
-            # if super_table_name == "plasma_cutter_2025":
-            #     tag_col = "device_id"
-                
-            codes_str = ", ".join([f"'{code}'" for code in device_codes_for_tdengine])
-            where_clause = f"WHERE {tag_col} IN ({codes_str})"
-
-            batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
-            logger.debug(f"PAGED - TDengine SQL: {batch_sql}")
-
-            raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=tdengine_creds.database)
-
+            
             device_data_map = {}
-            if isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result:
-                columns = [col[0] for col in raw_result["column_meta"]]
-                for row in raw_result["data"]:
-                    row_dict = dict(zip(columns, row))
-                    # Map tag_col back to device_code for internal logic
-                    device_code_val = row_dict.get(tag_col)
-                    if device_code_val:
-                        device_data_map[device_code_val] = row_dict
+            
+            # 如果query.type_code为None，需要按设备类型分组查询
+            if query.type_code:
+                # 单一设备类型查询
+                device_type_obj = await DeviceType.filter(type_code=query.type_code, is_active=True).first()
+                if not device_type_obj:
+                    raise HTTPException(status_code=404, detail=f"设备类型 {query.type_code} 不存在或未激活")
+                
+                super_table_name = device_type_obj.tdengine_stable_name
+                logger.info(f"使用TDengine超级表: {super_table_name} (设备类型: {query.type_code})")
+                
+                codes_str = ", ".join([f"'{code}'" for code in device_codes_for_tdengine])
+                where_clause = f"WHERE {tag_col} IN ({codes_str})"
+
+                batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
+                logger.debug(f"PAGED - TDengine SQL: {batch_sql}")
+
+                raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=tdengine_creds.database)
+
+                if isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result:
+                    columns = [col[0] for col in raw_result["column_meta"]]
+                    for row in raw_result["data"]:
+                        row_dict = dict(zip(columns, row))
+                        device_code_val = row_dict.get(tag_col)
+                        if device_code_val:
+                            device_data_map[device_code_val] = row_dict
+            else:
+                # 多设备类型查询：按设备类型分组
+                logger.info("查询所有设备类型的实时数据")
+                device_data_map = {}
+                
+                # 按设备类型分组设备
+                devices_by_type = {}
+                for device in current_page_devices:
+                    if device.device_type not in devices_by_type:
+                        devices_by_type[device.device_type] = []
+                    devices_by_type[device.device_type].append(device.device_code)
+                
+                # 对每个设备类型分别查询TDengine
+                for device_type_code, device_codes_list in devices_by_type.items():
+                    device_type_obj = await DeviceType.filter(type_code=device_type_code, is_active=True).first()
+                    if not device_type_obj:
+                        logger.warning(f"设备类型 {device_type_code} 不存在或未激活，跳过")
+                        continue
+                    
+                    super_table_name = device_type_obj.tdengine_stable_name
+                    logger.info(f"查询TDengine超级表: {super_table_name} (设备类型: {device_type_code})")
+                    
+                    tag_col = "device_code"
+                    codes_str = ", ".join([f"'{code}'" for code in device_codes_list])
+                    where_clause = f"WHERE {tag_col} IN ({codes_str})"
+
+                    batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
+                    logger.debug(f"PAGED - TDengine SQL: {batch_sql}")
+
+                    try:
+                        raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=tdengine_creds.database)
+
+                        if isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result:
+                            columns = [col[0] for col in raw_result["column_meta"]]
+                            for row in raw_result["data"]:
+                                row_dict = dict(zip(columns, row))
+                                device_code_val = row_dict.get(tag_col)
+                                if device_code_val:
+                                    device_data_map[device_code_val] = row_dict
+                    except Exception as e:
+                        logger.error(f"查询设备类型 {device_type_code} 的TDengine数据失败: {e}")
+                        continue
 
             # 3. 合并数据
             for device in current_page_devices:
@@ -898,7 +945,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     device_data = {
                         "device_code": device.device_code,
                         "device_name": tdengine_name,
-                        "type_code": query.type_code,
+                        "type_code": device.device_type,  # 使用设备自己的类型，而不是查询参数的type_code
                         "ts": str(ts_value) if ts_value else None,
                         "device_status": data_fields.get("device_status", "online"),
                         **data_fields,
@@ -919,7 +966,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         device_data = {
                             "device_code": device.device_code,
                             "device_name": device.device_name or "",
-                            "type_code": query.type_code,
+                            "type_code": device.device_type,  # 使用设备自己的类型
                             "ts": latest_pg_data.data_timestamp.isoformat() if latest_pg_data.data_timestamp else None,
                             "device_status": latest_pg_data.status or "offline",
                         }
@@ -929,7 +976,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         device_data = {
                             "device_code": device.device_code,
                             "device_name": device.device_name or "",
-                            "type_code": query.type_code,
+                            "type_code": device.device_type,  # 使用设备自己的类型
                             "ts": None,
                             "device_status": "offline",
                         }

@@ -7,25 +7,24 @@ export function addBaseParams(params) {
 }
 
 export function resolveResError(code, message) {
+  // 如果后端已经返回了详细的错误消息，直接使用
+  if (message && message.trim() !== '') {
+    return message;
+  }
+  
+  // 否则使用默认消息
   switch (code) {
     case 400:
-      message = message ?? "请求参数错误";
-      break;
+      return "请求参数错误";
     case 401:
-      message = message ?? "登录已过期";
-      break;
+      return "登录已过期";
     case 403:
-      message = message ?? "没有权限";
-      break;
+      return "没有权限";
     case 404:
-      message = message ?? "资源或接口不存在";
-      break;
+      return "资源或接口不存在";
     case 500:
-      message = message ?? "服务器异常";
-      break;
+      return "服务器异常";
     default:
-      message = message ?? `【${code}】: 未知异常!`;
-      break;
+      return `【${code}】: 未知异常!`;
   }
-  return message;
 }

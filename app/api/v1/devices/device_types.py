@@ -93,7 +93,7 @@ async def get_device_types(
         return fail(msg=f"获取设备类型列表失败: {str(e)}")
 
 
-@router.get("/types/{type_code}", summary="获取设备类型详情", response_model=DeviceTypeDetailResponse)
+@router.get("/types/{type_code}", summary="获取设备类型详情")
 async def get_device_type_detail(
     type_code: str,
     user_id: int = DependAuth
@@ -113,34 +113,33 @@ async def get_device_type_detail(
         
         # 构建响应数据
         field_list = [
-            DeviceFieldResponse(
-                id=field.id,
-                device_type_code=field.device_type_code,
-                field_name=field.field_name,
-                field_type=field.field_type,
-                field_description=field.field_description,
-                is_required=field.is_required,
-                is_tag=field.is_tag,
-                sort_order=field.sort_order,
-                created_at=field.created_at,
-                updated_at=field.updated_at
-            )
+            {
+                "id": field.id,
+                "device_type_code": field.device_type_code,
+                "field_name": field.field_name,
+                "field_type": field.field_type,
+                "field_description": field.description,
+                "is_required": field.is_required,
+                "sort_order": field.sort_order,
+                "created_at": field.created_at.isoformat() if field.created_at else None,
+                "updated_at": field.updated_at.isoformat() if field.updated_at else None
+            }
             for field in fields
         ]
         
-        result = DeviceTypeDetailResponse(
-            id=device_type.id,
-            type_name=device_type.type_name,
-            type_code=device_type.type_code,
-            tdengine_stable_name=device_type.tdengine_stable_name,
-            description=device_type.description,
-            is_active=device_type.is_active,
-            device_count=device_count,
-            field_count=len(field_list),
-            created_at=device_type.created_at,
-            updated_at=device_type.updated_at,
-            fields=field_list
-        )
+        result = {
+            "id": device_type.id,
+            "type_name": device_type.type_name,
+            "type_code": device_type.type_code,
+            "tdengine_stable_name": device_type.tdengine_stable_name,
+            "description": device_type.description,
+            "is_active": device_type.is_active,
+            "device_count": device_count,
+            "field_count": len(field_list),
+            "created_at": device_type.created_at.isoformat() if device_type.created_at else None,
+            "updated_at": device_type.updated_at.isoformat() if device_type.updated_at else None,
+            "fields": field_list
+        }
         
         return success(data=result)
     
@@ -256,18 +255,17 @@ async def get_device_type_fields(
         fields = await DeviceField.filter(device_type_code=type_code).order_by('sort_order', 'field_name')
         
         result = [
-            DeviceFieldResponse(
-                id=field.id,
-                device_type_code=field.device_type_code,
-                field_name=field.field_name,
-                field_type=field.field_type,
-                field_description=field.field_description,
-                is_required=field.is_required,
-                is_tag=field.is_tag,
-                sort_order=field.sort_order,
-                created_at=field.created_at,
-                updated_at=field.updated_at
-            )
+            {
+                "id": field.id,
+                "device_type_code": field.device_type_code,
+                "field_name": field.field_name,
+                "field_type": field.field_type,
+                "field_description": field.description,
+                "is_required": field.is_required,
+                "sort_order": field.sort_order,
+                "created_at": field.created_at.isoformat() if field.created_at else None,
+                "updated_at": field.updated_at.isoformat() if field.updated_at else None
+            }
             for field in fields
         ]
         

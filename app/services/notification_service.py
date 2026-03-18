@@ -58,7 +58,16 @@ class NotificationService:
             expire_time = None
             if expire_days:
                 from datetime import timedelta
-                expire_time = datetime.now() + timedelta(days=expire_days)
+                now = datetime.now()
+                if now.tzinfo is not None:
+                    now = now.replace(tzinfo=None)
+                expire_time = now + timedelta(days=expire_days)
+            
+            publish_now = None
+            if auto_publish:
+                publish_now = datetime.now()
+                if publish_now.tzinfo is not None:
+                    publish_now = publish_now.replace(tzinfo=None)
 
             notification = await Notification.create(
                 title=title,
@@ -71,7 +80,7 @@ class NotificationService:
                 link_url=link_url,
                 expire_time=expire_time,
                 is_published=auto_publish,
-                publish_time=datetime.now() if auto_publish else None,
+                publish_time=publish_now,
                 created_by=created_by
             )
             
@@ -165,15 +174,19 @@ class NotificationService:
     ) -> bool:
         """标记通知为已读"""
         try:
+            now = datetime.now()
+            if now.tzinfo is not None:
+                now = now.replace(tzinfo=None)
+            
             un, created = await UserNotification.get_or_create(
                 user_id=user_id,
                 notification_id=notification_id,
-                defaults={"is_read": True, "read_time": datetime.now()}
+                defaults={"is_read": True, "read_time": now}
             )
             
             if not created and not un.is_read:
                 un.is_read = True
-                un.read_time = datetime.now()
+                un.read_time = now
                 await un.save()
             
             return True

@@ -135,6 +135,7 @@
           :pagination="pagination"
           :bordered="false"
           :single-line="false"
+          :scroll-x="1600"
           :row-key="(row) => row.id"
           :checked-row-keys="selectedRowKeys"
           @update:checked-row-keys="handleSelectionChange"
@@ -149,7 +150,7 @@
       v-model:show="detailModalVisible"
       title="报警详情"
       preset="card"
-      style="width: 700px"
+      style="width: 800px"
     >
       <div v-if="currentRecord" class="alarm-detail">
         <NDescriptions :column="2" bordered>
@@ -181,8 +182,14 @@
           <NDescriptionsItem label="触发值">
             {{ currentRecord.trigger_value ?? "-" }}
           </NDescriptionsItem>
-          <NDescriptionsItem label="触发时间">
+          <NDescriptionsItem label="触发次数">
+            {{ currentRecord.trigger_count || 1 }}
+          </NDescriptionsItem>
+          <NDescriptionsItem label="首次触发">
             {{ formatTime(currentRecord.triggered_at) }}
+          </NDescriptionsItem>
+          <NDescriptionsItem label="最后触发">
+            {{ formatTime(currentRecord.last_triggered_at || currentRecord.triggered_at) }}
           </NDescriptionsItem>
           <NDescriptionsItem label="持续时间">
             {{ formatDuration(currentRecord.duration_seconds) }}
@@ -219,6 +226,31 @@
             {{ currentRecord.resolution_notes }}
           </NDescriptionsItem>
         </NDescriptions>
+
+        <!-- 触发历史 -->
+        <div v-if="currentRecord.trigger_count > 1" class="mt-20">
+          <div class="flex items-center justify-between mb-10">
+            <h4 class="text-16 font-600">触发历史 (共{{ currentRecord.trigger_count }}次)</h4>
+            <NButton
+              size="small"
+              @click="loadTriggerHistory"
+              :loading="historyLoading"
+            >
+              <TheIcon icon="material-symbols:refresh" :size="14" class="mr-5" />
+              刷新
+            </NButton>
+          </div>
+          <NSpin :show="historyLoading">
+            <NDataTable
+              :columns="historyColumns"
+              :data="triggerHistory"
+              :pagination="historyPagination"
+              size="small"
+              :bordered="false"
+              @update:page="handleHistoryPageChange"
+            />
+          </NSpin>
+        </div>
       </div>
       <template #footer>
         <div class="flex justify-end gap-10">
@@ -313,6 +345,16 @@ const selectedRowKeys = ref([]);
 const selectedRows = ref([]);
 const dateRange = ref(null);
 
+// 触发历史相关
+const triggerHistory = ref([]);
+const historyLoading = ref(false);
+const historyPagination = reactive({
+  page: 1,
+  pageSize: 10,
+  itemCount: 0,
+  showSizePicker: false,
+});
+
 // 查询参数
 const queryParams = reactive({
   device_code: "",
@@ -348,14 +390,15 @@ const statusOptions = [
 
 // 表格列定义
 const columns = [
-  { type: "selection" },
+  { type: "selection", width: 50, fixed: "left" },
   {
     title: "报警标题",
     key: "alarm_title",
-    width: 200,
+    width: 180,
     ellipsis: { tooltip: true },
+    fixed: "left",
   },
-  { title: "设备编码", key: "device_code", width: 140 },
+  { title: "设备编码", key: "device_code", width: 120, ellipsis: { tooltip: true } },
   {
     title: "报警级别",
     key: "alarm_level",
@@ -368,19 +411,26 @@ const columns = [
   {
     title: "状态",
     key: "status",
-    width: 90,
+    width: 80,
     render: (row) =>
       h(NTag, { type: getStatusTagType(row.status), size: "small" }, () =>
         getStatusLabel(row.status)
       ),
   },
-  { title: "触发字段", key: "field_name", width: 100 },
+  { title: "触发字段", key: "field_name", width: 100, ellipsis: { tooltip: true } },
   { title: "触发值", key: "trigger_value", width: 80 },
+  { title: "触发次数", key: "trigger_count", width: 80 },
   {
-    title: "触发时间",
+    title: "首次触发",
     key: "triggered_at",
-    width: 160,
+    width: 150,
     render: (row) => formatTime(row.triggered_at),
+  },
+  {
+    title: "最后触发",
+    key: "last_triggered_at",
+    width: 150,
+    render: (row) => formatTime(row.last_triggered_at || row.triggered_at),
   },
   {
     title: "持续时间",
@@ -392,6 +442,7 @@ const columns = [
     title: "操作",
     key: "actions",
     width: 180,
+    fixed: "right",
     render: (row) =>
       h(
         "div",
@@ -543,9 +594,57 @@ const handleSelectionChange = (keys) => {
   selectedRows.value = tableData.value.filter((row) => keys.includes(row.id));
 };
 
-const handleViewDetail = (row) => {
-  currentRecord.value = row;
-  detailModalVisible.value = true;
+const handleViewDetail = async (row) => {
+  try {
+    loading.value = true;
+    const res = await alarmRecordsApi.get(row.id);
+    if (res.success && res.data) {
+      currentRecord.value = res.data;
+      detailModalVisible.value = true;
+      // 如果触发次数大于1，加载触发历史
+      if (res.data.trigger_count > 1) {
+        loadTriggerHistory();
+      } else {
+        triggerHistory.value = [];
+      }
+    } else {
+      message.error("获取报警详情失败");
+    }
+  } catch (error) {
+    console.error("获取报警详情失败:", error);
+    message.error("获取报警详情失败");
+  } finally {
+    loading.value = false;
+  }
+};
+
+// 加载触发历史
+const loadTriggerHistory = async () => {
+  if (!currentRecord.value) return;
+  
+  historyLoading.value = true;
+  try {
+    const res = await alarmRecordsApi.getTriggerHistory(currentRecord.value.id, {
+      page: historyPagination.page,
+      page_size: historyPagination.pageSize,
+    });
+    
+    if (res.success && res.data) {
+      triggerHistory.value = res.data.items || res.data || [];
+      historyPagination.itemCount = res.data.total || triggerHistory.value.length;
+    }
+  } catch (error) {
+    console.error("加载触发历史失败:", error);
+    message.error("加载触发历史失败");
+  } finally {
+    historyLoading.value = false;
+  }
+};
+
+// 触发历史分页变化
+const handleHistoryPageChange = (page) => {
+  historyPagination.page = page;
+  loadTriggerHistory();
 };
 
 const handleAcknowledge = async (row) => {

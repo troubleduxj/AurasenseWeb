@@ -94,7 +94,7 @@ class Connections(BaseSettings):
 
 
 class AppsModels(BaseSettings):
-    models: typing.List[str] = ["app.models.admin", "app.models.system", "app.models.device", "app.models.ai_monitoring", "app.models.audit_log", "app.models.alarm", "app.models.notification", "app.models.email", "app.models.workflow", "app.models.data_view", "app.models.ui_component", "app.models.page_config", "aerich.models"]
+    models: typing.List[str] = ["app.models.admin", "app.models.system", "app.models.device", "app.models.audit_log", "app.models.alarm", "app.models.notification", "app.models.email", "app.models.data_view", "app.models.chart_config", "app.models.ui_component", "app.models.datasource", "aerich.models"]
     default_connection: str = "default"  # 使用"default"作为默认连接，与aerich_config.py保持一致
 
 
@@ -105,7 +105,7 @@ class Apps(BaseSettings):
 class TortoiseORMConfig(BaseSettings):
     connections: Connections = Field(default_factory=Connections)
     apps: Apps = Field(default_factory=Apps)
-    use_tz: bool = True  # 启用时区支持
+    use_tz: bool = False  # 禁用时区支持，使用naive datetime匹配数据库的timestamp without time zone
     timezone: str = Field(default="Asia/Shanghai")
 
     def model_dump(self):
@@ -218,18 +218,74 @@ class Settings(BaseSettings):
 
     @property
     def LOGGING_CONFIG(self):
+        import logging.handlers
+        from datetime import datetime
+        
+        # 确保logs目录存在
+        logs_dir = os.path.join(self.BASE_DIR, "logs")
+        os.makedirs(logs_dir, exist_ok=True)
+        
+        # 使用日期作为日志文件名
+        log_date = datetime.now().strftime("%Y%m%d")
+        
         return {
             "version": 1,
             "disable_existing_loggers": False,
+            "formatters": {
+                "default": {
+                    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+                    "datefmt": "%Y-%m-%d %H:%M:%S",
+                },
+                "detailed": {
+                    "format": "%(asctime)s - %(name)s - %(levelname)s - [%(filename)s:%(lineno)d] - %(message)s",
+                    "datefmt": "%Y-%m-%d %H:%M:%S",
+                },
+            },
             "handlers": {
                 "console": {
                     "class": "logging.StreamHandler",
                     "level": self.LOG_LEVEL,
+                    "formatter": "default",
+                },
+                "file": {
+                    "class": "logging.handlers.TimedRotatingFileHandler",
+                    "filename": os.path.join(logs_dir, f"backend_{log_date}.log"),
+                    "when": "midnight",
+                    "interval": 1,
+                    "backupCount": 30,  # 保留30天的日志
+                    "encoding": "utf-8",
+                    "level": self.LOG_LEVEL,
+                    "formatter": "detailed",
+                },
+                "error_file": {
+                    "class": "logging.handlers.TimedRotatingFileHandler",
+                    "filename": os.path.join(logs_dir, f"backend_error_{log_date}.log"),
+                    "when": "midnight",
+                    "interval": 1,
+                    "backupCount": 30,
+                    "encoding": "utf-8",
+                    "level": "ERROR",
+                    "formatter": "detailed",
                 },
             },
             "loggers": {
+                "": {  # root logger
+                    "handlers": ["console", "file", "error_file"],
+                    "level": self.LOG_LEVEL,
+                    "propagate": False,
+                },
+                "uvicorn": {
+                    "handlers": ["console", "file"],
+                    "level": self.LOG_LEVEL,
+                    "propagate": False,
+                },
+                "uvicorn.access": {
+                    "handlers": ["console", "file"],
+                    "level": self.LOG_LEVEL,
+                    "propagate": False,
+                },
                 "tortoise": {
-                    "handlers": ["console"],
+                    "handlers": ["console", "file"],
                     "level": self.LOG_LEVEL,
                     "propagate": False,
                 },

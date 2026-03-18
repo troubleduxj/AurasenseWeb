@@ -113,33 +113,6 @@
           设备配置
         </PermissionButton>
       </n-space>
-
-      <n-divider />
-
-      <!-- AI监控权限 -->
-      <n-space>
-        <PermissionButton
-          permission="POST /api/v2/ai-monitor/predictions"
-          type="primary"
-          @click="startPrediction"
-        >
-          开始预测
-        </PermissionButton>
-
-        <PermissionButton
-          permission="POST /api/v2/ai-monitor/models/train"
-          @click="trainModel"
-        >
-          训练模型
-        </PermissionButton>
-
-        <PermissionButton
-          permission="GET /api/v2/ai-monitor/reports/export"
-          @click="exportReport"
-        >
-          导出报告
-        </PermissionButton>
-      </n-space>
     </n-card>
 
     <!-- 3. 角色权限控制 -->
@@ -314,7 +287,6 @@ const resourceOptions = [
   { label: "角色", value: "role" },
   { label: "设备", value: "device" },
   { label: "报警", value: "alarm" },
-  { label: "AI监控", value: "ai-monitor" },
   { label: "系统", value: "system" },
 ];
 
@@ -345,10 +317,6 @@ const controlDevice = () => message.success("设备控制操作");
 const monitorDevice = () => message.info("设备监控");
 const configDevice = () => message.success("设备配置");
 
-const startPrediction = () => message.success("开始AI预测");
-const trainModel = () => message.success("开始模型训练");
-const exportReport = () => message.info("导出分析报告");
-
 const adminFunction = () => message.error("执行管理员功能");
 const managerFunction = () => message.warning("执行管理员功能");
 const managementFunction = () => message.success("执行管理功能");
@@ -374,8 +342,7 @@ const getDynamicPermission = (resource, action) => {
   };
 
   const method = methodMap[action] || "GET";
-  const resourcePath =
-    resource === "ai-monitor" ? "ai-monitor" : resource + "s";
+  const resourcePath = resource + "s";
 
   if (action === "export") {
     return `${method} /api/v2/${resourcePath}/export`;

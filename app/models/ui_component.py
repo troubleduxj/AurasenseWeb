@@ -1,7 +1,14 @@
 """
-UI组件注册模型
+UI组件注册表模型 - 用于管理可用的UI组件及其可绑定属性
 
-用于管理可与数据视图绑定的UI组件
+支持多种组件类型的注册和配置，包括：
+- 数值卡片 (card)
+- 图表组件 (chart)
+- 数据表格 (table)
+- 仪表盘 (gauge)
+- 状态指示器 (indicator)
+
+每个组件定义了可绑定的属性列表，用于动态渲染和数据绑定。
 """
 
 from tortoise import fields
@@ -12,50 +19,55 @@ class UIComponent(TimestampMixin, BaseModel):
     """
     UI组件注册表
     
-    用于注册可与数据视图绑定的前端组件
+    用于管理系统中可用的UI组件，支持：
+    - 组件分类：card/chart/table/gauge/indicator
+    - 可绑定属性定义：指定组件可以绑定的数据字段
+    - 默认配置：组件的默认属性值
+    - 内置组件标记：区分系统预置组件和用户自定义组件
+    
+    Validates: Requirements 5.1, 5.2, 5.3, 5.4
     """
     
     # 基础信息
-    component_code = fields.CharField(max_length=50, unique=True, index=True, description="组件编码（唯一标识）")
+    component_code = fields.CharField(
+        max_length=50, 
+        unique=True, 
+        index=True, 
+        description="组件编码（唯一标识）"
+    )
     component_name = fields.CharField(max_length=100, description="组件名称")
-    component_type = fields.CharField(max_length=50, description="组件类型: card/chart/table/form/custom")
     description = fields.TextField(null=True, description="组件描述")
     
-    # Vue组件信息
-    vue_component = fields.CharField(max_length=200, null=True, description="Vue组件路径")
-    
-    # 可绑定属性配置
-    bindable_props = fields.JSONField(
-        default=list,
-        description="可绑定的属性列表: [{name, label, type, unit, required}]"
+    # 组件分类
+    component_type = fields.CharField(
+        max_length=20,
+        description="组件类型: card/chart/table/gauge/indicator"
     )
     
-    # 默认配置
+    # 组件配置
     default_config = fields.JSONField(
-        default=dict,
-        description="默认配置: {refreshInterval, showActions, ...}"
+        null=True,
+        description="默认配置"
+    )
+    bindable_props = fields.JSONField(
+        null=True,
+        description="可绑定属性: [{prop_name, prop_type, description, required}]"
     )
     
-    # 显示配置
-    icon = fields.CharField(max_length=100, null=True, description="组件图标")
-    preview_image = fields.CharField(max_length=255, null=True, description="预览图片URL")
+    # 元信息
+    preview_image = fields.CharField(
+        max_length=255, 
+        null=True, 
+        description="预览图URL"
+    )
     
     # 状态
     is_active = fields.BooleanField(default=True, index=True, description="是否激活")
-    is_system = fields.BooleanField(default=False, description="是否系统内置")
-    
-    # 使用统计
-    usage_count = fields.IntField(default=0, description="使用次数")
-    
-    # 审计字段
-    created_by = fields.IntField(null=True, description="创建人ID")
-    updated_by = fields.IntField(null=True, description="更新人ID")
+    is_builtin = fields.BooleanField(default=False, description="是否内置组件")
     
     class Meta:
         table = "t_ui_component"
         table_description = "UI组件注册表"
-        ordering = ["-created_at"]
-        app = "models"
     
     def __str__(self):
         return f"UIComponent({self.component_code}: {self.component_name})"

@@ -3,9 +3,6 @@ const { t } = i18n.global;
 
 const Layout = () => import("@/layout/index.vue");
 
-// 动态页面渲染器组件
-const DynamicPageRenderer = () => import("@/views/app-design/page-design/DynamicPageRenderer.vue");
-
 export const basicRoutes = [
   {
     path: "/",
@@ -51,30 +48,7 @@ export const basicRoutes = [
       isHidden: true,
     },
   },
-  // 动态页面路由 - 用于直接访问通过页面设计器发布的页面
-  // 支持通过 query 参数访问: /dynamic-page?pageId=123 或 /dynamic-page?pageCode=my-page
-  {
-    name: "DynamicPage",
-    path: "/dynamic-page",
-    component: Layout,
-    meta: {
-      title: "动态页面",
-      isHidden: true,
-      order: 98,
-    },
-    children: [
-      {
-        name: "DynamicPageDefault",
-        path: "",
-        component: DynamicPageRenderer,
-        meta: {
-          title: "动态页面",
-          isHidden: true,
-          isDynamicPage: true,
-        },
-      },
-    ],
-  },
+
   // {
   //   name: 'ErrorPage',
   //   path: '/error-page',

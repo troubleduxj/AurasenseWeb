@@ -193,22 +193,6 @@ const menuData = [
   },
   {
     id: 4,
-    title: "流程编排",
-    description: "自动化流程配置和管理",
-    icon: "ant-design:node-index-outlined",
-    iconColor: "#722ed1",
-    route: "/workflow",
-  },
-  {
-    id: 5,
-    title: "AI监测",
-    description: "智能分析和预测性维护",
-    icon: "ant-design:robot-outlined",
-    iconColor: "#eb2f96",
-    route: "/ai-monitoring",
-  },
-  {
-    id: 6,
     title: "系统管理",
     description: "用户权限和系统配置管理",
     icon: "ant-design:setting-outlined",
@@ -216,7 +200,7 @@ const menuData = [
     route: "/system",
   },
   {
-    id: 7,
+    id: 5,
     title: "高级设置",
     description: "系统高级配置和维护工具",
     icon: "ant-design:tool-outlined",
@@ -300,10 +284,8 @@ const handleSuggestionClick = (suggestion) => {
         '正在为您生成最新的数据分析报告，请稍候。您也可以在"数据统计"模块中查看历史报告。',
       检查系统告警信息:
         '系统当前无严重告警，有2条提醒信息。详情请查看"告警中心"。',
-      配置自动化流程:
-        '自动化流程配置功能可以帮助您提高工作效率。请访问"流程编排"模块进行设置。',
       AI智能诊断建议:
-        '基于当前数据分析，建议您关注设备温度变化趋势，可在"AI监测"中查看详细建议。',
+        '基于当前数据分析，建议您关注设备温度变化趋势。',
     };
 
     const aiResponse =

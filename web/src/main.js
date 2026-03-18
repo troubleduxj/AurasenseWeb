@@ -18,6 +18,7 @@ import { setupGlobalErrorHandler } from "@/utils/vue-error-handler";
 import "@/utils/fix-vue-errors";
 import { autoFixAuthState, watchAuthState } from "@/utils/auth-state-fix";
 import { initMockInterceptor } from "@/utils/mock-interceptor";
+import logger from "@/utils/logger";
 
 // 开发环境检查和工具加载
 if (import.meta.env.DEV) {
@@ -46,68 +47,54 @@ if (import.meta.env.DEV) {
 }
 
 async function setupApp() {
-  console.log("🚀 开始应用初始化...");
+  logger.info("🚀 开始应用初始化...");
 
   try {
-    console.log("📱 创建Vue应用实例...");
+    logger.info("📱 创建Vue应用实例...");
     const app = createApp(App);
-    console.log("✅ Vue应用实例创建成功");
+    logger.info("✅ Vue应用实例创建成功");
 
-    console.log("🛡️ 设置全局错误处理器...");
+    logger.info("🛡️ 设置全局错误处理器...");
     setupGlobalErrorHandler(app);
-    console.log("✅ 全局错误处理器设置完成");
+    logger.info("✅ 全局错误处理器设置完成");
 
-    console.log("🏪 初始化状态管理...");
+    logger.info("🏪 初始化状态管理...");
     await setupStore(app);
-    console.log("✅ 状态管理初始化完成");
+    logger.info("✅ 状态管理初始化完成");
 
-    console.log("🧠 初始化AI模块...");
-    try {
-      const { useAIModuleStore } = await import("@/store/modules/ai");
-      const aiModuleStore = useAIModuleStore();
-      await aiModuleStore.initialize();
-      console.log("✅ AI模块初始化完成:", {
-        enabled: aiModuleStore.isEnabled,
-        loaded: aiModuleStore.isLoaded,
-        features: aiModuleStore.enabledFeatures,
-      });
-    } catch (error) {
-      console.warn("⚠️ AI模块初始化失败（非关键错误）:", error);
-    }
-
-    console.log("🎭 初始化Mock拦截器...");
+    logger.info("🎭 初始化Mock拦截器...");
     try {
       await initMockInterceptor();
-      console.log("✅ Mock拦截器初始化完成");
+      logger.info("✅ Mock拦截器初始化完成");
     } catch (error) {
-      console.warn("⚠️ Mock拦截器初始化失败:", error);
+      logger.warn("⚠️ Mock拦截器初始化失败", error);
     }
 
-    console.log("👀 启动认证状态监听...");
+    logger.info("👀 启动认证状态监听...");
     watchAuthState();
-    console.log("✅ 认证状态监听启动完成");
+    logger.info("✅ 认证状态监听启动完成");
 
-    console.log("🔐 自动修复认证状态...");
+    logger.info("🔐 自动修复认证状态...");
     try {
       const authResult = await autoFixAuthState();
-      console.log("✅ 认证状态检查完成:", authResult);
+      logger.info("✅ 认证状态检查完成", authResult);
     } catch (error) {
-      console.warn("⚠️ 认证状态自动修复失败:", error);
+      logger.warn("⚠️ 认证状态自动修复失败", error);
     }
 
-    console.log("🛣️ 设置路由系统...");
+    logger.info("🛣️ 设置路由系统...");
     await setupRouter(app);
-    console.log("✅ 路由系统设置完成");
+    logger.info("✅ 路由系统设置完成");
 
-    console.log("📋 设置指令系统...");
+    logger.info("📋 设置指令系统...");
     setupDirectives(app);
-    console.log("✅ 指令系统设置完成");
+    logger.info("✅ 指令系统设置完成");
 
-    console.log("🔒 注册权限组件...");
+    logger.info("🔒 注册权限组件...");
     app.use(PermissionComponents);
-    console.log("✅ 权限组件注册完成");
+    logger.info("✅ 权限组件注册完成");
 
-    console.log("⚡ 注册权限实时更新插件...");
+    logger.info("⚡ 注册权限实时更新插件...");
     app.use(PermissionRealtimePlugin, {
       autoRefresh: true,
       refreshInterval: 30000,
@@ -115,26 +102,28 @@ async function setupApp() {
       enableStorageWatch: true,
       debugMode: import.meta.env.DEV,
     });
-    console.log("✅ 权限实时更新插件注册完成");
+    logger.info("✅ 权限实时更新插件注册完成");
 
-    console.log("📐 注册工具插件...");
+    logger.info("📐 注册工具插件...");
     app.use(useResize);
-    console.log("✅ useResize插件注册完成");
+    logger.info("✅ useResize插件注册完成");
 
-    console.log("🌍 注册国际化...");
+    logger.info("🌍 注册国际化...");
     app.use(i18n);
-    console.log("✅ 国际化注册完成");
+    logger.info("✅ 国际化注册完成");
 
-    console.log("🎯 挂载应用到DOM...");
+    logger.info("🎯 挂载应用到DOM...");
     app.mount("#app");
-    console.log("🎉 应用挂载完成！");
+    logger.info("🎉 应用挂载完成！");
 
     if (import.meta.env.DEV) {
-      console.log("✅ 应用已准备就绪");
+      logger.info("✅ 应用已准备就绪");
     }
   } catch (error) {
-    console.error("❌ 应用初始化失败:", error);
-    console.error("错误堆栈:", error.stack);
+    logger.error("❌ 应用初始化失败", {
+      message: error.message,
+      stack: error.stack
+    });
     throw error;
   }
 }

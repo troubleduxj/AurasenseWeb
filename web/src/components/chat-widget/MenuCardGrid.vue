@@ -112,16 +112,6 @@ const extendedMenus = computed(() => [
   ...chatWidgetStore.menuCards,
   {
     id: 5,
-    title: "流程编排",
-    description: "自动化流程配置和管理",
-    icon: "ant-design:node-index-outlined",
-    iconColor: "#722ed1",
-    route: "/workflow",
-    features: ["自动化", "流程图", "任务调度"],
-    badge: "New",
-  },
-  {
-    id: 6,
     title: "系统管理",
     description: "用户权限和系统配置管理",
     icon: "ant-design:setting-outlined",
@@ -130,7 +120,7 @@ const extendedMenus = computed(() => [
     features: ["用户管理", "权限控制", "系统配置"],
   },
   {
-    id: 7,
+    id: 6,
     title: "报表中心",
     description: "数据报表生成和导出",
     icon: "ant-design:file-text-outlined",

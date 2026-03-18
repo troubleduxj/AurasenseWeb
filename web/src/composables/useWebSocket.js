@@ -270,8 +270,12 @@ export function useDeviceWebSocket(options = {}) {
     // 支持响应式的 deviceType (ref)
     const currentDeviceType =
       deviceType?.value !== undefined ? deviceType.value : deviceType;
-    if (currentDeviceType) {
+    // 只有当deviceType不为空字符串时才添加type_code参数
+    if (currentDeviceType && currentDeviceType !== "") {
       params.append("type_code", currentDeviceType);
+      console.log("🔗 [buildWebSocketUrl] 添加type_code参数:", currentDeviceType);
+    } else {
+      console.log("🔗 [buildWebSocketUrl] deviceType为空，不添加type_code参数（获取所有设备类型）");
     }
 
     // 支持响应式的 page 和 pageSize (ref)

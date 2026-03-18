@@ -5,6 +5,7 @@ import DeviceCard from "./DeviceCard.vue";
 import DeviceCardV2 from "./DeviceCardV2.vue";
 import DeviceInfoCard from "./DeviceInfoCard.vue";
 import DeviceMonitorCard from "./DeviceMonitorCard.vue";
+import DeviceTypeCard from "./DeviceTypeCard.vue";
 
 export {
   BaseCard,
@@ -13,6 +14,7 @@ export {
   DeviceCardV2,
   DeviceInfoCard,
   DeviceMonitorCard,
+  DeviceTypeCard,
 };
 
 export default {
@@ -22,4 +24,5 @@ export default {
   DeviceCardV2,
   DeviceInfoCard,
   DeviceMonitorCard,
+  DeviceTypeCard,
 };

@@ -29,6 +29,9 @@ export interface DeviceField {
   is_monitoring_key: boolean
   is_alarm_enabled: boolean // ✅ 是否允许配置报警
   is_active: boolean
+  // ⭐ 实时监测卡片显示控制
+  is_card_visible?: boolean  // ✅ 是否在实时监测卡片上显示
+  card_display_order?: number  // ✅ 卡片显示顺序
 }
 
 /**

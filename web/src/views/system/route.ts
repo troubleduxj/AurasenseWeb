@@ -125,41 +125,6 @@ const route: RouteRecordRaw = {
         keepAlive: true,
       },
     },
-    // 页面设计相关路由已移动到 app-design 模块
-    // {
-    //   name: 'PageDesign',
-    //   path: '/system/page-design',
-    //   component: () => import('./page-design/index.vue'),
-    //   meta: {
-    //     title: '页面配置',
-    //     icon: 'material-symbols:dashboard-customize',
-    //     keepAlive: true,
-    //   },
-    // },
-    // {
-    //   name: 'PageDesigner',
-    //   path: '/system/page-design/design/:pageCode',
-    //   component: () => import('./page-design/PageDesigner.vue'),
-    //   meta: {
-    //     title: '页面设计器',
-    //     icon: 'material-symbols:design-services',
-    //     keepAlive: false,
-    //     isHidden: true,
-    //     activeMenu: '/system/page-design'
-    //   },
-    // },
-    // {
-    //   name: 'PagePreview',
-    //   path: '/system/page-design/preview/:pageCode',
-    //   component: () => import('./page-design/PageRenderer.vue'),
-    //   meta: {
-    //     title: '页面预览',
-    //     icon: 'material-symbols:preview',
-    //     keepAlive: false,
-    //     isHidden: true,
-    //     activeMenu: '/system/page-design'
-    //   },
-    // },
   ],
 }
 

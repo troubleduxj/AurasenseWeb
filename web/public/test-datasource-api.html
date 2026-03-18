@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据源 API 测试</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #2196F3;
+        }
+        .success {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+        .error {
+            color: #f44336;
+            font-weight: bold;
+        }
+        .warning {
+            color: #ff9800;
+            font-weight: bold;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        pre {
+            background: #263238;
+            color: #aed581;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 13px;
+        }
+        .result {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 4px;
+            background: #fff;
+            border: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 数据源 API 测试工具</h1>
+        
+        <div class="test-section">
+            <h2>测试配置</h2>
+            <p><strong>后端地址:</strong> <span id="backend-url">http://localhost:8001</span></p>
+            <p><strong>API 路径:</strong> /api/v2/datasources</p>
+            <p><strong>Token:</strong> <span id="token-status">检查中...</span></p>
+        </div>
+
+        <div class="test-section">
+            <h2>测试操作</h2>
+            <button onclick="testDatasourceAPI()">1. 测试数据源列表 API</button>
+            <button onclick="testDatasourceTables()">2. 测试获取超级表</button>
+            <button onclick="checkToken()">3. 检查 Token</button>
+            <button onclick="clearResults()">清空结果</button>
+        </div>
+
+        <div class="test-section">
+            <h2>测试结果</h2>
+            <div id="results"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8001/api/v2';
+        
+        // 检查 Token
+        function checkToken() {
+            const token = localStorage.getItem('access_token');
+            const tokenStatus = document.getElementById('token-status');
+            const results = document.getElementById('results');
+            
+            if (token) {
+                tokenStatus.innerHTML = `<span class="success">✅ 已找到</span> (${token.substring(0, 20)}...)`;
+                addResult('success', 'Token 检查', `Token 存在: ${token.substring(0, 30)}...`);
+                
+                // 解析 Token
+                try {
+                    const parts = token.split('.');
+                    if (parts.length === 3) {
+                        const payload = JSON.parse(atob(parts[1]));
+                        addResult('success', 'Token 解析', JSON.stringify(payload, null, 2));
+                        
+                        // 检查过期时间
+                        if (payload.exp) {
+                            const expDate = new Date(payload.exp * 1000);
+                            const now = new Date();
+                            if (expDate > now) {
+                                addResult('success', 'Token 有效期', `有效，过期时间: ${expDate.toLocaleString()}`);
+                            } else {
+                                addResult('error', 'Token 有效期', `已过期，过期时间: ${expDate.toLocaleString()}`);
+                            }
+                        }
+                    }
+                } catch (e) {
+                    addResult('error', 'Token 解析失败', e.message);
+                }
+            } else {
+                tokenStatus.innerHTML = '<span class="error">❌ 未找到</span>';
+                addResult('error', 'Token 检查', '未找到 Token，请先登录');
+            }
+        }
+
+        // 测试数据源列表 API
+        async function testDatasourceAPI() {
+            addResult('info', '开始测试', '正在请求数据源列表...');
+            
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                addResult('error', '测试失败', '未找到 Token，请先登录');
+                return;
+            }
+
+            try {
+                const url = `${API_BASE}/datasources?datasource_type=tdengine&is_active=true&page_size=100`;
+                addResult('info', '请求 URL', url);
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'token': token,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                addResult('info', '响应状态', `${response.status} ${response.statusText}`);
+                
+                const data = await response.json();
+                
+                if (response.ok && data.success) {
+                    addResult('success', '✅ 请求成功', `找到 ${data.data.length} 个 TDengine 数据源`);
+                    addResult('success', '响应数据', JSON.stringify(data, null, 2));
+                    
+                    // 显示数据源列表
+                    if (data.data && data.data.length > 0) {
+                        const list = data.data.map(ds => 
+                            `- ${ds.name} (${ds.datasource_code})\n  主机: ${ds.connection_config?.host}:${ds.connection_config?.port}\n  数据库: ${ds.connection_config?.database}`
+                        ).join('\n\n');
+                        addResult('success', '数据源列表', list);
+                    }
+                } else {
+                    addResult('error', '❌ 请求失败', JSON.stringify(data, null, 2));
+                }
+            } catch (error) {
+                addResult('error', '❌ 网络错误', error.message);
+                console.error('测试失败:', error);
+            }
+        }
+
+        // 测试获取超级表
+        async function testDatasourceTables() {
+            addResult('info', '开始测试', '正在获取超级表列表...');
+            
+            const token = localStorage.getItem('access_token');
+            if (!token) {
+                addResult('error', '测试失败', '未找到 Token，请先登录');
+                return;
+            }
+
+            // 首先获取数据源列表
+            try {
+                const dsResponse = await fetch(`${API_BASE}/datasources?datasource_type=tdengine&is_active=true&page_size=1`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'token': token,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                const dsData = await dsResponse.json();
+                
+                if (dsData.success && dsData.data.length > 0) {
+                    const datasource = dsData.data[0];
+                    const datasourceCode = datasource.datasource_code;
+                    
+                    addResult('info', '使用数据源', `${datasource.name} (${datasourceCode})`);
+                    
+                    // 获取超级表列表
+                    const tablesUrl = `${API_BASE}/datasources/${datasourceCode}/tables`;
+                    addResult('info', '请求 URL', tablesUrl);
+                    
+                    const tablesResponse = await fetch(tablesUrl, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`,
+                            'token': token,
+                            'Content-Type': 'application/json'
+                        }
+                    });
+
+                    const tablesData = await tablesResponse.json();
+                    
+                    if (tablesResponse.ok && tablesData.success) {
+                        addResult('success', '✅ 获取成功', `找到 ${tablesData.data.length} 个超级表`);
+                        
+                        if (tablesData.data && tablesData.data.length > 0) {
+                            const list = tablesData.data.map(t => 
+                                `- ${t.name} (${t.type})`
+                            ).join('\n');
+                            addResult('success', '超级表列表', list);
+                        }
+                    } else {
+                        addResult('error', '❌ 获取失败', JSON.stringify(tablesData, null, 2));
+                    }
+                } else {
+                    addResult('error', '未找到数据源', '请先配置 TDengine 数据源');
+                }
+            } catch (error) {
+                addResult('error', '❌ 网络错误', error.message);
+                console.error('测试失败:', error);
+            }
+        }
+
+        // 添加结果
+        function addResult(type, title, content) {
+            const results = document.getElementById('results');
+            const resultDiv = document.createElement('div');
+            resultDiv.className = 'result';
+            
+            let icon = '📝';
+            let className = '';
+            if (type === 'success') {
+                icon = '✅';
+                className = 'success';
+            } else if (type === 'error') {
+                icon = '❌';
+                className = 'error';
+            } else if (type === 'warning') {
+                icon = '⚠️';
+                className = 'warning';
+            } else if (type === 'info') {
+                icon = 'ℹ️';
+            }
+            
+            resultDiv.innerHTML = `
+                <div><strong class="${className}">${icon} ${title}</strong></div>
+                <pre>${content}</pre>
+            `;
+            
+            results.appendChild(resultDiv);
+            results.scrollTop = results.scrollHeight;
+        }
+
+        // 清空结果
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        // 页面加载时检查 Token
+        window.onload = function() {
+            checkToken();
+        };
+    </script>
+</body>
+</html>
+

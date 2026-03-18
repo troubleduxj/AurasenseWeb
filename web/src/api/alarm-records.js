@@ -11,6 +11,10 @@ export const alarmRecordsApi = {
   // 获取报警记录详情
   get: (id) => requestV2.get(`/alarm-records/${id}`),
 
+  // 获取触发历史
+  getTriggerHistory: (id, params = {}) =>
+    requestV2.get(`/alarm-records/${id}/trigger-history`, { params }),
+
   // 确认报警
   acknowledge: (id, data = {}) =>
     requestV2.post(`/alarm-records/${id}/acknowledge`, data),

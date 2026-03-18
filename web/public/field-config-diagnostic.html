@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>字段配置诊断工具</title>
+    <style>
+        body { font-family: monospace; padding: 20px; }
+        .section { margin: 20px 0; padding: 15px; border: 1px solid #ccc; }
+        .success { color: green; }
+        .error { color: red; }
+        .warning { color: orange; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>设备字段配置诊断工具</h1>
+    
+    <div class="section">
+        <h2>步骤1：获取设备类型配置</h2>
+        <button onclick="getDeviceType()">获取焊机配置</button>
+        <pre id="deviceTypeResult"></pre>
+    </div>
+    
+    <div class="section">
+        <h2>步骤2：获取字段配置</h2>
+        <button onclick="getFields()">获取焊机字段</button>
+        <pre id="fieldsResult"></pre>
+    </div>
+    
+    <div class="section">
+        <h2>步骤3：对比分析</h2>
+        <button onclick="compareConfig()">对比配置</button>
+        <pre id="compareResult"></pre>
+    </div>
+    
+    <div class="section">
+        <h2>步骤4：修复配置</h2>
+        <button onclick="fixConfig()">自动修复</button>
+        <pre id="fixResult"></pre>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        const TOKEN = localStorage.getItem('token');
+        
+        let deviceTypeData = null;
+        let fieldsData = null;
+        
+        async function request(url, options = {}) {
+            const response = await fetch(url, {
+                ...options,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${TOKEN}`,
+                    ...options.headers
+                }
+            });
+            return await response.json();
+        }
+        
+        async function getDeviceType() {
+            const result = document.getElementById('deviceTypeResult');
+            result.textContent = '加载中...';
+            
+            try {
+                const data = await request(`${API_BASE}/v2/device-types/welding`);
+                deviceTypeData = data;
+                
+                const monitoringFields = data.data?.extended_info?.monitoring_fields || [];
+                
+                result.innerHTML = `
+<span class="success">✓ 成功获取设备类型配置</span>
+
+设备类型: ${data.data?.type_name}
+类型代码: ${data.data?.type_code}
+
+extended_info.monitoring_fields:
+${JSON.stringify(monitoringFields, null, 2)}
+
+类型: ${Array.isArray(monitoringFields) ? '数组' : typeof monitoringFields}
+长度: ${monitoringFields.length}
+第一个元素类型: ${typeof monitoringFields[0]}
+                `;
+            } catch (e) {
+                result.innerHTML = `<span class="error">✗ 错误: ${e.message}</span>`;
+            }
+        }
+        
+        async function getFields() {
+            const result = document.getElementById('fieldsResult');
+            result.textContent = '加载中...';
+            
+            try {
+                const data = await request(`${API_BASE}/v2/device/config/device-fields/welding`);
+                fieldsData = data;
+                
+                const fields = data.data || [];
+                const cardVisibleFields = fields.filter(f => f.is_card_visible);
+                
+                result.innerHTML = `
+<span class="success">✓ 成功获取字段配置</span>
+
+总字段数: ${fields.length}
+卡片显示字段数: ${cardVisibleFields.length}
+
+卡片显示字段详情:
+${cardVisibleFields.map(f => `  - ${f.field_code}: is_card_visible=${f.is_card_visible}, card_display_order=${f.card_display_order}`).join('\n')}
+
+所有字段:
+${fields.map(f => `  ${f.field_code}: is_card_visible=${f.is_card_visible}, order=${f.card_display_order}`).join('\n')}
+                `;
+            } catch (e) {
+                result.innerHTML = `<span class="error">✗ 错误: ${e.message}</span>`;
+            }
+        }
+        
+        function compareConfig() {
+            const result = document.getElementById('compareResult');
+            
+            if (!deviceTypeData || !fieldsData) {
+                result.innerHTML = '<span class="error">✗ 请先执行步骤1和步骤2</span>';
+                return;
+            }
+            
+            const monitoringFields = deviceTypeData.data?.extended_info?.monitoring_fields || [];
+            const fields = fieldsData.data || [];
+            const cardVisibleFields = fields.filter(f => f.is_card_visible);
+            
+            let html = '<span class="success">✓ 对比分析</span>\n\n';
+            
+            html += `前端配置 (extended_info.monitoring_fields):\n`;
+            html += `  数量: ${monitoringFields.length}\n`;
+            html += `  内容: ${JSON.stringify(monitoringFields)}\n\n`;
+            
+            html += `数据库配置 (is_card_visible=true):\n`;
+            html += `  数量: ${cardVisibleFields.length}\n`;
+            html += `  内容: ${cardVisibleFields.map(f => f.field_code).join(', ')}\n\n`;
+            
+            if (monitoringFields.length !== cardVisibleFields.length) {
+                html += `<span class="error">✗ 不一致！数量不匹配</span>\n\n`;
+            } else {
+                html += `<span class="success">✓ 数量一致</span>\n\n`;
+            }
+            
+            html += `详细对比:\n`;
+            monitoringFields.forEach((fieldCode, index) => {
+                const dbField = fields.find(f => f.field_code === fieldCode);
+                if (dbField) {
+                    const match = dbField.is_card_visible && dbField.card_display_order === index + 1;
+                    html += `  ${index + 1}. ${fieldCode}: `;
+                    if (match) {
+                        html += `<span class="success">✓ 匹配</span>`;
+                    } else {
+                        html += `<span class="error">✗ 不匹配 (is_card_visible=${dbField.is_card_visible}, order=${dbField.card_display_order})</span>`;
+                    }
+                    html += '\n';
+                } else {
+                    html += `  ${index + 1}. ${fieldCode}: <span class="error">✗ 字段不存在</span>\n`;
+                }
+            });
+            
+            result.innerHTML = html;
+        }
+        
+        async function fixConfig() {
+            const result = document.getElementById('fixResult');
+            result.textContent = '修复中...';
+            
+            if (!deviceTypeData || !fieldsData) {
+                result.innerHTML = '<span class="error">✗ 请先执行步骤1和步骤2</span>';
+                return;
+            }
+            
+            try {
+                const monitoringFields = deviceTypeData.data?.extended_info?.monitoring_fields || [];
+                const fields = fieldsData.data || [];
+                
+                let html = '<span class="success">✓ 开始修复</span>\n\n';
+                
+                for (const field of fields) {
+                    const fieldIndex = monitoringFields.findIndex(code => code === field.field_code);
+                    const isCardVisible = fieldIndex !== -1;
+                    const cardDisplayOrder = isCardVisible ? fieldIndex + 1 : 0;
+                    
+                    if (field.is_card_visible !== isCardVisible || field.card_display_order !== cardDisplayOrder) {
+                        html += `更新 ${field.field_code}: is_card_visible=${isCardVisible}, order=${cardDisplayOrder}\n`;
+                        
+                        await request(`${API_BASE}/v2/device/config/device-fields/${field.id}`, {
+                            method: 'PUT',
+                            body: JSON.stringify({
+                                is_card_visible: isCardVisible,
+                                card_display_order: cardDisplayOrder
+                            })
+                        });
+                    }
+                }
+                
+                html += '\n<span class="success">✓ 修复完成！</span>\n';
+                html += '\n请刷新页面验证结果';
+                
+                result.innerHTML = html;
+                
+                // 清除缓存
+                await request(`${API_BASE}/v2/device/config/device-fields/cache/clear`, {
+                    method: 'POST'
+                });
+                
+            } catch (e) {
+                result.innerHTML = `<span class="error">✗ 修复失败: ${e.message}</span>`;
+            }
+        }
+    </script>
+</body>
+</html>
+

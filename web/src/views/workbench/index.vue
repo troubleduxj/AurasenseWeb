@@ -263,27 +263,6 @@
               </div>
             </n-card>
           </n-gi>
-          <n-gi v-if="hasWorkbenchModulePermission('/workflow')">
-            <n-card
-              class="module-card workflow"
-              hoverable
-              @click="handleCardClick('/workflow')"
-            >
-              <div class="module-header">
-                <div class="module-icon">
-                  <Icon icon="ant-design:apartment-outlined" />
-                </div>
-                <div class="module-badge">编排</div>
-              </div>
-              <div class="module-content">
-                <h3 class="module-title">流程编排</h3>
-                <p class="module-description">自动化流程设计和任务编排</p>
-              </div>
-              <div class="module-footer">
-                <span class="module-action">流程管理</span>
-              </div>
-            </n-card>
-          </n-gi>
 
           <n-gi v-if="hasWorkbenchModulePermission('/data-model')">
             <n-card
@@ -307,27 +286,6 @@
             </n-card>
           </n-gi>
 
-          <n-gi v-if="hasWorkbenchModulePermission('/ai-monitoring')">
-            <n-card
-              class="module-card ai"
-              hoverable
-              @click="handleCardClick('/ai-monitoring')"
-            >
-              <div class="module-header">
-                <div class="module-icon">
-                  <Icon icon="ant-design:robot-outlined" />
-                </div>
-                <div class="module-badge">AI</div>
-              </div>
-              <div class="module-content">
-                <h3 class="module-title">AI监测</h3>
-                <p class="module-description">智能分析和预测性维护</p>
-              </div>
-              <div class="module-footer">
-                <span class="module-action">AI分析</span>
-              </div>
-            </n-card>
-          </n-gi>
           <n-gi v-if="hasWorkbenchModulePermission('/notification')">
             <n-card
               class="module-card notification"
@@ -452,7 +410,6 @@ const getFirstChildMenuPath = (modulePath) => {
     ],
     "/statistics": ["statistics", "/statistics", "data-statistics", "数据统计"],
     "/alarm": ["alarm", "/alarm", "alarm-center", "告警中心"],
-    "/workflow": ["workflow", "/workflow", "flow-settings", "流程编排"],
     "/data-model": [
       "data-model",
       "/data-model",
@@ -460,12 +417,6 @@ const getFirstChildMenuPath = (modulePath) => {
       "model-management",
       "数据模型",
       "数据模型管理",
-    ],
-    "/ai-monitoring": [
-      "ai-monitoring",
-      "/ai-monitoring",
-      "ai-monitor",
-      "AI监测",
     ],
     "/notification": [
       "notification",
@@ -602,8 +553,6 @@ const hasAnyModulePermission = computed(() => {
     "/device-maintenance",
     "/statistics",
     "/alarm",
-    "/workflow",
-    "/ai-monitoring",
     "/notification",
     "/data-model",
     "/system",
@@ -820,24 +769,6 @@ const hasWorkbenchModulePermission = (modulePath) => {
       "告警中心",
       "报警信息",
       "报警分析",
-    ],
-    "/workflow": [
-      "workflow",
-      "/workflow",
-      "flow-settings",
-      "process",
-      "流程编排",
-      "工作流",
-      "流程设计",
-    ],
-    "/ai-monitoring": [
-      "ai-monitoring",
-      "/ai-monitoring",
-      "ai-monitor",
-      "artificial-intelligence",
-      "AI监测",
-      "智能监测",
-      "人工智能",
     ],
     "/notification": [
       "notification",
@@ -1265,14 +1196,6 @@ onMounted(async () => {
   );
 }
 
-.module-card.workflow:hover {
-  background: linear-gradient(
-    135deg,
-    rgba(235, 47, 150, 0.08),
-    rgba(247, 89, 171, 0.08)
-  );
-}
-
 .module-card.system:hover {
   background: linear-gradient(
     135deg,
@@ -1393,15 +1316,6 @@ onMounted(async () => {
   color: #2f54eb;
 }
 
-.module-card.workflow .module-icon {
-  background: linear-gradient(
-    135deg,
-    rgba(235, 47, 150, 0.1),
-    rgba(247, 89, 171, 0.1)
-  );
-  color: #eb2f96;
-}
-
 .module-card.system .module-icon {
   background: linear-gradient(
     135deg,
@@ -1466,11 +1380,6 @@ onMounted(async () => {
 
 .module-card.data-model .module-badge {
   background: linear-gradient(135deg, #2f54eb, #597ef7);
-  color: white;
-}
-
-.module-card.workflow .module-badge {
-  background: linear-gradient(135deg, #eb2f96, #f759ab);
   color: white;
 }
 
@@ -1559,10 +1468,6 @@ onMounted(async () => {
 
 .module-card.data-model .module-action {
   background: linear-gradient(135deg, #2f54eb, #597ef7);
-}
-
-.module-card.workflow .module-action {
-  background: linear-gradient(135deg, #eb2f96, #f759ab);
 }
 
 .module-card.system .module-action {
@@ -1782,14 +1687,6 @@ onMounted(async () => {
     135deg,
     rgba(114, 46, 209, 0.2),
     rgba(146, 84, 222, 0.2)
-  );
-}
-
-.dark .module-card.workflow .module-icon {
-  background: linear-gradient(
-    135deg,
-    rgba(235, 47, 150, 0.2),
-    rgba(247, 89, 171, 0.2)
   );
 }
 

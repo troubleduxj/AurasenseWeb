@@ -215,11 +215,14 @@ async function loadData() {
         })
       );
 
-      const res = await props.getData({
-        page: internalPagination.value.page,
-        page_size: internalPagination.value.pageSize,
-        ...filteredParams,
-      });
+      // 构建请求参数，只有在启用分页时才添加分页参数
+      const requestParams = { ...filteredParams };
+      if (props.isPagination && internalPagination.value) {
+        requestParams.page = internalPagination.value.page;
+        requestParams.page_size = internalPagination.value.pageSize;
+      }
+
+      const res = await props.getData(requestParams);
       tableData.value = res.data || [];
       total.value = res.total || 0;
       // 在nextTick中触发load事件，确保表格DOM已渲染完成
@@ -280,7 +283,10 @@ function onPageSizeChange(pageSize) {
 }
 
 function handleSearch() {
-  internalPagination.value.page = 1;
+  // 只有在启用分页时才重置页码
+  if (props.isPagination && internalPagination.value) {
+    internalPagination.value.page = 1;
+  }
   loadData();
   emit("onSearch");
 }
@@ -302,8 +308,10 @@ function handleReset() {
     });
   }
   emit("update:queryItems", resetItems);
-  // 重置分页到第一页
-  internalPagination.value.page = 1;
+  // 重置分页到第一页（只有在启用分页时）
+  if (props.isPagination && internalPagination.value) {
+    internalPagination.value.page = 1;
+  }
   // 重新加载数据
   loadData();
   // 触发重置事件

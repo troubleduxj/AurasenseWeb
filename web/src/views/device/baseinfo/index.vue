@@ -8,8 +8,6 @@ import {
   NTag,
   NTabs,
   NTabPane,
-  NSwitch,
-  NTooltip,
   useMessage,
   useDialog,
 } from "naive-ui";
@@ -28,6 +26,7 @@ import { DeviceInfoCard } from "@/components/card";
 
 import { renderIcon } from "@/utils";
 import { deviceApi, deviceTypeApi } from "@/api/device-shared";
+import { alarmRecordsApi, AlarmStatusOptions, AlarmLevelOptions } from "@/api/alarm-records";
 import { useRouter } from "vue-router";
 
 defineOptions({ name: "设备基础信息" });
@@ -101,22 +100,6 @@ const pagination = ref({
 // 显示模式
 const viewMode = ref("card"); // 'table' 或 'card'
 
-// 是否启用数据视图（从 localStorage 读取，支持界面切换）
-const enableDataView = ref(
-  localStorage.getItem("device_enable_data_view") === "true"
-);
-
-// 切换数据视图模式
-const toggleDataView = (value) => {
-  enableDataView.value = value;
-  localStorage.setItem("device_enable_data_view", value ? "true" : "false");
-  if (value) {
-    $message.success("已启用数据视图模式，卡片将从数据视图获取扩展数据");
-  } else {
-    $message.info("已关闭数据视图模式");
-  }
-};
-
 // 视图切换选项
 const viewOptions = [
   {
@@ -153,10 +136,73 @@ const eventPagination = ref({
 });
 
 const eventColumns: any[] = [
-  { title: "报警时间", key: "alarm_time", width: 160 },
-  { title: "报警代码", key: "alarm_code", width: 100 },
-  { title: "报警内容", key: "alarm_message", ellipsis: { tooltip: true } },
-  { title: "持续时间(秒)", key: "alarm_duration_sec", width: 100 },
+  { 
+    title: "触发时间", 
+    key: "triggered_at", 
+    width: 160,
+    render(row) {
+      return row.triggered_at || '-';
+    }
+  },
+  { 
+    title: "报警标题", 
+    key: "alarm_title", 
+    width: 150,
+    ellipsis: { tooltip: true }
+  },
+  {
+    title: "报警级别",
+    key: "alarm_level",
+    width: 100,
+    render(row) {
+      const levelOption = AlarmLevelOptions.find(opt => opt.value === row.alarm_level);
+      if (!levelOption) return '-';
+      return h(
+        NTag,
+        { 
+          type: row.alarm_level === 'emergency' ? 'error' : 
+                row.alarm_level === 'critical' ? 'error' :
+                row.alarm_level === 'warning' ? 'warning' : 'default',
+          size: 'small'
+        },
+        { default: () => levelOption.label }
+      );
+    }
+  },
+  {
+    title: "状态",
+    key: "status",
+    width: 100,
+    render(row) {
+      const statusOption = AlarmStatusOptions.find(opt => opt.value === row.status);
+      if (!statusOption) return '-';
+      return h(
+        NTag,
+        { 
+          type: row.status === 'active' ? 'error' : 
+                row.status === 'acknowledged' ? 'warning' :
+                row.status === 'resolved' ? 'success' : 'default',
+          size: 'small'
+        },
+        { default: () => statusOption.label }
+      );
+    }
+  },
+  { 
+    title: "触发值", 
+    key: "trigger_value", 
+    width: 100,
+    render(row) {
+      return row.trigger_value !== null && row.trigger_value !== undefined 
+        ? row.trigger_value 
+        : '-';
+    }
+  },
+  { 
+    title: "报警内容", 
+    key: "alarm_message", 
+    ellipsis: { tooltip: true }
+  },
 ];
 
 const loadEvents = async (deviceCode) => {
@@ -168,11 +214,11 @@ const loadEvents = async (deviceCode) => {
       page: eventPagination.value.page,
       page_size: eventPagination.value.pageSize,
     };
-    const res = await deviceApi.getAlarms(params);
+    const res = await alarmRecordsApi.list(params);
     eventList.value = res.data || [];
     eventPagination.value.itemCount = res.total || 0;
   } catch (error) {
-    console.error("获取事件记录失败:", error);
+    console.error("获取报警历史失败:", error);
   } finally {
     eventLoading.value = false;
   }
@@ -304,9 +350,7 @@ const handleViewRepairRecords = (device) => {
   router.push({
     path: "/device-maintenance/repair-records",
     query: {
-      device_id: device.id,
-      device_name: device.device_name,
-      device_code: device.device_code,
+      device_number: device.device_code, // 使用 device_number 作为参数名
     },
   });
 };
@@ -571,6 +615,43 @@ const getDeviceTypeIcon = (typeCode) => {
   return defaultIconMap[typeCode] || "material-symbols:precision-manufacturing";
 };
 
+// 获取设备类型的颜色主题
+const getDeviceTypeColorTheme = (typeCode) => {
+  if (deviceTypes.value && deviceTypes.value.length > 0) {
+    const deviceType = deviceTypes.value.find(
+      (type) => type.type_code === typeCode
+    );
+    // 优先使用用户在显示设置中选择的颜色
+    if (deviceType && deviceType.extended_info?.card_color_theme) {
+      return deviceType.extended_info.card_color_theme;
+    }
+  }
+
+  // 使用预设映射
+  const defaultColorMap = {
+    welding: "blue",
+    cutting: "orange",
+    assembly: "purple",
+    server: "gray",
+    network: "teal",
+    storage: "indigo",
+    security: "red",
+    other: "slate",
+  };
+
+  if (defaultColorMap[typeCode]) {
+    return defaultColorMap[typeCode];
+  }
+
+  // 根据字符串哈希生成颜色
+  const colors = ['blue', 'orange', 'purple', 'teal', 'indigo', 'pink', 'cyan', 'lime'];
+  let hash = 0;
+  for (let i = 0; i < typeCode.length; i++) {
+    hash = typeCode.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+};
+
 const handleContactAdmin = () => {
   $message.info("请联系系统管理员获取设备信息查看权限");
 };
@@ -707,30 +788,7 @@ const columns: any[] = [
             icon: renderIcon("mdi:clipboard-text-outline", { size: 14 }),
           }
         ),
-        h(
-          PermissionButton,
-          {
-            permission: "GET /api/v2/devices/{device_id}/history",
-            size: "small",
-            type: "info",
-            secondary: true,
-            style: "margin-left: 8px;",
-            onClick: () => {
-              router.push({
-                path: "/data-model/preview",
-                query: {
-                  device_code: row.device_code,
-                  device_name: row.device_name,
-                  device_type: row.device_type,
-                },
-              });
-            },
-          },
-          {
-            default: () => "查看数据",
-            icon: renderIcon("mdi:chart-line", { size: 14 }),
-          }
-        ),
+
         h(
           PermissionButton,
           {
@@ -770,41 +828,8 @@ const columns: any[] = [
   <CommonPage show-footer>
     <template #action>
       <div class="w-full flex items-center justify-between">
-        <!-- 左侧：数据视图开关（仅卡片模式显示） -->
-        <div class="flex items-center gap-2">
-          <template v-if="viewMode === 'card'">
-            <NTooltip trigger="hover">
-              <template #trigger>
-                <div
-                  class="flex items-center gap-2 rounded-md bg-gray-50 px-3 py-1 dark:bg-gray-800"
-                >
-                  <TheIcon
-                    icon="material-symbols:database"
-                    :size="16"
-                    class="text-gray-500"
-                  />
-                  <span class="text-sm text-gray-600 dark:text-gray-400"
-                    >数据视图</span
-                  >
-                  <NSwitch
-                    :value="enableDataView"
-                    size="small"
-                    @update:value="toggleDataView"
-                  />
-                </div>
-              </template>
-              <div class="max-w-xs">
-                <p class="mb-1 font-medium">数据视图模式</p>
-                <p class="text-xs text-gray-300">
-                  启用后，设备卡片将从数据视图获取扩展数据，支持跨数据源字段展示。
-                </p>
-                <p class="mt-1 text-xs text-gray-400">
-                  可在"元数据管理 > 数据视图管理"中配置数据视图。
-                </p>
-              </div>
-            </NTooltip>
-          </template>
-        </div>
+        <!-- 左侧：占位 -->
+        <div class="flex items-center gap-2"></div>
 
         <!-- 右侧：操作按钮 -->
         <div class="flex items-center gap-10">
@@ -917,34 +942,17 @@ const columns: any[] = [
         @create="handleAdd"
       >
         <template #default="{ data }">
-          <div
-            class="device-grid grid grid-cols-2 gap-4 2xl:grid-cols-6 lg:grid-cols-4 sm:grid-cols-3 xl:grid-cols-5"
-          >
+          <div class="device-grid">
             <DeviceInfoCard
               v-for="device in (data as DeviceInfo[])"
               :key="device.id"
               :device="device"
-              :use-data-view="enableDataView"
-              :data-view-config="{
-                autoMatch: true,
-                fallbackViewCode: 'device_info_view',
-              }"
               :get-device-type-name="getDeviceTypeName"
               :get-device-type-icon="getDeviceTypeIcon"
+              :color-theme="getDeviceTypeColorTheme(device.device_type)"
               @click="handleEdit(device)"
               @edit="handleEdit"
               @delete="(d) => handleDelete([d.id])"
-              @view-data="
-                (d) =>
-                  router.push({
-                    path: '/data-model/preview',
-                    query: {
-                      device_code: d.device_code,
-                      device_name: d.device_name,
-                      device_type: d.device_type,
-                    },
-                  })
-              "
               @view-repair="handleViewRepairRecords"
             />
           </div>
@@ -994,14 +1002,15 @@ const columns: any[] = [
           </div>
         </NTabPane>
 
-        <!-- Tab 2: 属性 -->
-        <NTabPane name="attributes" tab="属性">
+        <!-- Tab 2: 指标 -->
+        <NTabPane name="attributes" :tab="modalAction === 'edit' && modalForm.device_code ? '指标' : '属性'">
           <div class="h-[500px] overflow-y-auto pr-4">
             <DeviceAttributeForm
               ref="attributeFormRef"
               v-model="modalForm.attributes"
               :device-type="modalForm.device_type"
               :device-type-name="getDeviceTypeName(modalForm.device_type)"
+              :device-code="modalForm.device_code"
               class="pt-4"
             />
           </div>
@@ -1050,416 +1059,23 @@ const columns: any[] = [
 </template>
 
 <style scoped>
-/* ==================== 设备卡片 - 主题色适配设计 ==================== */
-
 /* 卡片容器 */
-.device-card {
-  position: relative;
-}
-
-/* 卡片内部 */
-.card-inner {
-  position: relative;
-  display: flex;
-  background: #ffffff;
-  border-radius: 12px;
+.card-container {
+  width: 100%;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
-  transition: all 0.3s ease;
-  border: 1px solid #e5e7eb;
 }
 
-.device-card:hover .card-inner {
-  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.15),
-    0 4px 12px -4px rgba(0, 0, 0, 0.1);
-  transform: translateY(-2px);
-  border-color: var(--primary-color, #3b82f6);
-}
-
-/* 左侧彩色边条 - 统一使用主题色 */
-.card-accent {
-  width: 4px;
-  flex-shrink: 0;
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-
-/* 保留设备类型区分的边条颜色（可选，作为备用） */
-.accent-blue {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-orange {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-purple {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-gray {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-teal {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-indigo {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-red {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.accent-slate {
-  background: linear-gradient(
-    180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-
-/* 内容区域 */
-.card-content {
-  flex: 1;
-  padding: 12px;
-  min-width: 0;
-}
-
-/* 头部区域 */
-.card-header {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-/* 设备图标 - 统一使用主题色 */
-.device-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.15);
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-
-/* 保留设备类型区分的图标颜色（可选，作为备用） */
-.icon-blue {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-orange {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-purple {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-gray {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-teal {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-indigo {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-red {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-.icon-slate {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-}
-
-/* 设备信息 */
-.device-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.device-name-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.device-name {
-  font-size: 14px;
-  font-weight: 700;
-  color: #1e293b;
-  line-height: 1.3;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 虚拟设备标识 */
-.virtual-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-  color: white;
-  flex-shrink: 0;
-  box-shadow: 0 2px 4px rgba(139, 92, 246, 0.3);
-}
-
-.device-code {
-  font-size: 11px;
-  color: #94a3b8;
-  font-family: "SF Mono", Monaco, monospace;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 状态标签 */
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 20px;
-  font-size: 11px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  animation: pulse-status 2s ease-in-out infinite;
-}
-
-.status-active {
-  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
-  color: #15803d;
-  border: 1px solid #86efac;
-}
-
-.status-active .status-dot {
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
-}
-
-.status-locked {
-  background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
-  color: #b91c1c;
-  border: 1px solid #fca5a5;
-}
-
-.status-locked .status-dot {
-  background: #ef4444;
-  box-shadow: 0 0 6px #ef4444;
-}
-
-@keyframes pulse-status {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
-}
-
-/* 详情区域 */
-.card-details {
+/* 响应式网格布局 */
+.device-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-  padding: 10px;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
-  border-radius: 8px;
-  margin-bottom: 10px;
+  gap: 16px;
+  grid-auto-rows: 1fr;
+  width: 100%;
 }
 
-.detail-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.detail-label {
-  font-size: 11px;
-  color: #94a3b8;
-  flex-shrink: 0;
-  width: 24px;
-}
-
-.detail-value {
-  font-size: 12px;
-  color: #334155;
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.detail-mono {
-  font-family: "SF Mono", Monaco, monospace;
-  font-size: 11px;
-}
-
-/* 操作按钮区域 */
-.card-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid #f1f5f9;
-}
-
-.action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 500;
-  border: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.action-btn span {
-  display: none;
-}
-
-@media (min-width: 1280px) {
-  .action-btn span {
-    display: inline;
-  }
-}
-
-.action-data {
-  background: color-mix(in srgb, var(--primary-color, #3b82f6) 10%, white);
-  color: var(--primary-color, #2563eb);
-}
-.action-data:hover {
-  background: color-mix(in srgb, var(--primary-color, #3b82f6) 20%, white);
-  color: var(--primary-color-dark, #1d4ed8);
-}
-
-.action-repair {
-  background: #fef3c7;
-  color: #d97706;
-}
-.action-repair:hover {
-  background: #fde68a;
-  color: #b45309;
-}
-
-.action-edit {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #2563eb) 100%
-  );
-  color: white;
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--primary-color, #3b82f6)
-        40%, transparent);
-  margin-left: auto;
-}
-.action-edit:hover {
-  background: linear-gradient(
-    135deg,
-    var(--primary-color-dark, #2563eb) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
-  );
-  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--primary-color, #3b82f6)
-        50%, transparent);
-  transform: translateY(-1px);
-}
-
-.action-delete {
-  background: transparent;
-  color: #94a3b8;
-  padding: 6px;
-}
-.action-delete:hover {
-  background: #fef2f2;
-  color: #ef4444;
-}
-
-/* 响应式网格 */
 @media (max-width: 640px) {
   .device-grid {
     grid-template-columns: repeat(1, 1fr);
-    gap: 12px;
   }
 }
 @media (min-width: 641px) and (max-width: 1024px) {

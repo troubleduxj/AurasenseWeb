@@ -22,7 +22,7 @@
             <NInput
               v-model:value="queryForm.device_code"
               style="width: 200px"
-              placeholder="请输入设备编号"
+              placeholder="请选择或输入设备编号"
               clearable
             />
           </QueryBarItem>
@@ -73,12 +73,37 @@
     <!-- 设备历史参数 -->
     <NCard class="mb-15" rounded-10>
       <template #header>
-        <span>{{ queryForm.device_name }}（{{ queryForm.device_code }}）</span>
+        <span v-if="queryForm.device_code">{{ queryForm.device_name }}（{{ queryForm.device_code }}）</span>
+        <span v-else>设备历史数据</span>
       </template>
 
+      <!-- 空状态提示 -->
+      <div v-if="!queryForm.device_code" class="empty-state">
+        <div class="empty-icon">
+          <TheIcon icon="material-symbols:search" :size="80" />
+        </div>
+        <div class="empty-title">请选择设备查看历史数据</div>
+        <div class="empty-description">
+          请在上方搜索框中输入设备编号，或从设备监控页面点击"查看历史"进入
+        </div>
+      </div>
+
       <!-- 图表展示 -->
-      <div v-if="viewMode === 'chart'" class="chart-container">
-        <div ref="chartRef" style="width: 100%; height: 400px"></div>
+      <div v-else-if="viewMode === 'chart'" class="chart-container">
+        <div v-if="loading" class="loading-state">
+          <NSpin size="large" />
+          <p class="loading-text">正在加载历史数据...</p>
+        </div>
+        <div v-else-if="historyData.length === 0" class="empty-data-state">
+          <div class="empty-icon">
+            <TheIcon icon="material-symbols:data-array" :size="60" />
+          </div>
+          <div class="empty-title">暂无历史数据</div>
+          <div class="empty-description">
+            该设备在所选时间范围内没有历史数据记录
+          </div>
+        </div>
+        <div v-else ref="chartRef" style="width: 100%; height: 400px"></div>
       </div>
 
       <!-- 表格展示 -->
@@ -128,6 +153,7 @@ import {
   NDatePicker,
   NDataTable,
   NPagination,
+  NSpin,
   useMessage,
   NSelect,
 } from "naive-ui";
@@ -143,6 +169,7 @@ import { deviceFieldApi } from "@/api/device-field";
 import { alarmRulesApi } from "@/api/alarm-rules";
 import type { DeviceField } from "@/api/device-field";
 import { useDeviceFieldStore } from "@/store/modules/device-field";
+import { chartConfigLoader } from "@/utils/chart-config-loader";
 
 // 页面名称
 defineOptions({ name: "历史数据查询" });
@@ -160,6 +187,11 @@ let chartInstance = null;
 
 // 报警规则缓存
 const alarmRules = ref([]);
+
+// 图表配置（从图表配置管理系统加载）
+const chartConfig = ref(null);
+// 图表配置编码（可通过路由参数或设备类型映射获取）
+const chartConfigCode = ref("");
 
 // 视图切换选项
 const viewOptions = [
@@ -180,7 +212,7 @@ const route = useRoute();
 
 // 查询表单
 const queryForm = reactive({
-  device_code: route.query.device_code || "14323A0041",
+  device_code: route.query.device_code || "",
   device_name: route.query.device_name || "",
   device_type_code: route.query.device_type_code || "", // 设备类型代码
   start_time: route.query.start_time
@@ -381,9 +413,83 @@ async function loadAlarmRules() {
 }
 
 /**
+ * 加载图表配置
+ * 根据设备类型代码或路由参数加载对应的图表配置
+ */
+async function loadChartConfig() {
+  // 优先使用路由参数中的图表配置编码
+  const configCode = route.query.chart_config_code as string || chartConfigCode.value;
+  
+  // 如果没有指定配置编码，尝试根据设备类型生成默认编码
+  const effectiveCode = configCode || (queryForm.device_type_code ? `device_history_${queryForm.device_type_code}` : '');
+  
+  if (!effectiveCode) {
+    console.log('[ChartConfig] 未指定图表配置编码，使用默认配置');
+    chartConfig.value = null;
+    return;
+  }
+
+  try {
+    console.log(`[ChartConfig] 加载图表配置: ${effectiveCode}`);
+    const config = await chartConfigLoader.loadConfig(effectiveCode);
+    if (config) {
+      chartConfig.value = config;
+      console.log(`✅ 图表配置加载成功: ${effectiveCode}`);
+    } else {
+      console.log(`[ChartConfig] 未找到图表配置: ${effectiveCode}，使用默认配置`);
+      chartConfig.value = null;
+    }
+  } catch (error) {
+    console.warn('[ChartConfig] 加载图表配置失败:', error);
+    chartConfig.value = null;
+  }
+}
+
+/**
+ * 从图表配置中获取系列颜色
+ */
+function getSeriesColorFromConfig(fieldCode: string, defaultColor: string): string {
+  if (!chartConfig.value || !chartConfig.value.series_config) {
+    return defaultColor;
+  }
+  
+  const seriesConfig = chartConfig.value.series_config.find(
+    (s: any) => s.field === fieldCode
+  );
+  return seriesConfig?.color || defaultColor;
+}
+
+/**
  * 获取字段的MarkLine配置
+ * 优先使用图表配置中的阈值线，其次使用报警规则
  */
 function getMarkLine(fieldCode: string) {
+  // 1. 优先从图表配置中获取阈值线
+  if (chartConfig.value && chartConfig.value.threshold_lines) {
+    const configLines = chartConfig.value.threshold_lines
+      .filter((line: any) => !line.field || line.field === fieldCode)
+      .map((line: any) => ({
+        yAxis: line.value,
+        name: line.name,
+        lineStyle: {
+          color: line.color || '#ee6666',
+          type: line.lineStyle?.type || 'dashed',
+          width: line.lineStyle?.width || 1
+        },
+        label: {
+          formatter: line.label || `${line.name}: {c}`
+        }
+      }));
+    
+    if (configLines.length > 0) {
+      return {
+        symbol: 'none',
+        data: configLines
+      };
+    }
+  }
+
+  // 2. 回退到报警规则
   if (!alarmRules.value || alarmRules.value.length === 0) return null;
 
   // 查找适用于该字段的规则
@@ -454,6 +560,7 @@ function getMarkLine(fieldCode: string) {
 
 /**
  * 渲染图表（整合初始化和更新逻辑）
+ * 支持从图表配置管理系统加载视觉配置
  */
 function renderChart(data: any[]) {
   if (!chartRef.value) return;
@@ -471,6 +578,16 @@ function renderChart(data: any[]) {
   const series: any[] = [];
   const yAxisConfig: any[] = [];
 
+  // 默认颜色配置
+  const defaultColors = [
+    "#ff4d4f",
+    "#1890ff",
+    "#52c41a",
+    "#faad14",
+    "#722ed1",
+    "#eb2f96",
+  ];
+
   if (deviceFields.value && deviceFields.value.length > 0) {
     // 按字段类型分组（用于多Y轴）
     const fieldsByUnit = new Map<string, DeviceField[]>();
@@ -484,14 +601,6 @@ function renderChart(data: any[]) {
 
     // 为每个单位创建一个Y轴
     let yAxisIndex = 0;
-    const colors = [
-      "#ff4d4f",
-      "#1890ff",
-      "#52c41a",
-      "#faad14",
-      "#722ed1",
-      "#eb2f96",
-    ];
     let colorIndex = 0;
 
     fieldsByUnit.forEach((fields, unit) => {
@@ -512,6 +621,13 @@ function renderChart(data: any[]) {
       // 为该单位的每个字段创建一条线
       fields.forEach((field) => {
         legendData.push(field.field_name);
+        
+        // 从图表配置中获取颜色，如果没有则使用默认颜色
+        const lineColor = getSeriesColorFromConfig(
+          field.field_code,
+          defaultColors[colorIndex % defaultColors.length]
+        );
+        
         series.push({
           name: field.field_name,
           type: "line",
@@ -526,7 +642,7 @@ function renderChart(data: any[]) {
           smooth: true,
           showSymbol: false, // 数据量大时不显示点
           lineStyle: {
-            color: colors[colorIndex % colors.length],
+            color: lineColor,
             width: 2,
           },
           markLine: getMarkLine(field.field_code), // 添加阈值线
@@ -571,7 +687,7 @@ function renderChart(data: any[]) {
         smooth: true,
         showSymbol: false,
         lineStyle: {
-          color: "#ff4d4f",
+          color: getSeriesColorFromConfig("preset_current", "#ff4d4f"),
         },
       },
       {
@@ -587,7 +703,7 @@ function renderChart(data: any[]) {
         smooth: true,
         showSymbol: false,
         lineStyle: {
-          color: "#ff7a45",
+          color: getSeriesColorFromConfig("weld_current", "#ff7a45"),
         },
       },
       {
@@ -603,7 +719,7 @@ function renderChart(data: any[]) {
         smooth: true,
         showSymbol: false,
         lineStyle: {
-          color: "#1890ff",
+          color: getSeriesColorFromConfig("preset_voltage", "#1890ff"),
         },
       },
       {
@@ -619,15 +735,18 @@ function renderChart(data: any[]) {
         smooth: true,
         showSymbol: false,
         lineStyle: {
-          color: "#40a9ff",
+          color: getSeriesColorFromConfig("weld_voltage", "#40a9ff"),
         },
       }
     );
   }
 
+  // 从图表配置中获取标题，如果没有则使用默认标题
+  const chartTitle = chartConfig.value?.chart_name || "设备历史参数";
+
   const option = {
     title: {
-      text: "设备历史参数",
+      text: chartTitle,
       left: "center",
     },
     tooltip: {
@@ -635,11 +754,13 @@ function renderChart(data: any[]) {
       axisPointer: {
         type: "cross",
       },
+      ...(chartConfig.value?.tooltip_config || {}),
     },
     legend: {
       data: legendData,
       top: 30,
       type: "scroll",
+      ...(chartConfig.value?.legend_config || {}),
     },
     grid: {
       left: "3%",
@@ -693,10 +814,18 @@ async function loadDeviceFields() {
 
 // 查询历史数据
 async function queryHistoryData() {
+  // 如果设备编号为空，不发起请求
+  if (!queryForm.device_code || queryForm.device_code.trim() === '') {
+    console.log('⚠️ 设备编号为空，跳过查询');
+    historyData.value = [];
+    pagination.itemCount = 0;
+    return;
+  }
+
   loading.value = true;
   try {
-    // 先加载字段配置和报警规则
-    await Promise.all([loadDeviceFields(), loadAlarmRules()]);
+    // 先加载字段配置、报警规则和图表配置
+    await Promise.all([loadDeviceFields(), loadAlarmRules(), loadChartConfig()]);
 
     // 根据视图模式决定查询参数
     const queryParams: any = {
@@ -833,7 +962,7 @@ function handleQuery() {
 
 // 处理重置
 function handleReset() {
-  queryForm.device_code = "14324G0216";
+  queryForm.device_code = "";
   queryForm.device_name = "";
   queryForm.end_time = new Date().getTime();
   queryForm.start_time = queryForm.end_time - defaultInterval.value * 1000;
@@ -912,9 +1041,29 @@ watch(
       if (newQuery.end_time)
         queryForm.end_time = new Date(newQuery.end_time as string).getTime();
 
+      // 更新图表配置编码（如果有）
+      if (newQuery.chart_config_code) {
+        chartConfigCode.value = newQuery.chart_config_code as string;
+      }
+
       // 重置分页并查询
       pagination.page = 1;
       queryHistoryData();
+    }
+    // 检查是否只有图表配置编码变化
+    else if (
+      newQuery.chart_config_code &&
+      newQuery.chart_config_code !== chartConfigCode.value
+    ) {
+      chartConfigCode.value = newQuery.chart_config_code as string;
+      // 重新加载图表配置并刷新图表
+      loadChartConfig().then(() => {
+        if (viewMode.value === "chart" && historyData.value.length > 0) {
+          nextTick(() => {
+            renderChart(historyData.value);
+          });
+        }
+      });
     }
   },
   { deep: true }
@@ -1091,13 +1240,107 @@ onBeforeUnmount(() => {
 
 .chart-container {
   width: 100%;
-  height: 400px;
+  min-height: 400px;
+  position: relative;
+}
+
+/* 空状态样式 */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.empty-icon {
+  color: #d0d0d0;
+  margin-bottom: 20px;
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.empty-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #666;
+  margin-bottom: 12px;
+}
+
+.empty-description {
+  font-size: 14px;
+  color: #999;
+  max-width: 400px;
+  line-height: 1.6;
+}
+
+/* 加载状态样式 */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 100px 20px;
+}
+
+.loading-text {
+  margin-top: 20px;
+  font-size: 14px;
+  color: #999;
+}
+
+/* 无数据状态样式 */
+.empty-data-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  text-align: center;
+}
+
+.empty-data-state .empty-icon {
+  color: #e0e0e0;
+  margin-bottom: 16px;
+}
+
+.empty-data-state .empty-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #888;
+  margin-bottom: 8px;
+}
+
+.empty-data-state .empty-description {
+  font-size: 13px;
+  color: #aaa;
 }
 
 @media (max-width: 768px) {
   .form-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+  
+  .empty-state {
+    padding: 60px 20px;
+  }
+  
+  .empty-title {
+    font-size: 16px;
+  }
+  
+  .empty-description {
+    font-size: 13px;
   }
 }
 </style>

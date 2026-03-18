@@ -13,7 +13,9 @@ TORTOISE_ORM = {
                 "app.models.email",
                 "app.models.workflow",
                 "app.models.data_view",
+                "app.models.chart_config",
                 "app.models.ui_component",
+                "app.models.datasource",
                 "aerich.models"
             ],
             "default_connection": "default"

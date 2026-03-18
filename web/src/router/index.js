@@ -15,7 +15,6 @@ import { useUserStore, usePermissionStore } from "@/store";
 import { smartPreloader } from "./lazy-routes";
 import { performanceMonitor } from "@/utils/performance";
 import { dynamicRouteManager } from "./dynamic-routes";
-import { dynamicPageRouteManager } from "./dynamic-page-routes";
 
 const isHash = import.meta.env.VITE_USE_HASH === "true";
 export const router = createRouter({
@@ -52,10 +51,6 @@ export async function setupRouter(app) {
     dynamicRouteManager.setRouter(router);
     console.log("✅ 动态路由管理器router实例设置完成");
 
-    console.log("🔧 设置动态页面路由管理器的router实例...");
-    dynamicPageRouteManager.setRouter(router);
-    console.log("✅ 动态页面路由管理器router实例设置完成");
-
     console.log("🚀 初始化动态路由管理器...");
     try {
       await dynamicRouteManager.initialize();
@@ -84,15 +79,11 @@ export async function setupRouter(app) {
 export async function resetRouter() {
   // 使用动态路由管理器重置路由
   dynamicRouteManager.resetDynamicRoutes();
-  // 重置动态页面路由
-  dynamicPageRouteManager.reset();
 }
 
 export async function refreshRouter() {
   // 刷新动态路由
   await dynamicRouteManager.refreshDynamicRoutes();
-  // 刷新动态页面路由
-  await dynamicPageRouteManager.refreshAllRoutes();
 }
 
 export async function addDynamicRoutes() {
@@ -134,8 +125,6 @@ export async function addDynamicRoutes() {
         "addDynamicRoutes: getUserInfo failed, but continue:",
         error
       );
-      // 如果获取用户信息失败，但token存在，继续执行路由初始化
-      // 这样可以避免因为网络问题导致应用无法使用
     }
   }
 
@@ -157,7 +146,6 @@ export async function addDynamicRoutes() {
         "addDynamicRoutes: getAccessApis failed, but continue:",
         error
       );
-      // 如果获取权限失败，继续执行，让权限指令自己处理
     }
     console.log("addDynamicRoutes: After getAccessApis");
 
@@ -175,7 +163,6 @@ export async function addDynamicRoutes() {
         // 验证子路由路径格式（应该是相对路径，不以 '/' 开头）
         if (route.children && route.children.length > 0) {
           route.children.forEach((child) => {
-            // 子路由路径应该是相对路径，除了空字符串
             if (
               child.path &&
               child.path.startsWith("/") &&
@@ -244,6 +231,3 @@ function getRouteName(route) {
   }
   return names;
 }
-
-// 导出动态页面路由管理器
-export { dynamicPageRouteManager } from "./dynamic-page-routes";

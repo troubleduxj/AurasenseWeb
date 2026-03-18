@@ -102,24 +102,78 @@ export const dataViewApi = {
 
   /**
    * 查询数据视图（GET方式）
+   * 支持时间范围查询和时间聚合
    * @param {string} viewCode - 视图编码
-   * @param {string} deviceCode - 设备编码
-   * @param {boolean} useCache - 是否使用缓存
-   * @returns {Promise}
+   * @param {Object} options - 查询选项
+   * @param {string} options.deviceCode - 设备编码
+   * @param {boolean} [options.useCache] - 是否使用缓存
+   * @param {string} [options.timeRange] - 时间范围快捷方式 (1m/5m/15m/1h/6h/24h/7d/30d)
+   * @param {string} [options.startTime] - 开始时间 (ISO 8601 格式)
+   * @param {string} [options.endTime] - 结束时间 (ISO 8601 格式)
+   * @param {string} [options.interval] - 时间聚合间隔 (1m/5m/15m/1h/6h/1d)
+   * @returns {Promise} 当指定时间参数时返回 time_series 数组，否则返回单对象
+   * @example
+   * // 查询最新数据
+   * dataViewApi.query('view_code', { deviceCode: 'device_001' })
+   * 
+   * // 查询最近24小时数据，按1小时聚合
+   * dataViewApi.query('view_code', {
+   *   deviceCode: 'device_001',
+   *   timeRange: '24h',
+   *   interval: '1h'
+   * })
+   * 
+   * // 查询指定时间范围数据
+   * dataViewApi.query('view_code', {
+   *   deviceCode: 'device_001',
+   *   startTime: '2024-01-01T00:00:00Z',
+   *   endTime: '2024-01-02T00:00:00Z',
+   *   interval: '1h'
+   * })
    */
-  query: (viewCode, deviceCode, useCache = null) =>
+  query: (viewCode, { deviceCode, useCache = null, timeRange = null, startTime = null, endTime = null, interval = null } = {}) =>
     requestV2.get(`/data-views/${viewCode}/query`, {
-      params: { device_code: deviceCode, use_cache: useCache },
+      params: {
+        device_code: deviceCode,
+        use_cache: useCache,
+        time_range: timeRange,
+        start_time: startTime,
+        end_time: endTime,
+        interval: interval,
+      },
     }),
 
   /**
    * 查询数据视图（POST方式，支持复杂参数）
+   * 支持时间范围查询和时间聚合
    * @param {string} viewCode - 视图编码
    * @param {Object} data - 查询参数
    * @param {string} data.device_code - 设备编码
-   * @param {Object} data.params - 额外查询参数
-   * @param {boolean} data.use_cache - 是否使用缓存
-   * @returns {Promise}
+   * @param {Object} [data.params] - 额外查询参数
+   * @param {boolean} [data.use_cache] - 是否使用缓存
+   * @param {string} [data.time_range] - 时间范围快捷方式 (1m/5m/15m/1h/6h/24h/7d/30d)
+   * @param {string} [data.start_time] - 开始时间 (ISO 8601 格式)
+   * @param {string} [data.end_time] - 结束时间 (ISO 8601 格式)
+   * @param {string} [data.interval] - 时间聚合间隔 (1m/5m/15m/1h/6h/1d)
+   * @returns {Promise} 当指定时间参数时返回 time_series 数组，否则返回单对象
+   * @example
+   * // 查询最新数据
+   * dataViewApi.queryPost('view_code', { device_code: 'device_001' })
+   * 
+   * // 查询最近24小时数据，按1小时聚合
+   * dataViewApi.queryPost('view_code', {
+   *   device_code: 'device_001',
+   *   time_range: '24h',
+   *   interval: '1h'
+   * })
+   * 
+   * // 查询指定时间范围数据
+   * dataViewApi.queryPost('view_code', {
+   *   device_code: 'device_001',
+   *   start_time: '2024-01-01T00:00:00Z',
+   *   end_time: '2024-01-02T00:00:00Z',
+   *   interval: '1h'
+   * })
    */
   queryPost: (viewCode, data) =>
     requestV2.post(`/data-views/${viewCode}/query`, data),

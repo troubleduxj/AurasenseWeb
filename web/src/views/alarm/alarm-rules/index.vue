@@ -275,24 +275,26 @@
       style="width: 500px"
     >
       <div class="test-modal">
-        <p class="mb-15">规则: {{ testRule?.rule_name }}</p>
-        <NFormItem label="测试值">
-          <NInputNumber
-            v-model:value="testValue"
-            placeholder="请输入测试值"
-            style="width: 100%"
-          />
-        </NFormItem>
+        <p class="mb-15"><strong>规则:</strong> {{ testRule?.rule_name }}</p>
+        <p class="mb-15"><strong>设备:</strong> {{ testRule?.device_code }}</p>
+        <p class="mb-15"><strong>监测字段:</strong> {{ testRule?.field_name }}</p>
+        <NAlert type="info" class="mb-15">
+          点击"测试"按钮将使用设备的实时数据进行测试
+        </NAlert>
         <div v-if="testResult" class="test-result mt-15">
           <NAlert :type="testResult.triggered ? 'error' : 'success'">
             <template #header>
               {{
                 testResult.triggered
-                  ? `触发报警 (${testResult.level})`
+                  ? `触发${testResult.level}级报警`
                   : "未触发报警"
               }}
             </template>
-            {{ testResult.message }}
+            <div>
+              <p>当前值: {{ testResult.current_value }}</p>
+              <p>阈值: {{ formatThreshold(testResult.threshold_value) }}</p>
+              <p>{{ testResult.message }}</p>
+            </div>
           </NAlert>
         </div>
       </div>
@@ -831,6 +833,12 @@ const handleDelete = async (row) => {
 };
 
 const handleOpenTest = (row) => {
+  // 检查是否为设备专属规则
+  if (!row.device_code) {
+    message.warning("通用规则无法测试，请为具体设备创建规则后再测试");
+    return;
+  }
+  
   testRule.value = row;
   testValue.value = null;
   testResult.value = null;
@@ -838,15 +846,23 @@ const handleOpenTest = (row) => {
 };
 
 const handleTest = async () => {
-  if (testValue.value === null) {
-    message.warning("请输入测试值");
-    return;
-  }
   testing.value = true;
   try {
-    const res = await alarmRulesApi.test(testRule.value.id, testValue.value);
+    // 使用新的测试接口，直接使用设备实时数据
+    const res = await alarmRulesApi.testRule(testRule.value.id);
     if (res.success && res.data) {
-      testResult.value = res.data;
+      testResult.value = {
+        triggered: res.data.triggered,
+        level: res.data.level,
+        message: res.data.message,
+        current_value: res.data.current_value,
+        threshold_value: res.data.threshold_value,
+      };
+      
+      // 如果触发了报警，显示更详细的信息
+      if (res.data.triggered && res.data.alarm_record_id) {
+        message.success(`测试完成：已触发${res.data.level}级报警，并创建报警记录 #${res.data.alarm_record_id}`);
+      }
     }
   } catch (error) {
     console.error("测试失败:", error);
@@ -854,6 +870,27 @@ const handleTest = async () => {
   } finally {
     testing.value = false;
   }
+};
+
+// 格式化阈值显示
+const formatThreshold = (thresholdValue) => {
+  if (!thresholdValue || typeof thresholdValue !== 'object') {
+    return String(thresholdValue);
+  }
+  
+  if (thresholdValue.max !== undefined && thresholdValue.min !== undefined) {
+    if (thresholdValue.max === thresholdValue.min) {
+      return `= ${thresholdValue.max}`;
+    } else {
+      return `${thresholdValue.min} ~ ${thresholdValue.max}`;
+    }
+  } else if (thresholdValue.max !== undefined) {
+    return `> ${thresholdValue.max}`;
+  } else if (thresholdValue.min !== undefined) {
+    return `< ${thresholdValue.min}`;
+  }
+  
+  return JSON.stringify(thresholdValue);
 };
 
 // 计算当前设备类型名称（用于嵌入模式）

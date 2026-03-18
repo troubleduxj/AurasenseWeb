@@ -104,4 +104,13 @@ export const apiV2Compatible = {
 // 数据视图 API
 export { dataViewApi } from "./data-view";
 
+// 图表配置 API
+export { chartConfigApi } from "./chart-config";
+
+// UI组件 API
+export { uiComponentApi } from "./ui-component";
+
+// WebSocket 客户端
+export { websocketClient, WebSocketClient, ConnectionState } from "@/utils/websocket-client";
+
 export default apiV2;

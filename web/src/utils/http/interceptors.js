@@ -25,7 +25,9 @@ export function resResolve(response) {
   if (data?.code !== 200) {
     const code = data?.code ?? status;
     /** 根据code处理对应的操作，并返回处理后的message */
-    const message = resolveResError(code, data?.msg ?? statusText);
+    // 优先使用 data.message，其次 data.msg，最后使用 statusText
+    const backendMessage = data?.message || data?.msg || statusText;
+    const message = resolveResError(code, backendMessage);
     window.$message?.error(message, { keepAliveOnHover: true });
     return Promise.reject({ code, message, error: data || response });
   }
@@ -53,8 +55,15 @@ export async function resReject(error) {
   }
   // 后端返回的response数据
   const code = data?.code ?? status;
-  const message = resolveResError(code, data?.msg ?? error.message);
-  window.$message?.error(message, { keepAliveOnHover: true });
+  // 优先使用 data.message，其次 data.msg，最后使用 error.message
+  const backendMessage = data?.message || data?.msg || error.message;
+  const message = resolveResError(code, backendMessage);
+  
+  // 只在非404/400错误时自动显示消息，让组件自己处理这些错误
+  if (code !== 404 && code !== 400) {
+    window.$message?.error(message, { keepAliveOnHover: true });
+  }
+  
   return Promise.reject({
     code,
     message,

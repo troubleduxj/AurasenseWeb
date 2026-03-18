@@ -207,6 +207,40 @@ async def websocket_realtime_data(
                 # 获取设备实时数据
                 result = await controller.get_device_realtime_data(query)
 
+                # 集成告警检测：对每条设备数据进行告警检测
+                try:
+                    from app.services.alarm_detection import check_and_trigger_alarms
+                    from app.models.device import DeviceInfo
+                    
+                    # 如果返回的是列表数据，遍历检测
+                    if isinstance(result, dict) and "items" in result:
+                        for device_data in result.get("items", []):
+                            if isinstance(device_data, dict):
+                                device_code = device_data.get("device_code")
+                                device_name = device_data.get("device_name")
+                                
+                                if device_code:
+                                    # 从数据库获取设备的实际类型
+                                    device_info = await DeviceInfo.get_or_none(device_code=device_code)
+                                    if device_info:
+                                        type_code = device_info.device_type
+                                    else:
+                                        # 如果数据库中没有，尝试从数据中获取，否则使用订阅的类型
+                                        type_code = device_data.get("device_type") or subscription.get("type_code", "welding")
+                                    
+                                    # 执行告警检测
+                                    triggered_alarms = await check_and_trigger_alarms(
+                                        device_code=device_code,
+                                        device_name=device_name,
+                                        device_type_code=type_code,
+                                        data=device_data
+                                    )
+                                    
+                                    if triggered_alarms:
+                                        logger.info(f"设备 {device_code} ({type_code}) 触发了 {len(triggered_alarms)} 条告警")
+                except Exception as alarm_error:
+                    logger.error(f"告警检测失败: {str(alarm_error)}")
+
                 # 发送数据
                 message = json.dumps(
                     {

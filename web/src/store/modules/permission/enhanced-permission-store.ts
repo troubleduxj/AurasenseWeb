@@ -113,12 +113,6 @@ function findComponent(path: string | undefined | null) {
     return null
   }
 
-  // 处理动态页面渲染器组件（格式：DynamicPageRenderer?pageId=123）
-  if (path.startsWith('DynamicPageRenderer')) {
-    console.log(`✅ Found DynamicPageRenderer component for path: ${path}`)
-    return () => import('@/views/app-design/page-design/DynamicPageRenderer.vue')
-  }
-
   // 移除开头的 '/' 并清理路径
   let cleanPath = path.startsWith('/') ? path.substring(1) : path
 

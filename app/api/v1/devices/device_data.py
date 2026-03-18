@@ -312,32 +312,6 @@ async def get_alarm_category_summary(
         raise HTTPException(status_code=500, detail="获取报警类型分布统计数据失败")
 
 
-@router.get("/statistics/dashboard/alarm_record_top", summary="获取报警时长Top排名统计数据", dependencies=[DependAuth])
-async def get_alarm_record_top(
-    start_time: str = Query(..., description="开始时间 (YYYY-MM-DD)"),
-    end_time: str = Query(..., description="结束时间 (YYYY-MM-DD)"),
-    top: int = Query(10, description="返回Top数量，默认10", ge=1, le=100)
-):
-    """
-    获取报警时长Top排名统计数据
-    
-    Args:
-        start_time: 开始时间 (YYYY-MM-DD)
-        end_time: 结束时间 (YYYY-MM-DD)
-        top: 返回Top数量，默认10
-        
-    Returns:
-        包含设备编码、设备名称、报警时长的Top排名数据
-    """
-    try:
-        controller = DeviceDataController()
-        result = await controller.get_alarm_record_top(start_time, end_time, top)
-        return Success(data=result, msg="获取报警时长Top排名统计数据成功")
-    except Exception as e:
-        logger.error("获取报警时长Top排名统计数据失败: " + str(e), exc_info=True)
-        raise HTTPException(status_code=500, detail="获取报警时长Top排名统计数据失败")
-
-
 @router.get("/statistics/online-rate", summary="获取在线率统计数据", dependencies=[DependAuth])
 async def get_online_rate_statistics(
     device_type: Optional[str] = Query(None, description="设备类型代码"),

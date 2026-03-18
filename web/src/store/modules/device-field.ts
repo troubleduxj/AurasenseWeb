@@ -7,7 +7,6 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { deviceFieldApi } from '@/api/device-field'
 import type { DeviceField } from '@/api/device-field'
-import { dataModelApi } from '@/api/v2/data-model'
 
 /**
  * 设备字段 Store
@@ -128,20 +127,25 @@ export const useDeviceFieldStore = defineStore('deviceField', () => {
       loadingState.value.set(deviceTypeCode, true)
       console.log(`[DeviceFieldStore] 从 API 获取字段配置: ${deviceTypeCode}`)
 
-      // 使用 dataModelApi 获取所有字段配置，支持分组和排序
-      // 替换原来的 deviceFieldApi.getMonitoringKeys，因为后者可能只返回部分字段且不支持新属性
-      const response = await dataModelApi.getFields({ 
-        device_type_code: deviceTypeCode,
-        is_active: true,
-        page_size: 1000 // 获取所有字段
-      })
+      // 使用 deviceFieldApi 获取所有字段配置
+      const response = await deviceFieldApi.getByDeviceType(deviceTypeCode)
       
       let fields: DeviceField[] = []
-      if (response.success) {
-        const items = Array.isArray(response.data) ? response.data : (response.data.items || response.data || [])
+      if (response.success && response.data) {
+        const items = Array.isArray(response.data) ? response.data : []
+        // 筛选监测字段（is_monitoring_key = true），排除 status 和 ts
+        const monitoringFields = items.filter((item: any) => {
+          const isMonitoring = item.is_monitoring_key === true
+          const isExcluded = item.field_code === 'status' || item.field_code === 'ts'
+          return isMonitoring && !isExcluded
+        })
         // 按 sort_order 排序
-        items.sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
-        fields = items as DeviceField[]
+        monitoringFields.sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
+        fields = monitoringFields as DeviceField[]
+        
+        console.log(
+          `[DeviceFieldStore] 设备类型 ${deviceTypeCode}: 总字段 ${items.length} 个, 监测字段 ${fields.length} 个, 卡片显示字段 ${items.filter((item: any) => item.is_card_visible === true).length} 个`
+        )
       }
 
       // 存入缓存
@@ -154,7 +158,8 @@ export const useDeviceFieldStore = defineStore('deviceField', () => {
       return fields
     } catch (error) {
       console.error(`[DeviceFieldStore] 获取字段配置失败: ${deviceTypeCode}`, error)
-      throw error
+      // 不抛出异常，返回空数组，避免阻塞页面渲染
+      return []
     } finally {
       loadingState.value.set(deviceTypeCode, false)
     }

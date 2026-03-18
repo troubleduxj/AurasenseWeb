@@ -75,10 +75,14 @@ class DeviceType(TimestampMixin, BaseModel):
     type_name = fields.CharField(max_length=100, description="设备类型名称", index=True)
     type_code = fields.CharField(max_length=50, unique=True, description="设备类型代码", index=True)
     tdengine_stable_name = fields.CharField(max_length=100, description="TDengine超级表名")
+    datasource_code = fields.CharField(max_length=64, null=True, description="关联的数据源编码")
+    device_model = fields.CharField(max_length=100, null=True, description="设备型号")
     description = fields.TextField(null=True, description="设备类型描述")
     icon = fields.CharField(max_length=100, null=True, description="设备类型图标（Iconify图标名称）")
     is_active = fields.BooleanField(default=True, description="是否激活", index=True)
     device_count = fields.IntField(default=0, description="该类型下的设备数量")
+    default_display_field = fields.CharField(max_length=50, null=True, description="默认显示指标字段编码")
+    extended_info = fields.JSONField(null=True, description="扩展信息（JSON）")
     
     class Meta:
         table = "t_device_type"
@@ -115,6 +119,10 @@ class DeviceField(TimestampMixin, BaseModel):
     field_group = fields.CharField(max_length=50, default="default", description="字段分组: core/temperature/power/speed/dimension/pressure/other/default")
     is_default_visible = fields.BooleanField(default=True, description="是否默认显示（卡片上直接可见）")
     group_order = fields.IntField(default=0, description="分组内排序顺序")
+    
+    # ⭐ 实时监测卡片显示控制
+    is_card_visible = fields.BooleanField(default=False, description="是否在实时监测卡片上显示")
+    card_display_order = fields.IntField(default=0, description="卡片显示顺序（数值越小越靠前，0表示不显示）")
     
     class Meta:
         table = "t_device_field"

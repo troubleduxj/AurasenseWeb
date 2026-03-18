@@ -1,11 +1,26 @@
 # -*- coding: utf-8 -*-
 """
 数据视图 API 请求/响应模型
+
+包含数据视图的 CRUD 操作和查询相关的请求/响应模型。
+支持时间范围查询和时间维度聚合功能。
+
+Validates: Requirements 10.1, 10.2, 10.3
 """
 
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from pydantic import BaseModel, Field
 from datetime import datetime
+
+# 从 time_query 模块导入时间序列相关模型
+from app.schemas.time_query import (
+    TimeQueryParams,
+    TimeSeriesResponse,
+    TimeSeriesDataPoint,
+    TimeRangeShortcut,
+    TimeInterval,
+    FillMethod,
+)
 
 
 # ==================== 字段映射相关 ====================
@@ -144,11 +159,62 @@ class DataViewListResponse(BaseModel):
 
 # ==================== 查询相关 ====================
 
+# 注意: TimeRangeShortcut, TimeInterval, FillMethod 类型已从 app.schemas.time_query 导入
+# 这些类型定义了时间查询参数的有效值
+
+
 class DataViewQueryParams(BaseModel):
-    """数据视图查询参数"""
+    """
+    数据视图查询参数
+    
+    支持时间范围查询和时间维度聚合功能。
+    
+    时间参数说明:
+    - time_range: 时间范围快捷方式，如 "1h" 表示最近1小时
+    - start_time/end_time: 精确时间范围（ISO 8601 格式）
+    - interval: 时间聚合间隔，如 "1h" 表示按小时聚合
+    - fill_method: 数据填充策略，用于填充缺失的时间桶
+    
+    Validates: Requirements 10.1, 10.3, 10.4
+    """
     device_code: str = Field(..., description="设备编码")
     params: Optional[Dict[str, Any]] = Field(None, description="额外查询参数")
     use_cache: Optional[bool] = Field(None, description="是否使用缓存（None 表示使用视图配置）")
+    
+    # 新增时间参数 - Validates: Requirements 10.1, 10.3, 10.4
+    time_range: Optional[TimeRangeShortcut] = Field(
+        None, 
+        description="时间范围快捷方式: 1m/5m/15m/1h/6h/24h/7d/30d"
+    )
+    start_time: Optional[datetime] = Field(
+        None, 
+        description="开始时间（ISO 8601 格式）"
+    )
+    end_time: Optional[datetime] = Field(
+        None, 
+        description="结束时间（ISO 8601 格式）"
+    )
+    interval: Optional[TimeInterval] = Field(
+        None, 
+        description="时间聚合间隔: 1m/5m/15m/1h/6h/1d"
+    )
+    fill_method: Optional[FillMethod] = Field(
+        "null", 
+        description="数据填充策略: null/previous/linear/zero"
+    )
+    
+    class Config:
+        """Pydantic 配置"""
+        json_schema_extra = {
+            "example": {
+                "device_code": "DEV001",
+                "params": {},
+                "use_cache": True,
+                "time_range": "24h",
+                "interval": "1h",
+                "fill_method": "null"
+            }
+        }
 
 
 class DataViewQueryResponse(BaseModel):
@@ -174,3 +240,36 @@ class BatchQueryResponse(BaseModel):
     success_count: int = Field(..., description="成功数量")
     failed_count: int = Field(..., description="失败数量")
     execution_time_ms: int = Field(..., description="总执行时间（毫秒）")
+
+
+# ==================== 导出列表 ====================
+
+__all__ = [
+    # 类型定义（从 time_query 导入）
+    "TimeRangeShortcut",
+    "TimeInterval",
+    "FillMethod",
+    # 时间查询相关模型（从 time_query 导入）
+    "TimeQueryParams",
+    "TimeSeriesResponse",
+    "TimeSeriesDataPoint",
+    # 字段映射相关
+    "FieldMappingBase",
+    "FieldMappingCreate",
+    "FieldMappingUpdate",
+    "FieldMappingResponse",
+    # 组件绑定相关
+    "ComponentFieldMapping",
+    "ComponentBinding",
+    # 数据视图相关
+    "DataViewBase",
+    "DataViewCreate",
+    "DataViewUpdate",
+    "DataViewResponse",
+    "DataViewListResponse",
+    # 查询相关
+    "DataViewQueryParams",
+    "DataViewQueryResponse",
+    "BatchQueryParams",
+    "BatchQueryResponse",
+]

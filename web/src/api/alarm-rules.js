@@ -29,6 +29,9 @@ export const alarmRulesApi = {
       params: { test_value: testValue },
     }),
 
+  // 测试规则（使用实际设备数据）
+  testRule: (id) => requestV2.post(`/alarm-rules/${id}/test-with-data`),
+
   // 获取可配置的设备类型
   getDeviceTypes: () => requestV2.get("/alarm-rules/device-types"),
 

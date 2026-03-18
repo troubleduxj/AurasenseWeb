@@ -76,40 +76,14 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"⚠️ 权限系统性能优化失败: {e}")
         
-        # 初始化工作流调度器 (可选)
-        logger.info("检查工作流调度器配置...")
+        # 启动报警监测调度器
+        logger.info("启动报警监测调度器...")
         try:
-            from app.services.workflow_scheduler import start_scheduler
-            await start_scheduler()
-            logger.info("✅ 工作流调度器启动完成")
+            from app.services.alarm_scheduler import alarm_scheduler
+            alarm_scheduler.start()
+            logger.info("✅ 报警监测调度器已启动")
         except Exception as e:
-            logger.warning(f"⚠️ 工作流调度器启动失败: {e}")
-        
-        # 初始化AI模块 (可选)
-        logger.info("检查AI模块配置...")
-        try:
-            from app.settings.ai_settings import ai_settings
-            from app.ai_module.loader import ai_loader
-            
-            if ai_settings.ai_module_enabled:
-                logger.info("🚀 开始初始化AI模块...")
-                success = ai_loader.load_module()
-                
-                if success:
-                    # 注册AI路由到FastAPI
-                    for router in ai_loader.get_routers():
-                        app.include_router(
-                            router,
-                            prefix="/api/v2/ai",
-                            tags=["AI监测 v2"]
-                        )
-                    logger.info("✅ AI模块初始化完成")
-                else:
-                    logger.warning("⚠️ AI模块初始化失败，核心功能不受影响")
-            else:
-                logger.info("⏸️ AI模块未启用，跳过初始化")
-        except Exception as e:
-            logger.warning(f"⚠️ AI模块初始化异常: {e}")
+            logger.error(f"❌ 启动报警监测调度器失败: {e}")
         
         logger.info("🚀 应用启动完成")
         
@@ -123,26 +97,20 @@ async def lifespan(app: FastAPI):
     logger.info("应用关闭中...")
     
     try:
-        # 停止工作流调度器
-        try:
-            from app.services.workflow_scheduler import stop_scheduler
-            await stop_scheduler()
-            logger.info("✅ 工作流调度器已停止")
-        except Exception as e:
-            logger.warning(f"⚠️ 工作流调度器停止失败: {e}")
-        
-        # 卸载AI模块
-        try:
-            from app.ai_module.loader import ai_loader
-            ai_loader.unload_module()
-        except Exception as e:
-            logger.warning(f"⚠️ AI模块卸载失败: {e}")
-        
         # 关闭外部API服务
         logger.info("关闭外部API服务...")
         from app.services.external_api import shutdown_external_api_service
         await shutdown_external_api_service()
         logger.info("✅ 外部API服务已关闭")
+        
+        # 停止报警监测调度器
+        logger.info("停止报警监测调度器...")
+        try:
+            from app.services.alarm_scheduler import alarm_scheduler
+            alarm_scheduler.stop()
+            logger.info("✅ 报警监测调度器已停止")
+        except Exception as e:
+            logger.error(f"❌ 停止报警监测调度器失败: {e}")
         
         # 关闭Tortoise ORM连接
         logger.info("关闭数据库连接...")

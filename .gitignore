@@ -46,6 +46,12 @@ pyvenv.cfg
 .nox/
 htmlcov/
 
+# Hypothesis test data
+.hypothesis/
+
+# Invalid files
+nul
+
 # IDEs and editors
 .idea/
 .vscode/

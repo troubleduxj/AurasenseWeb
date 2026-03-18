@@ -42,6 +42,21 @@ class RedisClient:
             await self.redis.close()
             self.logger.info("Redis 连接已断开")
     
+    async def ping(self) -> bool:
+        """测试 Redis 连接
+        
+        Returns:
+            连接是否正常
+        """
+        try:
+            if self.redis:
+                await self.redis.ping()
+                return True
+            return False
+        except Exception as e:
+            self.logger.error(f"Redis ping 失败: {e}")
+            return False
+    
 
 
 

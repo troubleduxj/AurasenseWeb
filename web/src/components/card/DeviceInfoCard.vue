@@ -1,7 +1,7 @@
 <template>
   <div class="device-card group cursor-pointer" @click="handleClick">
     <!-- 卡片主体 -->
-    <div class="card-inner">
+    <div class="card-inner" :data-theme="colorTheme">
       <!-- 左侧彩色边条 -->
       <div class="card-accent"></div>
 
@@ -165,6 +165,12 @@ const props = defineProps({
   showActions: {
     type: Boolean,
     default: true,
+  },
+
+  /** 颜色主题 */
+  colorTheme: {
+    type: String,
+    default: 'blue',
   },
 });
 
@@ -541,6 +547,12 @@ watch(
 /* 卡片容器 */
 .device-card {
   position: relative;
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 /* 卡片内部 */
@@ -553,13 +565,16 @@ watch(
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08), 0 1px 2px rgba(0, 0, 0, 0.06);
   transition: all 0.3s ease;
   border: 1px solid #e5e7eb;
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .device-card:hover .card-inner {
   box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.15),
     0 4px 12px -4px rgba(0, 0, 0, 0.1);
   transform: translateY(-2px);
-  border-color: var(--primary-color, #3b82f6);
+  border-color: var(--accent-start);
 }
 
 /* 左侧彩色边条 */
@@ -568,9 +583,87 @@ watch(
   flex-shrink: 0;
   background: linear-gradient(
     180deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
+    var(--accent-start) 0%,
+    var(--accent-end) 100%
   );
+}
+
+/* 颜色主题定义 */
+.card-inner[data-theme="blue"] {
+  --accent-start: #3b82f6;
+  --accent-end: #1d4ed8;
+  --icon-start: #3b82f6;
+  --icon-end: #1d4ed8;
+}
+
+.card-inner[data-theme="orange"] {
+  --accent-start: #f97316;
+  --accent-end: #ea580c;
+  --icon-start: #f97316;
+  --icon-end: #ea580c;
+}
+
+.card-inner[data-theme="purple"] {
+  --accent-start: #a855f7;
+  --accent-end: #7c3aed;
+  --icon-start: #a855f7;
+  --icon-end: #7c3aed;
+}
+
+.card-inner[data-theme="teal"] {
+  --accent-start: #14b8a6;
+  --accent-end: #0d9488;
+  --icon-start: #14b8a6;
+  --icon-end: #0d9488;
+}
+
+.card-inner[data-theme="indigo"] {
+  --accent-start: #6366f1;
+  --accent-end: #4f46e5;
+  --icon-start: #6366f1;
+  --icon-end: #4f46e5;
+}
+
+.card-inner[data-theme="gray"] {
+  --accent-start: #6b7280;
+  --accent-end: #4b5563;
+  --icon-start: #6b7280;
+  --icon-end: #4b5563;
+}
+
+.card-inner[data-theme="red"] {
+  --accent-start: #ef4444;
+  --accent-end: #dc2626;
+  --icon-start: #ef4444;
+  --icon-end: #dc2626;
+}
+
+.card-inner[data-theme="slate"] {
+  --accent-start: #64748b;
+  --accent-end: #475569;
+  --icon-start: #64748b;
+  --icon-end: #475569;
+}
+
+.card-inner[data-theme="pink"] {
+  --accent-start: #ec4899;
+  --accent-end: #db2777;
+  --icon-start: #ec4899;
+  --icon-end: #db2777;
+}
+
+.card-inner[data-theme="cyan"] {
+  --accent-start: #06b6d4;
+  --accent-end: #0891b2;
+  --icon-start: #06b6d4;
+  --icon-end: #0891b2;
+}
+
+.card-inner[data-theme="lime"] {
+  --accent-start: #84cc16;
+  --accent-end: #65a30d;
+  --icon-start: #84cc16;
+  --icon-end: #65a30d;
 }
 
 /* 内容区域 */
@@ -578,6 +671,8 @@ watch(
   flex: 1;
   padding: 12px;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* 头部区域 */
@@ -601,8 +696,8 @@ watch(
   box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.15);
   background: linear-gradient(
     135deg,
-    var(--primary-color, #3b82f6) 0%,
-    var(--primary-color-dark, #1d4ed8) 100%
+    var(--icon-start) 0%,
+    var(--icon-end) 100%
   );
 }
 
@@ -763,6 +858,10 @@ watch(
   background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
   border-radius: 8px;
   margin-bottom: 10px;
+  flex: 1;
+  align-content: start;
+  max-height: 80px;
+  overflow: hidden;
 }
 
 .detail-row {
@@ -826,12 +925,12 @@ watch(
 }
 
 .action-data {
-  background: color-mix(in srgb, var(--primary-color, #3b82f6) 10%, white);
-  color: var(--primary-color, #2563eb);
+  background: color-mix(in srgb, var(--accent-start) 10%, white);
+  color: var(--accent-start);
 }
 .action-data:hover {
-  background: color-mix(in srgb, var(--primary-color, #3b82f6) 20%, white);
-  color: var(--primary-color-dark, #1d4ed8);
+  background: color-mix(in srgb, var(--accent-start) 20%, white);
+  color: var(--accent-end);
 }
 
 .action-repair {
