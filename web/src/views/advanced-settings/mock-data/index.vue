@@ -933,13 +933,25 @@ const handleAdd = () => {
 
 const handleEdit = (row) => {
   isEditing.value = true;
+  // 处理 response_data，可能是字符串或对象
+  let responseDataStr = "";
+  if (typeof row.response_data === "string") {
+    try {
+      responseDataStr = JSON.stringify(JSON.parse(row.response_data), null, 2);
+    } catch (e) {
+      responseDataStr = row.response_data;
+    }
+  } else if (typeof row.response_data === "object" && row.response_data !== null) {
+    responseDataStr = JSON.stringify(row.response_data, null, 2);
+  }
+  
   formData.value = {
     id: row.id,
     name: row.name,
     url_pattern: row.url_pattern,
     method: row.method,
     response_status: row.response_status,
-    response_data: JSON.stringify(JSON.parse(row.response_data), null, 2),
+    response_data: responseDataStr,
     delay: row.delay,
     priority: row.priority,
     enabled: row.enabled,
@@ -1030,6 +1042,18 @@ const handleDelete = (row) => {
 };
 
 const handleTest = (row) => {
+  // 处理 response_data，可能是字符串或对象
+  let responseDataStr = "";
+  if (typeof row.response_data === "string") {
+    try {
+      responseDataStr = JSON.stringify(JSON.parse(row.response_data), null, 2);
+    } catch (e) {
+      responseDataStr = row.response_data;
+    }
+  } else if (typeof row.response_data === "object" && row.response_data !== null) {
+    responseDataStr = JSON.stringify(row.response_data, null, 2);
+  }
+  
   dialog.info({
     title: `测试 Mock 规则: ${row.name}`,
     content: () => {
@@ -1043,7 +1067,7 @@ const handleTest = (row) => {
           h(
             "pre",
             { style: "background: #f5f5f5; padding: 12px; border-radius: 4px; overflow: auto; max-height: 300px; margin-top: 8px;" },
-            JSON.stringify(JSON.parse(row.response_data), null, 2)
+            responseDataStr
           ),
         ]),
       ]);
