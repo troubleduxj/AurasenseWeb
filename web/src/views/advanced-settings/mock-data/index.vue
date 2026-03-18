@@ -44,11 +44,17 @@
             </template>
             数据统计
           </n-button>
-          <n-button @click="handleImportExport" class="action-btn">
+          <n-button @click="showExport" class="action-btn">
             <template #icon>
-              <the-icon icon="material-symbols:swap-horiz" size="18" />
+              <the-icon icon="material-symbols:download" size="18" />
             </template>
-            导入/导出
+            导出
+          </n-button>
+          <n-button @click="showImport" class="action-btn">
+            <template #icon>
+              <the-icon icon="material-symbols:upload" size="18" />
+            </template>
+            导入
           </n-button>
         </n-space>
       </div>
@@ -374,6 +380,110 @@
         </div>
       </n-space>
     </n-modal>
+
+    <!-- 导入对话框 -->
+    <n-modal
+      v-model:show="showImportDialog"
+      title="导入 Mock 规则"
+      preset="card"
+      style="width: 600px"
+      :mask-closable="false"
+    >
+      <n-space vertical :size="24">
+        <!-- 文件上传 -->
+        <n-form-item label="选择文件"
+          <n-upload
+            accept=".json"
+            :max="1"
+            :default-upload="false"
+            @change="handleFileSelect"
+            style="width: 100%"
+          >
+            <n-button block dashed>
+              <template #icon>
+                <the-icon icon="material-symbols:upload-file" />
+              </template>
+              {{ importFile ? '重新选择文件' : '点击或拖拽上传 JSON 文件' }}
+            </n-button>
+          </n-upload>
+        </n-form-item>
+
+        <!-- 格式选择 -->
+        <n-form-item label="导入格式"
+          <n-radio-group v-model:value="importFormat">
+            <n-space>
+              <n-radio value="auto">自动检测</n-radio>
+              <n-radio value="json">标准 JSON</n-radio>
+              <n-radio value="postman">Postman Collection</n-radio>
+            </n-space>
+          </n-radio-group>
+        </n-form-item>
+
+        <!-- 文件预览 -->
+        <n-alert v-if="importPreview" type="info" :show-icon="false">
+          <n-descriptions :column="1" size="small" label-placement="left">
+            <n-descriptions-item label="文件名">{{ importPreview.name }}</n-descriptions-item>
+            <n-descriptions-item label="文件大小">{{ importPreview.size }}</n-descriptions-item>
+            <n-descriptions-item label="检测到格式">{{ importPreview.type }}</n-descriptions-item>
+            <n-descriptions-item label="包含规则">{{ importPreview.count }} 条</n-descriptions-item>
+          </n-descriptions>
+        </n-alert>
+
+        <!-- 操作按钮 -->
+        <n-space justify="end"
+          <n-button @click="showImportDialog = false">取消</n-button>
+          <n-button type="primary" :loading="importLoading" :disabled="!importFile" @click="confirmImport">
+            开始导入
+          </n-button>
+        </n-space>
+      </n-space>
+    </n-modal>
+
+    <!-- 导出对话框 -->
+    <n-modal
+      v-model:show="showExportDialog"
+      title="导出 Mock 规则"
+      preset="card"
+      style="width: 500px"
+    >
+      <n-space vertical :size="24">
+        <n-alert type="info">
+          当前共有 {{ stats.totalRules }} 条规则，其中 {{ stats.activeRules }} 条已启用
+        </n-alert>
+
+        <n-form-item label="导出格式"
+          <n-radio-group v-model:value="exportFormat">
+            <n-space vertical>
+              <n-radio value="json">
+                <n-space align="center">
+                  <strong>标准 JSON 格式</strong>
+                  <n-tag size="small" type="success">推荐</n-tag>
+                </n-space>
+                <div style="color: #999; font-size: 12px; margin-top: 4px"
+                  适合备份和迁移，包含完整的规则信息
+                </div>
+              </n-radio>
+              <n-radio value="postman">
+                <strong>Postman Collection</strong>
+                <div style="color: #999; font-size: 12px; margin-top: 4px"
+                  可导入到 Postman 进行 API 测试
+                </div>
+              </n-radio>
+            </n-space>
+          </n-radio-group>
+        </n-form-item>
+
+        <n-space justify="end"
+          <n-button @click="showExportDialog = false">取消</n-button>
+          <n-button type="primary" :loading="exportLoading" @click="confirmExport">
+            <template #icon>
+              <the-icon icon="material-symbols:download" />
+            </template>
+            导出
+          </n-button>
+        </n-space>
+      </n-space>
+    </n-modal>
   </div>
 </template>
 
@@ -404,6 +514,11 @@ import {
   NCollapseItem,
   NAlert,
   NEmpty,
+  NUpload,
+  NRadio,
+  NRadioGroup,
+  NDescriptions,
+  NDescriptionsItem,
   useMessage,
   useDialog,
 } from "naive-ui";
@@ -1171,12 +1286,171 @@ const applyGeneratedData = () => {
   message.success("已应用到编辑器");
 };
 
+// 导入导出相关状态
+const showImportDialog = ref(false);
+const showExportDialog = ref(false);
+const importFile = ref(null);
+const importFormat = ref("auto");
+const importLoading = ref(false);
+const exportFormat = ref("json");
+const exportLoading = ref(false);
+const importPreview = ref(null);
+
+// 导入格式选项
+const importFormatOptions = [
+  { label: "自动检测", value: "auto" },
+  { label: "标准 JSON", value: "json" },
+  { label: "Postman Collection", value: "postman" }
+];
+
+// 导出格式选项
+const exportFormatOptions = [
+  { label: "标准 JSON 格式", value: "json" },
+  { label: "Postman Collection", value: "postman" }
+];
+
+// 显示导入对话框
+const showImport = () => {
+  showImportDialog.value = true;
+  importFile.value = null;
+  importFormat.value = "auto";
+  importPreview.value = null;
+};
+
+// 显示导出对话框
+const showExport = () => {
+  showExportDialog.value = true;
+  exportFormat.value = "json";
+};
+
+// 处理文件选择
+const handleFileSelect = (options) => {
+  const file = options.file;
+  if (file) {
+    importFile.value = file;
+    // 读取文件预览
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const content = JSON.parse(e.target.result);
+        importPreview.value = {
+          name: file.name,
+          size: (file.size / 1024).toFixed(2) + " KB",
+          type: content.info ? "Postman Collection" : "标准 JSON",
+          count: content.item?.length || content.mocks?.length || 0
+        };
+      } catch (err) {
+        message.error("文件格式错误，请上传有效的 JSON 文件");
+        importFile.value = null;
+        importPreview.value = null;
+      }
+    };
+    reader.readAsText(file.file || file);
+  }
+};
+
+// 确认导入
+const confirmImport = async () => {
+  if (!importFile.value) {
+    message.warning("请选择要导入的文件");
+    return;
+  }
+
+  importLoading.value = true;
+  try {
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const content = JSON.parse(e.target.result);
+        
+        const response = await requestV2.post("/mock-data/import", content);
+        
+        if (response.success) {
+          const { imported_count, failed_count, errors } = response.data;
+          
+          if (failed_count === 0) {
+            message.success(`成功导入 ${imported_count} 条规则`);
+          } else {
+            message.warning(`导入完成：成功 ${imported_count} 条，失败 ${failed_count} 条`);
+            if (errors && errors.length > 0) {
+              console.warn("导入错误:", errors);
+            }
+          }
+          
+          showImportDialog.value = false;
+          await loadData();
+          
+          // 重新加载Mock规则
+          if (window.__mockInterceptor) {
+            await window.__mockInterceptor.reload();
+          }
+        } else {
+          message.error(response.message || "导入失败");
+        }
+      } catch (err) {
+        console.error("导入失败:", err);
+        message.error("导入失败：" + err.message);
+      } finally {
+        importLoading.value = false;
+      }
+    };
+    reader.readAsText(importFile.value.file || importFile.value);
+  } catch (error) {
+    console.error("导入失败:", error);
+    message.error("导入失败");
+    importLoading.value = false;
+  }
+};
+
+// 确认导出
+const confirmExport = async () => {
+  exportLoading.value = true;
+  try {
+    const response = await requestV2.get("/mock-data/export/all", {
+      params: { format: exportFormat.value }
+    });
+    
+    if (response.success) {
+      const data = response.data;
+      const blob = new Blob([JSON.stringify(data, null, 2)], { 
+        type: "application/json" 
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      
+      const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, "-");
+      const filename = exportFormat.value === "postman" 
+        ? `mock-rules-postman-${timestamp}.json`
+        : `mock-rules-${timestamp}.json`;
+      
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      const count = exportFormat.value === "postman" 
+        ? (data.item?.length || 0)
+        : (data.mocks?.length || 0);
+      
+      message.success(`成功导出 ${count} 条规则`);
+      showExportDialog.value = false;
+    } else {
+      message.error(response.message || "导出失败");
+    }
+  } catch (error) {
+    console.error("导出失败:", error);
+    message.error("导出失败");
+  } finally {
+    exportLoading.value = false;
+  }
+};
+
+// 原有的导入导出按钮处理（现在分别调用showImport和showExport）
 const handleImportExport = () => {
-  dialog.info({
-    title: "导入/导出 Mock 规则",
-    content: "此功能正在开发中，敬请期待...",
-    positiveText: "确定",
-  });
+  // 这个方法保留但不使用，按钮已改为分别调用 showImport 和 showExport
+  showImport();
 };
 
 onMounted(() => {
