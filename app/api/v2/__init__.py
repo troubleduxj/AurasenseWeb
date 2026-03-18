@@ -164,6 +164,11 @@ from .frontend_logs import router as frontend_logs_router
 
 v2_router.include_router(frontend_logs_router, tags=["前端日志 v2"])
 
+# ⭐ 注册连接配置管理路由（用于前端"连接配置"页面）
+from .connection_config import router as connection_config_router
+
+v2_router.include_router(connection_config_router, tags=["连接配置管理 v2"])
+
 # 注册其他模块路由
 v2_router.include_router(health_router, prefix="/health", tags=["健康检查 v2"])
 v2_router.include_router(system_health_router, tags=["系统健康 v2"])

@@ -128,7 +128,7 @@
           >
             <!-- TDengine Card -->
             <n-gi class="animate-card" style="animation-delay: 0s">
-              <n-card hoverable class="config-card">
+              <n-card hoverable class="config-card" :loading="loading">
                 <template #header>
                   <n-space align="center">
                     <div class="icon-wrapper tdengine-bg">
@@ -143,8 +143,14 @@
                 </template>
                 <template #header-extra>
                   <n-space align="center">
-                    <n-tag type="success" size="small" round>已连接</n-tag>
-                    <n-button text type="primary" class="edit-btn">
+                    <n-tag 
+                      :type="config.tdengine?.is_connected ? 'success' : 'warning'" 
+                      size="small" 
+                      round
+                    >
+                      {{ config.tdengine?.is_connected ? '已连接' : '未测试' }}
+                    </n-tag>
+                    <n-button text type="primary" class="edit-btn" @click="handleEditTDengine">
                       <template #icon><the-icon icon="mdi:pencil" /></template>
                     </n-button>
                   </n-space>
@@ -155,23 +161,44 @@
                   label-placement="left"
                   class="card-desc"
                 >
-                  <n-descriptions-item label="主机"
-                    >localhost</n-descriptions-item
-                  >
-                  <n-descriptions-item label="端口">6030</n-descriptions-item>
-                  <n-descriptions-item label="数据库"
-                    >device_monitor</n-descriptions-item
-                  >
+                  <n-descriptions-item label="主机">
+                    {{ config.tdengine?.host || 'localhost' }}
+                  </n-descriptions-item>
+                  <n-descriptions-item label="端口">
+                    {{ config.tdengine?.port || 6041 }}
+                  </n-descriptions-item>
+                  <n-descriptions-item label="数据库">
+                    {{ config.tdengine?.database || 'test_db' }}
+                  </n-descriptions-item>
+                  <n-descriptions-item label="用户">
+                    {{ config.tdengine?.user || 'root' }}
+                  </n-descriptions-item>
                 </n-descriptions>
                 <template #action>
-                  <n-button secondary block type="primary">配置详情</n-button>
+                  <n-space>
+                    <n-button 
+                      secondary 
+                      type="primary" 
+                      :loading="testing.tdengine"
+                      @click="handleTestTDengine"
+                    >
+                      测试连接
+                    </n-button>
+                    <n-button 
+                      type="info" 
+                      secondary
+                      @click="handleEditTDengine"
+                    >
+                      编辑配置
+                    </n-button>
+                  </n-space>
                 </template>
               </n-card>
             </n-gi>
 
             <!-- Redis Card -->
             <n-gi class="animate-card" style="animation-delay: 0.1s">
-              <n-card hoverable class="config-card">
+              <n-card hoverable class="config-card" :loading="loading">
                 <template #header>
                   <n-space align="center">
                     <div class="icon-wrapper redis-bg">
@@ -182,8 +209,14 @@
                 </template>
                 <template #header-extra>
                   <n-space align="center">
-                    <n-tag type="warning" size="small" round>未连接</n-tag>
-                    <n-button text type="primary" class="edit-btn">
+                    <n-tag 
+                      :type="config.redis?.is_connected ? 'success' : 'warning'" 
+                      size="small" 
+                      round
+                    >
+                      {{ config.redis?.is_connected ? '已连接' : '未测试' }}
+                    </n-tag>
+                    <n-button text type="primary" class="edit-btn" @click="handleEditRedis">
                       <template #icon><the-icon icon="mdi:pencil" /></template>
                     </n-button>
                   </n-space>
@@ -194,32 +227,38 @@
                   label-placement="left"
                   class="card-desc"
                 >
-                  <n-descriptions-item label="主机"
-                    >localhost</n-descriptions-item
-                  >
-                  <n-descriptions-item label="端口">6379</n-descriptions-item>
-                  <n-descriptions-item label="DB">0</n-descriptions-item>
+                  <n-descriptions-item label="主机">
+                    {{ config.redis?.host || 'localhost' }}
+                  </n-descriptions-item>
+                  <n-descriptions-item label="端口">
+                    {{ config.redis?.port || 6379 }}
+                  </n-descriptions-item>
+                  <n-descriptions-item label="DB">
+                    {{ config.redis?.db || 0 }}
+                  </n-descriptions-item>
+                  <n-descriptions-item label="密码">
+                    {{ config.redis?.password_set ? '已设置' : '未设置' }}
+                  </n-descriptions-item>
                 </n-descriptions>
                 <template #action>
-                  <n-button secondary block type="primary">配置详情</n-button>
+                  <n-space>
+                    <n-button 
+                      secondary 
+                      type="primary" 
+                      :loading="testing.redis"
+                      @click="handleTestRedis"
+                    >
+                      测试连接
+                    </n-button>
+                    <n-button 
+                      type="info" 
+                      secondary
+                      @click="handleEditRedis"
+                    >
+                      编辑配置
+                    </n-button>
+                  </n-space>
                 </template>
-              </n-card>
-            </n-gi>
-
-            <!-- Add New TSDB -->
-            <n-gi class="animate-card" style="animation-delay: 0.2s">
-              <n-card class="config-card add-card" hoverable>
-                <n-space
-                  vertical
-                  align="center"
-                  justify="center"
-                  class="h-full"
-                >
-                  <div class="add-icon-wrapper">
-                    <the-icon icon="mdi:plus" size="40" />
-                  </div>
-                  <span class="add-text">添加其他时序数据库</span>
-                </n-space>
               </n-card>
             </n-gi>
           </n-grid>
@@ -257,16 +296,10 @@
                   label-placement="left"
                   class="card-desc"
                 >
-                  <n-descriptions-item label="主机"
-                    >localhost</n-descriptions-item
-                  >
+                  <n-descriptions-item label="主机">localhost</n-descriptions-item>
                   <n-descriptions-item label="端口">5432</n-descriptions-item>
-                  <n-descriptions-item label="数据库"
-                    >device_monitor</n-descriptions-item
-                  >
-                  <n-descriptions-item label="用户"
-                    >postgres</n-descriptions-item
-                  >
+                  <n-descriptions-item label="数据库">device_monitor</n-descriptions-item>
+                  <n-descriptions-item label="用户">postgres</n-descriptions-item>
                 </n-descriptions>
                 <template #action>
                   <n-space>
@@ -275,35 +308,188 @@
                 </template>
               </n-card>
             </n-gi>
-            <n-gi class="animate-card" style="animation-delay: 0.1s">
-              <n-card class="config-card add-card" hoverable>
-                <n-space
-                  vertical
-                  align="center"
-                  justify="center"
-                  class="h-full"
-                >
-                  <div class="add-icon-wrapper">
-                    <the-icon icon="mdi:plus" size="40" />
-                  </div>
-                  <span class="add-text">添加关系数据库</span>
-                </n-space>
-              </n-card>
-            </n-gi>
           </n-grid>
         </n-tab-pane>
       </n-tabs>
     </n-card>
+
+    <!-- TDengine编辑对话框 -->
+    <n-modal
+      v-model:show="showTDengineModal"
+      preset="card"
+      title="编辑TDengine配置"
+      style="width: 500px"
+      :mask-closable="false"
+    >
+      <n-form
+        ref="tdengineFormRef"
+        :model="tdengineForm"
+        :rules="tdengineRules"
+        label-placement="left"
+        label-width="100px"
+      >
+        <n-form-item label="主机地址" path="host">
+          <n-input v-model:value="tdengineForm.host" placeholder="请输入主机地址" />
+        </n-form-item>
+        <n-form-item label="端口" path="port">
+          <n-input-number v-model:value="tdengineForm.port" style="width: 100%" />
+        </n-form-item>
+        <n-form-item label="用户名" path="user">
+          <n-input v-model:value="tdengineForm.user" placeholder="请输入用户名" />
+        </n-form-item>
+        <n-form-item label="密码" path="password">
+          <n-input
+            v-model:value="tdengineForm.password"
+            type="password"
+            placeholder="请输入密码（留空则不修改）"
+            show-password-on="click"
+          />
+          <template #feedback v-if="config.tdengine?.password_set"
+            >已设置密码，留空则保持原密码</template
+          >
+        </n-form-item>
+        <n-form-item label="数据库" path="database">
+          <n-input v-model:value="tdengineForm.database" placeholder="请输入数据库名" />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="showTDengineModal = false">取消</n-button>
+          <n-button type="primary" :loading="saving.tdengine" @click="handleSaveTDengine"
+            >保存</n-button
+          >
+        </n-space>
+      </template>
+    </n-modal>
+
+    <!-- Redis编辑对话框 -->
+    <n-modal
+      v-model:show="showRedisModal"
+      preset="card"
+      title="编辑Redis配置"
+      style="width: 500px"
+      :mask-closable="false"
+    >
+      <n-form
+        ref="redisFormRef"
+        :model="redisForm"
+        :rules="redisRules"
+        label-placement="left"
+        label-width="100px"
+      >
+        <n-form-item label="主机地址" path="host">
+          <n-input v-model:value="redisForm.host" placeholder="请输入主机地址" />
+        </n-form-item>
+        <n-form-item label="端口" path="port">
+          <n-input-number v-model:value="redisForm.port" style="width: 100%" />
+        </n-form-item>
+        <n-form-item label="密码" path="password">
+          <n-input
+            v-model:value="redisForm.password"
+            type="password"
+            placeholder="请输入密码（留空则不修改）"
+            show-password-on="click"
+          />
+          <template #feedback v-if="config.redis?.password_set"
+            >已设置密码，留空则保持原密码</template
+          >
+        </n-form-item>
+        <n-form-item label="数据库号" path="db">
+          <n-input-number v-model:value="redisForm.db" :min="0" :max="15" style="width: 100%" />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="showRedisModal = false">取消</n-button>
+          <n-button type="primary" :loading="saving.redis" @click="handleSaveRedis"
+            >保存</n-button
+          >
+        </n-space>
+      </template>
+    </n-modal>
+
+    <!-- 重启提示对话框 -->
+    <n-modal
+      v-model:show="showRestartModal"
+      preset="dialog"
+      title="配置已更新"
+      content="配置已保存到配置文件。部分配置需要重启后端服务才能生效。是否立即重启？"
+      positive-text="重启服务"
+      negative-text="稍后手动重启"
+      @positive-click="handleRestart"
+      @negative-click="showRestartModal = false"
+    />
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref } from "vue";
+<script setup>
+import { ref, reactive, onMounted } from "vue";
+import { useMessage } from "naive-ui";
 import TheIcon from "@/components/icon/TheIcon.vue";
+import { connectionConfigApi } from "@/api/v2/connection-config";
+
+const message = useMessage();
 
 defineOptions({ name: "ConnectionConfig" });
 
-// Mock LLM Providers
+// 配置数据
+const config = ref({
+  tdengine: null,
+  redis: null
+});
+
+// 加载状态
+const loading = ref(false);
+
+// 测试连接状态
+const testing = reactive({
+  tdengine: false,
+  redis: false
+});
+
+// 保存状态
+const saving = reactive({
+  tdengine: false,
+  redis: false
+});
+
+// TDengine编辑
+const showTDengineModal = ref(false);
+const tdengineFormRef = ref(null);
+const tdengineForm = reactive({
+  host: "localhost",
+  port: 6041,
+  user: "root",
+  password: "",
+  database: "test_db"
+});
+const tdengineRules = {
+  host: { required: true, message: "请输入主机地址", trigger: "blur" },
+  port: { required: true, type: "number", message: "请输入端口", trigger: "blur" },
+  user: { required: true, message: "请输入用户名", trigger: "blur" },
+  database: { required: true, message: "请输入数据库名", trigger: "blur" }
+};
+
+// Redis编辑
+const showRedisModal = ref(false);
+const redisFormRef = ref(null);
+const redisForm = reactive({
+  host: "localhost",
+  port: 6379,
+  password: "",
+  db: 0
+});
+const redisRules = {
+  host: { required: true, message: "请输入主机地址", trigger: "blur" },
+  port: { required: true, type: "number", message: "请输入端口", trigger: "blur" },
+  db: { required: true, type: "number", message: "请输入数据库号", trigger: "blur" }
+};
+
+// 重启提示
+const showRestartModal = ref(false);
+const restartService = ref("");
+
+// LLM Providers (保留原有功能)
 const llmProviders = ref([
   {
     id: 1,
@@ -331,21 +517,194 @@ const llmProviders = ref([
   },
 ]);
 
-const handleEditLLM = (provider: any) => {
+// 加载配置
+const loadConfig = async () => {
+  loading.value = true;
+  try {
+    const res = await connectionConfigApi.getConfig();
+    if (res.success) {
+      config.value = res.data;
+    } else {
+      message.error(res.message || "加载配置失败");
+    }
+  } catch (error) {
+    message.error("加载配置失败: " + error.message);
+  } finally {
+    loading.value = false;
+  }
+};
+
+// TDengine操作
+const handleEditTDengine = () => {
+  if (config.value.tdengine) {
+    tdengineForm.host = config.value.tdengine.host;
+    tdengineForm.port = config.value.tdengine.port;
+    tdengineForm.user = config.value.tdengine.user;
+    tdengineForm.password = "";
+    tdengineForm.database = config.value.tdengine.database;
+  }
+  showTDengineModal.value = true;
+};
+
+const handleSaveTDengine = async () => {
+  try {
+    await tdengineFormRef.value?.validate();
+  } catch (error) {
+    return;
+  }
+
+  saving.tdengine = true;
+  try {
+    const data = {
+      host: tdengineForm.host,
+      port: tdengineForm.port,
+      user: tdengineForm.user,
+      database: tdengineForm.database
+    };
+    if (tdengineForm.password) {
+      data.password = tdengineForm.password;
+    }
+
+    const res = await connectionConfigApi.updateTDengine(data);
+    if (res.success) {
+      message.success("TDengine配置已保存");
+      showTDengineModal.value = false;
+      tdengineForm.password = "";
+      restartService.value = "tdengine";
+      showRestartModal.value = true;
+      await loadConfig();
+    } else {
+      message.error(res.message || "保存失败");
+    }
+  } catch (error) {
+    message.error("保存失败: " + error.message);
+  } finally {
+    saving.tdengine = false;
+  }
+};
+
+const handleTestTDengine = async () => {
+  testing.tdengine = true;
+  try {
+    const res = await connectionConfigApi.testConnection({
+      service_type: "tdengine",
+      host: config.value.tdengine?.host || "localhost",
+      port: config.value.tdengine?.port || 6041,
+      user: config.value.tdengine?.user || "root",
+      database: config.value.tdengine?.database || "test_db"
+    });
+    if (res.success && res.data?.success) {
+      message.success(res.message);
+      config.value.tdengine.is_connected = true;
+    } else {
+      message.error(res.data?.message || res.message || "连接失败");
+      config.value.tdengine.is_connected = false;
+    }
+  } catch (error) {
+    message.error("测试连接失败: " + error.message);
+    config.value.tdengine.is_connected = false;
+  } finally {
+    testing.tdengine = false;
+  }
+};
+
+// Redis操作
+const handleEditRedis = () => {
+  if (config.value.redis) {
+    redisForm.host = config.value.redis.host;
+    redisForm.port = config.value.redis.port;
+    redisForm.password = "";
+    redisForm.db = config.value.redis.db;
+  }
+  showRedisModal.value = true;
+};
+
+const handleSaveRedis = async () => {
+  try {
+    await redisFormRef.value?.validate();
+  } catch (error) {
+    return;
+  }
+
+  saving.redis = true;
+  try {
+    const data = {
+      host: redisForm.host,
+      port: redisForm.port,
+      db: redisForm.db
+    };
+    if (redisForm.password) {
+      data.password = redisForm.password;
+    }
+
+    const res = await connectionConfigApi.updateRedis(data);
+    if (res.success) {
+      message.success("Redis配置已保存");
+      showRedisModal.value = false;
+      redisForm.password = "";
+      restartService.value = "redis";
+      showRestartModal.value = true;
+      await loadConfig();
+    } else {
+      message.error(res.message || "保存失败");
+    }
+  } catch (error) {
+    message.error("保存失败: " + error.message);
+  } finally {
+    saving.redis = false;
+  }
+};
+
+const handleTestRedis = async () => {
+  testing.redis = true;
+  try {
+    const res = await connectionConfigApi.testConnection({
+      service_type: "redis",
+      host: config.value.redis?.host || "localhost",
+      port: config.value.redis?.port || 6379
+    });
+    if (res.success && res.data?.success) {
+      message.success(res.message);
+      config.value.redis.is_connected = true;
+    } else {
+      message.error(res.data?.message || res.message || "连接失败");
+      config.value.redis.is_connected = false;
+    }
+  } catch (error) {
+    message.error("测试连接失败: " + error.message);
+    config.value.redis.is_connected = false;
+  } finally {
+    testing.redis = false;
+  }
+};
+
+// 重启服务
+const handleRestart = () => {
+  message.info("请手动重启后端服务以应用新配置");
+  showRestartModal.value = false;
+};
+
+// LLM操作（保留原有功能）
+const handleEditLLM = (provider) => {
   console.log("Edit LLM", provider);
 };
 
-const setDefaultLLM = (id: number) => {
+const setDefaultLLM = (id) => {
   llmProviders.value.forEach((p) => (p.isDefault = p.id === id));
 };
 
-const testLLMConnection = (provider: any) => {
+const testLLMConnection = (provider) => {
   console.log("Test Connection", provider);
 };
 
 const handleAddLLM = () => {
   console.log("Add LLM");
 };
+
+// 页面加载
+onMounted(() => {
+  loadConfig();
+});
 </script>
 
 <style scoped lang="scss">
@@ -408,6 +767,14 @@ const handleAddLLM = () => {
   background-color: #00a1ea;
 }
 
+.redis-bg {
+  background-color: #dc382d;
+}
+
+.postgres-bg {
+  background-color: #336791;
+}
+
 .card-title {
   font-weight: 600;
   font-size: 16px;
@@ -457,7 +824,7 @@ const handleAddLLM = () => {
 .add-text {
   color: #999;
   font-weight: 500;
-  transition: all 0.3s ease;
+  transition: all 0.3 ease;
 }
 
 .text-success {
