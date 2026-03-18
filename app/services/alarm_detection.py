@@ -138,13 +138,16 @@ class AlarmDetectionEngine:
 
         triggered_alarms = []
 
+        # 优化：先收集所有需要统计计算的规则，批量查询
+        rules_needing_stats = []
+        rules_data = {}  # 存储规则相关的中间数据
+
         for rule in effective_rules_map.values():
             # 0. 检查高级生效条件 (Phase 3: 状态/时间过滤/维护模式)
             if not self._check_effective_condition(rule, data, device_code):
                 continue
 
             field_code = rule.field_code
-            # ...
             rule_code = rule.rule_code
 
             # 检查数据中是否有该字段
@@ -164,14 +167,55 @@ class AlarmDetectionEngine:
             except (ValueError, TypeError):
                 continue
 
-            # Phase 3: 检查是否为变化率(ROC)检测 或 统计报警
-            check_value = numeric_value
+            # 存储规则数据供后续使用
             threshold_config = rule.threshold_config or {}
             statistics_config = threshold_config.get("statistics")
 
+            rules_data[rule_code] = {
+                "rule": rule,
+                "field_code": field_code,
+                "numeric_value": numeric_value,
+                "threshold_config": threshold_config,
+                "statistics_config": statistics_config,
+            }
+
+            # 收集需要统计计算的规则
             if statistics_config and statistics_config.get("enabled"):
-                # 统计报警
-                stat_value = await self._get_statistical_value(device_code, field_code, statistics_config)
+                rules_needing_stats.append((rule_code, field_code, statistics_config))
+
+        # 批量查询统计值（优化N+1问题）
+        stat_results = {}
+        if rules_needing_stats:
+            # 使用 asyncio.gather 并发查询
+            stat_tasks = [
+                self._get_statistical_value(device_code, field_code, config)
+                for _, field_code, config in rules_needing_stats
+            ]
+            stat_values = await asyncio.gather(*stat_tasks, return_exceptions=True)
+
+            # 将结果映射回规则
+            for i, (rule_code, _, _) in enumerate(rules_needing_stats):
+                result = stat_values[i]
+                if isinstance(result, Exception):
+                    logger.error(f"统计查询失败 for rule {rule_code}: {result}")
+                    stat_results[rule_code] = None
+                else:
+                    stat_results[rule_code] = result
+
+        # 处理每个规则
+        for rule_code, rule_info in rules_data.items():
+            rule = rule_info["rule"]
+            field_code = rule_info["field_code"]
+            numeric_value = rule_info["numeric_value"]
+            threshold_config = rule_info["threshold_config"]
+            statistics_config = rule_info["statistics_config"]
+
+            # Phase 3: 检查是否为变化率(ROC)检测 或 统计报警
+            check_value = numeric_value
+
+            if statistics_config and statistics_config.get("enabled"):
+                # 统计报警 - 使用批量查询结果
+                stat_value = stat_results.get(rule_code)
                 if stat_value is None:
                     continue
                 check_value = stat_value
