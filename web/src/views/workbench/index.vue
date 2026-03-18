@@ -264,28 +264,6 @@
             </n-card>
           </n-gi>
 
-          <n-gi v-if="hasWorkbenchModulePermission('/data-model')">
-            <n-card
-              class="module-card data-model"
-              hoverable
-              @click="handleCardClick('/data-model')"
-            >
-              <div class="module-header">
-                <div class="module-icon">
-                  <Icon icon="ant-design:database-outlined" />
-                </div>
-                <div class="module-badge">模型</div>
-              </div>
-              <div class="module-content">
-                <h3 class="module-title">数据模型</h3>
-                <p class="module-description">数据模型管理和配置</p>
-              </div>
-              <div class="module-footer">
-                <span class="module-action">模型管理</span>
-              </div>
-            </n-card>
-          </n-gi>
-
           <n-gi v-if="hasWorkbenchModulePermission('/notification')">
             <n-card
               class="module-card notification"
@@ -410,14 +388,6 @@ const getFirstChildMenuPath = (modulePath) => {
     ],
     "/statistics": ["statistics", "/statistics", "data-statistics", "数据统计"],
     "/alarm": ["alarm", "/alarm", "alarm-center", "告警中心"],
-    "/data-model": [
-      "data-model",
-      "/data-model",
-      "data-models",
-      "model-management",
-      "数据模型",
-      "数据模型管理",
-    ],
     "/notification": [
       "notification",
       "/notification",
@@ -554,7 +524,6 @@ const hasAnyModulePermission = computed(() => {
     "/statistics",
     "/alarm",
     "/notification",
-    "/data-model",
     "/system",
   ];
 
@@ -653,13 +622,6 @@ const hasMenuPermission = (menuPath) => {
           return true;
         }
         if (menuName.includes("监测看板") && targetPath.includes("dashboard")) {
-          console.log(`✅ 名称匹配: ${menuName} 匹配 ${targetPath}`);
-          return true;
-        }
-        if (
-          menuName.includes("数据模型") &&
-          targetPath.includes("data-model")
-        ) {
           console.log(`✅ 名称匹配: ${menuName} 匹配 ${targetPath}`);
           return true;
         }
@@ -779,15 +741,6 @@ const hasWorkbenchModulePermission = (modulePath) => {
       "notification/send-config",
       "系统通知",
       "通知管理",
-    ],
-    "/data-model": [
-      "data-model",
-      "/data-model",
-      "data-models",
-      "model-management",
-      "数据模型",
-      "模型管理",
-      "数据模型管理",
     ],
     "/system": [
       "system",
@@ -1188,14 +1141,6 @@ onMounted(async () => {
   );
 }
 
-.module-card.data-model:hover {
-  background: linear-gradient(
-    135deg,
-    rgba(47, 84, 235, 0.08),
-    rgba(89, 126, 247, 0.08)
-  );
-}
-
 .module-card.system:hover {
   background: linear-gradient(
     135deg,
@@ -1307,15 +1252,6 @@ onMounted(async () => {
   color: #13c2c2;
 }
 
-.module-card.data-model .module-icon {
-  background: linear-gradient(
-    135deg,
-    rgba(47, 84, 235, 0.1),
-    rgba(89, 126, 247, 0.1)
-  );
-  color: #2f54eb;
-}
-
 .module-card.system .module-icon {
   background: linear-gradient(
     135deg,
@@ -1375,11 +1311,6 @@ onMounted(async () => {
 
 .module-card.ai .module-badge {
   background: linear-gradient(135deg, #13c2c2, #36cfc9);
-  color: white;
-}
-
-.module-card.data-model .module-badge {
-  background: linear-gradient(135deg, #2f54eb, #597ef7);
   color: white;
 }
 
@@ -1464,10 +1395,6 @@ onMounted(async () => {
 
 .module-card.ai .module-action {
   background: linear-gradient(135deg, #13c2c2, #36cfc9);
-}
-
-.module-card.data-model .module-action {
-  background: linear-gradient(135deg, #2f54eb, #597ef7);
 }
 
 .module-card.system .module-action {
@@ -1695,14 +1622,6 @@ onMounted(async () => {
     135deg,
     rgba(19, 194, 194, 0.2),
     rgba(54, 207, 201, 0.2)
-  );
-}
-
-.dark .module-card.data-model .module-icon {
-  background: linear-gradient(
-    135deg,
-    rgba(47, 84, 235, 0.2),
-    rgba(89, 126, 247, 0.2)
   );
 }
 
