@@ -25,7 +25,15 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     optimizeDeps: {
-      include: ["vue", "vue-router", "@vueuse/core", "naive-ui"],
+      include: [
+        "vue",
+        "vue-router",
+        "@vueuse/core",
+        "naive-ui",
+        "@guolao/vue-monaco-editor",
+        "monaco-editor",
+      ],
+      exclude: [],
     },
     define: viteDefine,
     plugins: createVitePlugins(viteEnv, isBuild),
