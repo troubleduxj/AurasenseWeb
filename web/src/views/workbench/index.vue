@@ -840,7 +840,7 @@ onMounted(async () => {
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, #1890ff 0%, #40a9ff 100%);
+  background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-color-hover) 100%);
 }
 
 .welcome-content {
@@ -867,8 +867,8 @@ onMounted(async () => {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  border: 3px solid #e6f7ff;
-  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.15);
+  border: 3px solid var(--primary-color-light, #e6f7ff);
+  box-shadow: 0 4px 12px rgba(var(--primary-color-rgb, 24, 144, 255), 0.15);
 }
 
 .status-indicator {
@@ -948,11 +948,11 @@ onMounted(async () => {
 }
 
 .quick-actions .n-button:hover {
-  background: #1890ff;
-  border-color: #1890ff;
+  background: var(--primary-color);
+  border-color: var(--primary-color);
   color: white;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(var(--primary-color-rgb, 24, 144, 255), 0.3);
 }
 
 /* 统计数据区域 */
@@ -1519,7 +1519,7 @@ onMounted(async () => {
 }
 
 .dark .welcome-card::before {
-  background: linear-gradient(90deg, #1890ff 0%, #40a9ff 100%);
+  background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-color-hover) 100%);
 }
 
 .dark .welcome-content {
@@ -1527,8 +1527,8 @@ onMounted(async () => {
 }
 
 .dark .user-avatar {
-  border-color: rgba(24, 144, 255, 0.3);
-  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.2);
+  border-color: rgba(var(--primary-color-rgb, 24, 144, 255), 0.3);
+  box-shadow: 0 4px 12px rgba(var(--primary-color-rgb, 24, 144, 255), 0.2);
 }
 
 .dark .user-details h1.welcome-title {
@@ -1546,7 +1546,7 @@ onMounted(async () => {
 }
 
 .dark .quick-actions .n-button:hover {
-  background: #1890ff;
+  background: var(--primary-color);
   border-color: #1890ff;
   color: white;
 }
