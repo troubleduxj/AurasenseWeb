@@ -1152,8 +1152,8 @@ onMounted(async () => {
 .module-card.notification:hover {
   background: linear-gradient(
     135deg,
-    rgba(250, 173, 20, 0.08),
-    rgba(255, 214, 102, 0.08)
+    rgba(235, 47, 150, 0.08),
+    rgba(247, 89, 171, 0.08)
   );
 }
 
@@ -1264,10 +1264,10 @@ onMounted(async () => {
 .module-card.notification .module-icon {
   background: linear-gradient(
     135deg,
-    rgba(250, 173, 20, 0.1),
-    rgba(255, 214, 102, 0.1)
+    rgba(235, 47, 150, 0.1),
+    rgba(247, 89, 171, 0.1)
   );
-  color: #faad14;
+  color: #eb2f96;
 }
 
 .module-badge {
@@ -1320,7 +1320,7 @@ onMounted(async () => {
 }
 
 .module-card.notification .module-badge {
-  background: linear-gradient(135deg, #faad14, #ffd666);
+  background: linear-gradient(135deg, #eb2f96, #f759ab);
   color: white;
 }
 
@@ -1402,7 +1402,7 @@ onMounted(async () => {
 }
 
 .module-card.notification .module-action {
-  background: linear-gradient(135deg, #faad14, #ffd666);
+  background: linear-gradient(135deg, #eb2f96, #f759ab);
 }
 
 .module-card:hover .module-action {
@@ -1630,6 +1630,14 @@ onMounted(async () => {
     135deg,
     rgba(102, 126, 234, 0.2),
     rgba(118, 75, 162, 0.2)
+  );
+}
+
+.dark .module-card.notification .module-icon {
+  background: linear-gradient(
+    135deg,
+    rgba(235, 47, 150, 0.2),
+    rgba(247, 89, 171, 0.2)
   );
 }
 </style>
