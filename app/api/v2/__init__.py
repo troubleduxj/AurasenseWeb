@@ -164,11 +164,6 @@ from .frontend_logs import router as frontend_logs_router
 
 v2_router.include_router(frontend_logs_router, tags=["前端日志 v2"])
 
-# ⭐ 注册服务配置管理路由（TDengine/Redis配置）
-from .service_config import router as service_config_router
-
-v2_router.include_router(service_config_router, tags=["服务配置管理 v2"])
-
 # 注册其他模块路由
 v2_router.include_router(health_router, prefix="/health", tags=["健康检查 v2"])
 v2_router.include_router(system_health_router, tags=["系统健康 v2"])

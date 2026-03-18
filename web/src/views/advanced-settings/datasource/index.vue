@@ -46,6 +46,17 @@
             </template>
             <template #header-extra>
               <n-space>
+                <n-button
+                  v-if="['tdengine', 'redis'].includes(selectedNode.datasource?.datasource_type)"
+                  type="warning"
+                  ghost
+                  size="small"
+                  :loading="syncingToEnv"
+                  @click="handleSyncToEnv"
+                >
+                  <template #icon><n-icon :component="CloudUploadOutline" /></template>
+                  同步到环境变量
+                </n-button>
                 <n-button type="primary" ghost size="small" :loading="testingConnection" @click="handleTestConnection">
                   <template #icon><n-icon :component="FlashOutline" /></template>测试连接
                 </n-button>
@@ -132,7 +143,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, h } from 'vue'
 import { useMessage, useDialog, NIcon, NTag, NButton } from 'naive-ui'
-import { SearchOutline, AddOutline, ServerOutline, FlashOutline, CreateOutline, TrashOutline, RefreshOutline, CloudOutline, HardwareChipOutline, LayersOutline, ListOutline, EyeOutline, CheckmarkCircleOutline, CloseCircleOutline, KeyOutline } from '@vicons/ionicons5'
+import { SearchOutline, AddOutline, ServerOutline, FlashOutline, CreateOutline, TrashOutline, RefreshOutline, CloudOutline, HardwareChipOutline, LayersOutline, ListOutline, EyeOutline, CheckmarkCircleOutline, CloseCircleOutline, KeyOutline, CloudUploadOutline } from '@vicons/ionicons5'
 import { datasourceApi } from '@/api/v2/datasource'
 
 defineOptions({ name: 'DatasourceManager' })
@@ -147,6 +158,7 @@ const stablesLoading = ref(false)
 const subtablesLoading = ref(false)
 const saving = ref(false)
 const testingConnection = ref(false)
+const syncingToEnv = ref(false)
 const searchKeyword = ref('')
 const tableSearchKeyword = ref('')
 const selectedKeys = ref([])
@@ -201,6 +213,7 @@ const handleAddDatasource = () => { Object.assign(formData, { datasource_code: '
 const handleEditDatasource = () => { if (!selectedNode.value?.datasource) return; const ds = selectedNode.value.datasource; Object.assign(formData, { datasource_code: ds.datasource_code, name: ds.name, datasource_type: ds.datasource_type, description: ds.description || '', connection_config: { ...ds.connection_config } }); showModal.value = true }
 const handleDeleteDatasource = () => { if (!selectedNode.value?.datasource) return; dialog.warning({ title: '确认删除', content: `确定要删除数据源 "${selectedNode.value.datasource.name}" 吗？`, positiveText: '删除', negativeText: '取消', onPositiveClick: async () => { try { const res = await datasourceApi.delete(selectedNode.value.datasource.datasource_code); if (res.success) { message.success('删除成功'); selectedNode.value = null; selectedKeys.value = []; loadDatasources() } else message.error(res.message || '删除失败') } catch (e) { message.error('删除失败') } } }) }
 const handleSave = async () => { try { await formRef.value?.validate() } catch (e) { return } saving.value = true; try { const data = { name: formData.name, datasource_type: formData.datasource_type, description: formData.description, connection_config: formData.connection_config }; let res; if (formData.datasource_code) res = await datasourceApi.update(formData.datasource_code, data); else res = await datasourceApi.create(data); if (res.success) { message.success(formData.datasource_code ? '更新成功' : '创建成功'); showModal.value = false; loadDatasources() } else message.error(res.message || '保存失败') } catch (e) { message.error('保存失败') } finally { saving.value = false } }
+const handleSyncToEnv = async () => { if (!selectedNode.value?.datasource) return; const ds = selectedNode.value.datasource; dialog.warning({ title: '同步到环境变量', content: h('div', null, [h('p', null, `确定要将数据源 "${ds.name}" 的配置同步到环境变量文件吗？`), h('p', { style: { color: '#f0a020', marginTop: '8px', fontSize: '13px' } }, '注意：同步后需要重启后端服务才能生效')]), positiveText: '同步', negativeText: '取消', onPositiveClick: async () => { syncingToEnv.value = true; try { const res = await datasourceApi.syncToEnv(ds.datasource_code); if (res.success) { message.success('配置已同步到环境变量文件，请重启后端服务'); } else { message.error(res.message || '同步失败'); } } catch (e) { message.error('同步失败: ' + e.message); } finally { syncingToEnv.value = false; } } }); }
 onMounted(() => { loadDatasources() })
 </script>
 

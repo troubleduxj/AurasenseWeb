@@ -64,6 +64,12 @@ export const datasourceApi = {
    */
   getStableSchema: (datasourceCode, stableName) =>
     requestV2.get(`/datasources/${datasourceCode}/stables/${stableName}/schema`),
+
+  /**
+   * 同步数据源配置到环境变量
+   */
+  syncToEnv: (datasourceCode) =>
+    requestV2.post(`/datasources/${datasourceCode}/sync-to-env`),
 };
 
 export default datasourceApi;
