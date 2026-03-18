@@ -201,8 +201,7 @@
         <!-- JSON 编辑器 -->
         <n-form-item label="响应数据" path="response_data" class="json-editor-item"
         >
-          <div class="json-editor-toolbar"
-003e
+          <div class="json-editor-toolbar">
             <n-space>
               <n-button size="small" @click="formatJSON">
                 <template #icon><the-icon icon="material-symbols:format-align-left" size="14" /></template>
@@ -260,7 +259,7 @@
 
     <!-- 模板库抽屉 -->
     <n-drawer v-model:show="showTemplateDrawer" width="600px" title="Mock 数据模板库"
-003e
+>
       <n-space vertical :size="16">
         <n-input
           v-model:value="templateSearch"
@@ -300,7 +299,7 @@
 
     <!-- 数据统计抽屉 -->
     <n-drawer v-model:show="showStatsDrawer" width="700px" title="Mock 数据统计"
-003e
+>
       <n-space vertical :size="24">
         <!-- 使用趋势图 -->
         <n-card title="24小时使用趋势" :bordered="false">
@@ -365,7 +364,7 @@
         <n-divider v-if="generatedData" />
 
         <div v-if="generatedData" class="generated-preview"
-003e
+>
           <label>生成结果预览：</label>
           <pre>{{ generatedData }}</pre>
           <n-space>
