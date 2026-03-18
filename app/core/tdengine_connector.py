@@ -6,10 +6,18 @@ from app.core.tdengine_config import tdengine_config_manager, TDengineServerConf
 
 
 class TDengineConnector:
-    def __init__(self, host: str = None, port: int = None, user: str = None, password: str = None, database: str = None, server_name: str = None):
+    def __init__(
+        self,
+        host: str = None,
+        port: int = None,
+        user: str = None,
+        password: str = None,
+        database: str = None,
+        server_name: str = None,
+    ):
         """
         初始化TDengine连接器
-        
+
         Args:
             host: TDengine主机地址 (可选，如果提供server_name则忽略)
             port: TDengine端口 (可选)
@@ -43,9 +51,11 @@ class TDengineConnector:
                 self.database = database or "test_db"
                 self.server_name = None
                 self.timeout = 30
-        
+
         # 显式禁用环境代理以提高初始化速度
-        self._connection_pool = httpx.AsyncClient(timeout=self.timeout, trust_env=False)  # Use a single client for connection pooling
+        self._connection_pool = httpx.AsyncClient(
+            timeout=self.timeout, trust_env=False
+        )  # Use a single client for connection pooling
 
     @retry(
         stop=stop_after_attempt(3),
@@ -138,7 +148,7 @@ class TDengineConnector:
                     "server_version": health_status.server_version,
                     "database_exists": health_status.database_exists,
                     "error_message": health_status.error_message,
-                    "last_check": health_status.last_check.isoformat()
+                    "last_check": health_status.last_check.isoformat(),
                 }
             else:
                 # 直接测试连接
@@ -146,15 +156,12 @@ class TDengineConnector:
                 return {
                     "status": "healthy",
                     "message": "Connection successful",
-                    "databases_count": len(result.get("data", []))
+                    "databases_count": len(result.get("data", [])),
                 }
         except Exception as e:
             logger.error(f"TDengine健康检查失败: {e}")
-            return {
-                "status": "unhealthy",
-                "error": str(e)
-            }
-    
+            return {"status": "unhealthy", "error": str(e)}
+
     async def get_server_info(self) -> dict:
         """获取服务器信息"""
         if self.server_name:
@@ -164,8 +171,37 @@ class TDengineConnector:
                 "host": self.base_url,
                 "database": self.database,
                 "is_external": True,
-                "description": "直接连接的TDengine服务器"
+                "description": "直接连接的TDengine服务器",
             }
+
+    async def test_connection(self) -> dict:
+        """测试连接是否成功
+
+        Returns:
+            dict: 包含连接测试结果的字典
+                - success: bool 是否连接成功
+                - message: str 连接结果信息
+                - latency_ms: int 响应时间（毫秒）
+        """
+        import time
+
+        start_time = time.time()
+
+        try:
+            # 尝试执行一个简单的查询来测试连接
+            result = await self.execute_sql("SELECT SERVER_VERSION();")
+            latency = int((time.time() - start_time) * 1000)
+
+            return {
+                "success": True,
+                "message": "连接成功",
+                "latency_ms": latency,
+                "server_version": result.get("data", [["unknown"]])[0][0] if result.get("data") else "unknown",
+            }
+        except Exception as e:
+            latency = int((time.time() - start_time) * 1000)
+            logger.error(f"TDengine连接测试失败: {e}")
+            return {"success": False, "message": f"连接失败: {str(e)}", "latency_ms": latency, "server_version": None}
 
     async def close(self):
         await self._connection_pool.aclose()
