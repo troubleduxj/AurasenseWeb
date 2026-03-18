@@ -368,6 +368,50 @@ async def import_mock_data(request: Request, import_data: dict, current_user: Us
         return formatter.error(message=f"导入失败: {str(e)}")
 
 
+@router.post("/batch/enable", summary="批量启用/禁用Mock规则", response_model=dict)
+async def batch_enable_mock(request: Request, batch_data: dict, current_user: User = DependAuth):
+    """
+    批量启用或禁用Mock规则
+    """
+    try:
+        ids = batch_data.get("ids", [])
+        enabled = batch_data.get("enabled", True)
+
+        if not ids:
+            return formatter.error(message="请选择要操作的规则", code=400)
+
+        # 批量更新
+        updated_count = await MockData.filter(id__in=ids).update(enabled=enabled)
+
+        action = "启用" if enabled else "禁用"
+        return formatter.success(data={"updated_count": updated_count}, message=f"成功{action} {updated_count} 条规则")
+
+    except Exception as e:
+        logger.error(f"批量操作失败: {str(e)}")
+        return formatter.error(message=f"批量操作失败: {str(e)}")
+
+
+@router.post("/batch/delete", summary="批量删除Mock规则", response_model=dict)
+async def batch_delete_mock(request: Request, batch_data: dict, current_user: User = DependAuth):
+    """
+    批量删除Mock规则
+    """
+    try:
+        ids = batch_data.get("ids", [])
+
+        if not ids:
+            return formatter.error(message="请选择要删除的规则", code=400)
+
+        # 批量删除
+        deleted_count = await MockData.filter(id__in=ids).delete()
+
+        return formatter.success(data={"deleted_count": deleted_count}, message=f"成功删除 {deleted_count} 条规则")
+
+    except Exception as e:
+        logger.error(f"批量删除失败: {str(e)}")
+        return formatter.error(message=f"批量删除失败: {str(e)}")
+
+
 @router.get("/export/all", summary="导出所有Mock数据", response_model=dict)
 async def export_mock_data(
     request: Request,

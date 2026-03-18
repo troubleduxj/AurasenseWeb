@@ -143,6 +143,45 @@
           <n-button @click="handleReset">重置</n-button>
         </n-space>
 
+        <!-- 批量操作工具栏 -->
+        <n-collapse-transition>
+          <div v-if="showBatchToolbar" class="batch-toolbar">
+            <n-space align="center" justify="space-between">
+              <n-space align="center">
+                <n-tag type="info" size="large">
+                  已选择 {{ selectedRowKeys.length }} 条规则
+                </n-tag>
+                <n-button size="small" @click="clearSelection">
+                  取消选择
+                </n-button>
+                <n-button size="small" type="primary" @click="selectAllCurrentPage">
+                  全选当前页
+                </n-button>
+              </n-space>
+              <n-space>
+                <n-button size="small" type="success" :loading="batchOperating" @click="batchEnable">
+                  <template #icon>
+                    <the-icon icon="material-symbols:play-arrow" size="16" />
+                  </template>
+                  批量启用
+                </n-button>
+                <n-button size="small" type="warning" :loading="batchOperating" @click="batchDisable">
+                  <template #icon>
+                    <the-icon icon="material-symbols:pause" size="16" />
+                  </template>
+                  批量禁用
+                </n-button>
+                <n-button size="small" type="error" :loading="batchOperating" @click="batchDelete">
+                  <template #icon>
+                    <the-icon icon="material-symbols:delete" size="16" />
+                  </template>
+                  批量删除
+                </n-button>
+              </n-space>
+            </n-space>
+          </div>
+        </n-collapse-transition>
+
         <!-- 数据表格 -->
         <n-data-table
           :columns="columns"
@@ -151,6 +190,8 @@
           :pagination="pagination"
           :bordered="false"
           :row-key="(row) => row.id"
+          :checked-row-keys="selectedRowKeys"
+          @update:checked-row-keys="handleSelectionChange"
           @update:page="handlePageChange"
           @update:page-size="handlePageSizeChange"
         />
@@ -519,6 +560,7 @@ import {
   NRadioGroup,
   NDescriptions,
   NDescriptionsItem,
+  NCollapseTransition,
   useMessage,
   useDialog,
 } from "naive-ui";
@@ -562,6 +604,11 @@ const requestLogs = ref([]);
 const aiPrompt = ref("");
 const generatedData = ref("");
 const generatinng = ref(false);
+
+// 批量操作
+const selectedRowKeys = ref([]);
+const showBatchToolbar = computed(() => selectedRowKeys.value.length > 0);
+const batchOperating = ref(false);
 
 // 统计数据
 const stats = ref({
@@ -1453,6 +1500,128 @@ const handleImportExport = () => {
   showImport();
 };
 
+// ========== 批量操作 ==========
+
+// 选择变化
+const handleSelectionChange = (keys) => {
+  selectedRowKeys.value = keys;
+};
+
+// 取消选择
+const clearSelection = () => {
+  selectedRowKeys.value = [];
+};
+
+// 批量启用
+const batchEnable = async () => {
+  if (selectedRowKeys.value.length === 0) {
+    message.warning("请先选择要启用的规则");
+    return;
+  }
+
+  batchOperating.value = true;
+  try {
+    const response = await requestV2.post("/mock-data/batch/enable", {
+      ids: selectedRowKeys.value,
+      enabled: true,
+    });
+
+    if (response.success) {
+      message.success(`成功启用 ${selectedRowKeys.value.length} 条规则`);
+      selectedRowKeys.value = [];
+      await loadData();
+      if (window.__mockInterceptor) {
+        await window.__mockInterceptor.reload();
+      }
+    } else {
+      message.error(response.message || "批量启用失败");
+    }
+  } catch (error) {
+    console.error("批量启用失败:", error);
+    message.error("批量启用失败");
+  } finally {
+    batchOperating.value = false;
+  }
+};
+
+// 批量禁用
+const batchDisable = async () => {
+  if (selectedRowKeys.value.length === 0) {
+    message.warning("请先选择要禁用的规则");
+    return;
+  }
+
+  batchOperating.value = true;
+  try {
+    const response = await requestV2.post("/mock-data/batch/enable", {
+      ids: selectedRowKeys.value,
+      enabled: false,
+    });
+
+    if (response.success) {
+      message.success(`成功禁用 ${selectedRowKeys.value.length} 条规则`);
+      selectedRowKeys.value = [];
+      await loadData();
+      if (window.__mockInterceptor) {
+        await window.__mockInterceptor.reload();
+      }
+    } else {
+      message.error(response.message || "批量禁用失败");
+    }
+  } catch (error) {
+    console.error("批量禁用失败:", error);
+    message.error("批量禁用失败");
+  } finally {
+    batchOperating.value = false;
+  }
+};
+
+// 批量删除
+const batchDelete = () => {
+  if (selectedRowKeys.value.length === 0) {
+    message.warning("请先选择要删除的规则");
+    return;
+  }
+
+  dialog.warning({
+    title: "确认批量删除",
+    content: `确定要删除选中的 ${selectedRowKeys.value.length} 条规则吗？此操作不可恢复！`,
+    positiveText: "确定删除",
+    negativeText: "取消",
+    positiveButtonProps: { type: "error" },
+    onPositiveClick: async () => {
+      batchOperating.value = true;
+      try {
+        const response = await requestV2.post("/mock-data/batch/delete", {
+          ids: selectedRowKeys.value,
+        });
+
+        if (response.success) {
+          message.success(`成功删除 ${selectedRowKeys.value.length} 条规则`);
+          selectedRowKeys.value = [];
+          await loadData();
+          if (window.__mockInterceptor) {
+            await window.__mockInterceptor.reload();
+          }
+        } else {
+          message.error(response.message || "批量删除失败");
+        }
+      } catch (error) {
+        console.error("批量删除失败:", error);
+        message.error("批量删除失败");
+      } finally {
+        batchOperating.value = false;
+      }
+    },
+  });
+};
+
+// 全选当前页
+const selectAllCurrentPage = () => {
+  selectedRowKeys.value = dataList.value.map((item) => item.id);
+  message.info(`已选中当前页 ${selectedRowKeys.value.length} 条规则`);
+};
+
 onMounted(() => {
   loadData();
   checkMockStatus();
@@ -1524,6 +1693,14 @@ onMounted(() => {
         gap: 6px;
       }
     }
+  }
+
+  .batch-toolbar {
+    background: var(--primary-color-light, #e6f7ff);
+    border: 1px solid var(--primary-color-hover, #91d5ff);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
   }
 
   .stats-overview {
