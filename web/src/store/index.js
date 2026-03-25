@@ -2,7 +2,6 @@ import { createPinia } from "pinia";
 import * as modules from "./modules";
 import { unifiedStateManager } from "./unified-state";
 import { useThemeStore } from "./theme";
-import { useChatWidgetStore } from "./modules/chatWidget";
 
 const pinia = createPinia();
 
@@ -30,15 +29,6 @@ export const setupStore = async (app) => {
     console.log("主题设置初始化成功");
   } catch (error) {
     console.error("主题设置初始化失败:", error);
-  }
-
-  // 初始化聊天组件设置
-  try {
-    const chatWidgetStore = useChatWidgetStore();
-    await chatWidgetStore.initStore();
-    console.log("聊天组件设置初始化成功");
-  } catch (error) {
-    console.error("聊天组件设置初始化失败:", error);
   }
 };
 

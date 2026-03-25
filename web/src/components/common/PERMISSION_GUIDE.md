@@ -188,9 +188,7 @@ onMounted(() => {
 | `role` | 角色管理 | create, read, update, delete, assign |
 | `device` | 设备管理 | create, read, update, delete, control, monitor |
 | `alarm` | 报警管理 | create, read, update, delete, handle |
-| `ai-monitor` | AI监控 | create, read, update, delete, predict, train |
 | `analysis` | 数据分析 | create, read, update, delete, export |
-| `workflow` | 工作流 | create, read, update, delete, execute |
 | `system` | 系统管理 | create, read, update, delete, config |
 
 ### 标准操作类型

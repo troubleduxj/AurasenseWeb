@@ -8,9 +8,10 @@
 from typing import Optional
 from datetime import datetime
 
-from fastapi import APIRouter, Query, Depends
-from tortoise.expressions import Q, RawSQL
+from fastapi import APIRouter, Query, Depends, HTTPException
+from tortoise.expressions import Q
 from tortoise import Tortoise
+from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.notification import Notification, UserNotification
 from app.core.response_formatter_v2 import create_formatter
@@ -26,32 +27,26 @@ async def get_my_notifications(
     is_read: Optional[bool] = Query(None, description="是否已读"),
     search: Optional[str] = Query(None, description="搜索关键词"),
     user_id: int = Query(..., description="用户ID"),
-    pagination: dict = Depends(get_pagination_params)
+    pagination: dict = Depends(get_pagination_params),
 ):
     """获取当前用户的通知列表"""
     try:
         now = datetime.now()
-        now_str = now.strftime('%Y-%m-%d %H:%M:%S.%f')
-        
-        # 使用RawSQL绕过Tortoise的timezone转换问题
-        # 配置 use_tz=True 与 asyncpg + TIMESTAMP(naive) 列冲突
-        base_query = Notification.filter(is_published=True).filter(
-            Q(expire_time__isnull=True) | Q(expire_time__gt=RawSQL(f"'{now_str}'"))
-        )
-        
+
+        # 使用安全的datetime比较，避免SQL注入风险
+        base_query = Notification.filter(is_published=True).filter(Q(expire_time__isnull=True) | Q(expire_time__gt=now))
+
         if notification_type:
             base_query = base_query.filter(notification_type=notification_type)
         if search:
             base_query = base_query.filter(title__icontains=search)
-        
-        notifications = await base_query.order_by("-publish_time").offset(pagination["offset"]).limit(pagination["limit"])
-        total = await base_query.count()
-        
+
+        notifications = (
+            await base_query.order_by("-publish_time").offset(pagination["offset"]).limit(pagination["limit"])
+        )
         notification_ids = [n.id for n in notifications]
-        user_notifications = await UserNotification.filter(
-            user_id=user_id, notification_id__in=notification_ids
-        ).all()
-        
+        user_notifications = await UserNotification.filter(user_id=user_id, notification_id__in=notification_ids).all()
+
         read_map = {un.notification_id: un for un in user_notifications}
 
         items = []
@@ -59,34 +54,50 @@ async def get_my_notifications(
             un = read_map.get(n.id)
             if un and un.is_deleted:
                 continue
-            
+
             notification_is_read = un.is_read if un else False
             if is_read is not None and notification_is_read != is_read:
                 continue
-            
-            items.append({
-                "id": n.id,
-                "title": n.title,
-                "content": n.content,
-                "notification_type": n.notification_type,
-                "level": n.level,
-                "link_url": n.link_url,
-                "publish_time": n.publish_time.isoformat() if n.publish_time else None,
-                "is_read": notification_is_read,
-                "read_time": un.read_time.isoformat() if un and un.read_time else None,
-            })
-        
+
+            items.append(
+                {
+                    "id": n.id,
+                    "title": n.title,
+                    "content": n.content,
+                    "notification_type": n.notification_type,
+                    "level": n.level,
+                    "link_url": n.link_url,
+                    "publish_time": n.publish_time.isoformat() if n.publish_time else None,
+                    "is_read": notification_is_read,
+                    "read_time": un.read_time.isoformat() if un and un.read_time else None,
+                }
+            )
+
         paginated = create_pagination_response(
             data=items, total=len(items), page=pagination["page"], page_size=pagination["page_size"]
         )
-        
+
         formatter = create_formatter()
         return formatter.success(data=paginated, message="获取通知列表成功")
-        
-    except Exception as e:
-        logger.error(f"获取用户通知失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning("获取用户通知失败: 资源不存在")
         formatter = create_formatter()
-        return formatter.error(message="获取通知列表失败")
+        return formatter.not_found(message="获取通知列表失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取用户通知失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="获取通知列表失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取用户通知失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"获取通知列表失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取用户通知失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取通知列表失败: 运行时异常")
 
 
 @router.get("/unread-count", summary="获取未读通知数量")
@@ -94,35 +105,43 @@ async def get_unread_count(user_id: int = Query(..., description="用户ID")):
     """获取当前用户的未读通知数量"""
     try:
         now = datetime.now()
-        now_str = now.strftime('%Y-%m-%d %H:%M:%S.%f')
-        
-        # 使用RawSQL绕过Tortoise的timezone转换问题
-        # 配置 use_tz=True 与 asyncpg + TIMESTAMP(naive) 列冲突
-        total_notifications = await Notification.filter(is_published=True).filter(
-            Q(expire_time__isnull=True) | Q(expire_time__gt=RawSQL(f"'{now_str}'"))
-        ).count()
-        
-        read_count = await UserNotification.filter(
-            user_id=user_id, is_read=True, is_deleted=False
-        ).count()
-        
-        deleted_count = await UserNotification.filter(
-            user_id=user_id, is_deleted=True
-        ).count()
-        
+
+        # 使用安全的datetime比较，避免SQL注入风险
+        total_notifications = (
+            await Notification.filter(is_published=True)
+            .filter(Q(expire_time__isnull=True) | Q(expire_time__gt=now))
+            .count()
+        )
+
+        read_count = await UserNotification.filter(user_id=user_id, is_read=True, is_deleted=False).count()
+
+        deleted_count = await UserNotification.filter(user_id=user_id, is_deleted=True).count()
+
         unread_count = max(0, total_notifications - read_count - deleted_count)
-        
+
         formatter = create_formatter()
         return formatter.success(
-            data={"unread_count": unread_count, "total": total_notifications},
-            message="获取未读数量成功"
+            data={"unread_count": unread_count, "total": total_notifications}, message="获取未读数量成功"
         )
-        
-    except Exception as e:
-        logger.error(f"获取未读数量失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning("获取未读数量失败: 资源不存在")
         formatter = create_formatter()
-        # Return the actual error message for debugging
-        return formatter.error(message=f"获取未读数量失败: {str(e)}")
+        return formatter.not_found(message="获取未读数量失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取未读数量失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="获取未读数量失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取未读数量失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"获取未读数量失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取未读数量失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取未读数量失败: 运行时异常")
 
 
 @router.post("/{notification_id}/read", summary="标记通知已读")
@@ -133,10 +152,10 @@ async def mark_as_read(notification_id: int, user_id: int = Query(..., descripti
         if not notification:
             formatter = create_formatter()
             return formatter.error(message="通知不存在", code=404)
-        
+
         now = datetime.now()
         conn = Tortoise.get_connection("default")
-        
+
         # 使用原生SQL进行UPSERT，绕过Tortoise的timezone转换问题
         sql = """
             INSERT INTO "t_sys_user_notification" (user_id, notification_id, is_read, read_time, is_deleted, created_at)
@@ -146,14 +165,28 @@ async def mark_as_read(notification_id: int, user_id: int = Query(..., descripti
         """
         # 参数: user_id, notification_id, is_read=True, read_time=now, is_deleted=False, created_at=now
         await conn.execute_query(sql, [user_id, notification_id, True, now, False, now])
-        
+
         formatter = create_formatter()
         return formatter.success(message="标记已读成功")
-        
-    except Exception as e:
-        logger.error(f"标记已读失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning(f"标记已读失败: 通知不存在 - notification_id={notification_id}")
         formatter = create_formatter()
-        return formatter.error(message=f"标记已读失败: {str(e)}")
+        return formatter.not_found(message="标记已读失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"标记已读失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="标记已读失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"标记已读失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"标记已读失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"标记已读失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="标记已读失败: 运行时异常")
 
 
 @router.post("/read-all", summary="全部标记已读")
@@ -162,7 +195,7 @@ async def mark_all_as_read(user_id: int = Query(..., description="用户ID")):
     try:
         now = datetime.now()
         conn = Tortoise.get_connection("default")
-        
+
         # 使用原生SQL进行批量UPSERT
         # 1. 选择所有有效通知
         # 2. 插入到用户通知表，如果存在则更新
@@ -175,16 +208,30 @@ async def mark_all_as_read(user_id: int = Query(..., description="用户ID")):
             ON CONFLICT (user_id, notification_id) 
             DO UPDATE SET is_read = true, read_time = $2
         """
-        
+
         await conn.execute_query(sql, [user_id, now])
-        
+
         formatter = create_formatter()
         return formatter.success(message="全部标记已读成功")
-        
-    except Exception as e:
-        logger.error(f"全部标记已读失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning("全部标记已读失败: 资源不存在")
         formatter = create_formatter()
-        return formatter.error(message=f"全部标记已读失败: {str(e)}")
+        return formatter.not_found(message="全部标记已读失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"全部标记已读失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="全部标记已读失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"全部标记已读失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"全部标记已读失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"全部标记已读失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="全部标记已读失败: 运行时异常")
 
 
 @router.delete("/{notification_id}", summary="删除通知")
@@ -192,19 +239,31 @@ async def delete_user_notification(notification_id: int, user_id: int = Query(..
     """删除用户的通知（软删除）"""
     try:
         un, created = await UserNotification.get_or_create(
-            user_id=user_id,
-            notification_id=notification_id,
-            defaults={"is_deleted": True}
+            user_id=user_id, notification_id=notification_id, defaults={"is_deleted": True}
         )
-        
+
         if not created:
             un.is_deleted = True
             await un.save()
-        
+
         formatter = create_formatter()
         return formatter.success(message="删除通知成功")
-        
-    except Exception as e:
-        logger.error(f"删除通知失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning(f"删除通知失败: 资源不存在 - notification_id={notification_id}")
         formatter = create_formatter()
-        return formatter.error(message="删除通知失败")
+        return formatter.not_found(message="删除通知失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"删除通知失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="删除通知失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"删除通知失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"删除通知失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"删除通知失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="删除通知失败: 运行时异常")

@@ -69,6 +69,21 @@ export class ErrorHandler {
       };
     }
 
+    if (
+      error &&
+      !error.response &&
+      (error.message === "Network Error" ||
+        error.message === "Failed to fetch" ||
+        error.message?.includes("timeout"))
+    ) {
+      return {
+        code: "ERR_NETWORK",
+        message: "无法连接后端服务，请检查后端服务和代理配置",
+        type: ERROR_TYPES.NETWORK_ERROR,
+        originalError: error,
+      };
+    }
+
     if (error && error.code && error.message && error.type) {
       return error;
     }

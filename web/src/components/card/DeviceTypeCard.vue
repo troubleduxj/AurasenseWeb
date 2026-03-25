@@ -10,7 +10,7 @@
         <!-- 头部：图标和名称 -->
         <div class="card-header">
           <div class="type-icon-wrapper" :class="iconBgClass">
-            <TheIcon :icon="deviceType.icon || defaultIcon" :size="32" />
+            <TheIcon :icon="resolvedTypeIcon" :size="32" />
           </div>
           <div class="type-info">
             <h3 class="type-name" :title="deviceType.type_name">
@@ -100,6 +100,19 @@ const emit = defineEmits(['click', 'edit', 'delete']);
 
 // 默认图标
 const defaultIcon = 'material-symbols:precision-manufacturing';
+const typeCodeIconMap = {
+  welding: "material-symbols:precision-manufacturing",
+  cutting: "material-symbols:content-cut",
+  assembly: "material-symbols:build",
+  cnc_cut: "material-symbols:content-cut",
+  argon_weld: "material-symbols:precision-manufacturing",
+  submerged_arc: "material-symbols:electric-bolt",
+};
+const resolvedTypeIcon = computed(() => {
+  const typeCode = props.deviceType?.type_code;
+  if (typeCodeIconMap[typeCode]) return typeCodeIconMap[typeCode];
+  return props.deviceType.icon || defaultIcon;
+});
 
 // 状态样式
 const statusClass = computed(() => {
@@ -225,6 +238,9 @@ function handleClick() {
 .accent-pink { --accent-start: #ec4899; --accent-end: #db2777; }
 .accent-cyan { --accent-start: #06b6d4; --accent-end: #0891b2; }
 .accent-lime { --accent-start: #84cc16; --accent-end: #65a30d; }
+.accent-emerald { --accent-start: #10b981; --accent-end: #059669; }
+.accent-violet { --accent-start: #8b5cf6; --accent-end: #7c3aed; }
+.accent-amber { --accent-start: #f59e0b; --accent-end: #d97706; }
 
 /* 发光效果 */
 .card-glow {
@@ -293,6 +309,9 @@ function handleClick() {
 .icon-bg-pink { --icon-start: #ec4899; --icon-end: #db2777; }
 .icon-bg-cyan { --icon-start: #06b6d4; --icon-end: #0891b2; }
 .icon-bg-lime { --icon-start: #84cc16; --icon-end: #65a30d; }
+.icon-bg-emerald { --icon-start: #10b981; --icon-end: #059669; }
+.icon-bg-violet { --icon-start: #8b5cf6; --icon-end: #7c3aed; }
+.icon-bg-amber { --icon-start: #f59e0b; --icon-end: #d97706; }
 
 /* 类型信息 */
 .type-info {

@@ -12,9 +12,10 @@ from fastapi import APIRouter, Query, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.models.alarm import AlarmRule, AlarmRecord
-from app.core.response_formatter_v2 import create_formatter
+from app.core.response_formatter_v2 import create_formatter, APIv2ErrorDetail
 from app.core.pagination import get_pagination_params, create_pagination_response
 from app.core.exceptions import AlarmRecordNotFound, AlarmProcessingError, AlarmPermissionDenied
+from tortoise.exceptions import DoesNotExist, IntegrityError
 from app.log import logger
 
 router = APIRouter(tags=["报警记录管理"])
@@ -127,8 +128,14 @@ async def get_alarm_records(
         formatter = create_formatter()
         return formatter.success(data=paginated, message=f"获取报警记录列表成功，共{total}条")
 
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取报警记录列表失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"获取报警记录列表失败: {str(e)}", exc_info=True)
+        logger.error(f"获取报警记录列表失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="获取报警记录列表失败")
 
@@ -182,8 +189,14 @@ async def get_alarm_statistics(
         formatter = create_formatter()
         return formatter.success(data=data, message="获取报警统计成功")
 
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取报警统计失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"获取报警统计失败: {str(e)}", exc_info=True)
+        logger.error(f"获取报警统计失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="获取报警统计失败")
 
@@ -242,10 +255,20 @@ async def get_alarm_record(record_id: int):
     except AlarmRecordNotFound:
         raise  # FastAPI 会自动处理 HTTPException
     except AlarmProcessingError as e:
-        logger.error(f"获取报警记录详情失败: {e.detail}", exc_info=True)
+        logger.error(f"获取报警记录详情失败: {e.message}", exc_info=True)
         raise
+    except DoesNotExist:
+        logger.warning(f"获取报警记录详情失败: 报警记录不存在 (record_id={record_id})")
+        formatter = create_formatter()
+        return formatter.not_found(message="报警记录不存在")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取报警记录详情失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"获取报警记录详情失败: {str(e)}", exc_info=True)
+        logger.error(f"获取报警记录详情失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="获取报警记录详情失败")
 
@@ -274,8 +297,22 @@ async def acknowledge_alarm(record_id: int, request: AcknowledgeRequest = None):
         formatter = create_formatter()
         return formatter.success(data={"id": record.id, "status": record.status}, message="报警已确认")
 
+    except DoesNotExist:
+        logger.warning(f"确认报警失败: 报警记录不存在 (record_id={record_id})")
+        formatter = create_formatter()
+        return formatter.not_found(message="报警记录不存在")
+    except IntegrityError as e:
+        logger.warning(f"确认报警失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"确认报警失败: 数据冲突 - {str(e)}")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"确认报警失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"确认报警失败: {str(e)}", exc_info=True)
+        logger.error(f"确认报警失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="确认报警失败")
 
@@ -311,8 +348,22 @@ async def resolve_alarm(record_id: int, request: ResolveRequest = None):
         formatter = create_formatter()
         return formatter.success(data={"id": record.id, "status": record.status}, message="报警已解决")
 
+    except DoesNotExist:
+        logger.warning(f"解决报警失败: 报警记录不存在 (record_id={record_id})")
+        formatter = create_formatter()
+        return formatter.not_found(message="报警记录不存在")
+    except IntegrityError as e:
+        logger.warning(f"解决报警失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"解决报警失败: 数据冲突 - {str(e)}")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"解决报警失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"解决报警失败: {str(e)}", exc_info=True)
+        logger.error(f"解决报警失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="解决报警失败")
 
@@ -335,8 +386,22 @@ async def close_alarm(record_id: int):
         formatter = create_formatter()
         return formatter.success(data={"id": record.id, "status": record.status}, message="报警已关闭")
 
+    except DoesNotExist:
+        logger.warning(f"关闭报警失败: 报警记录不存在 (record_id={record_id})")
+        formatter = create_formatter()
+        return formatter.not_found(message="报警记录不存在")
+    except IntegrityError as e:
+        logger.warning(f"关闭报警失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"关闭报警失败: 数据冲突 - {str(e)}")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"关闭报警失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"关闭报警失败: {str(e)}", exc_info=True)
+        logger.error(f"关闭报警失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="关闭报警失败")
 
@@ -386,8 +451,14 @@ async def batch_handle_alarms(request: BatchHandleRequest):
                 await record.save()
                 success_count += 1
 
+            except IntegrityError as e:
+                logger.warning(f"处理报警记录 {record_id} 失败: 数据完整性错误 - {str(e)}")
+                fail_count += 1
+            except (ValueError, TypeError) as e:
+                logger.warning(f"处理报警记录 {record_id} 失败: 输入验证错误 - {str(e)}")
+                fail_count += 1
             except Exception as e:
-                logger.error(f"处理报警记录 {record_id} 失败: {str(e)}")
+                logger.error(f"处理报警记录 {record_id} 失败: 未预期的错误 - {type(e).__name__}: {str(e)}")
                 fail_count += 1
 
         formatter = create_formatter()
@@ -396,8 +467,14 @@ async def batch_handle_alarms(request: BatchHandleRequest):
             message=f"批量处理完成，成功{success_count}条，失败{fail_count}条",
         )
 
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"批量处理报警失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"批量处理报警失败: {str(e)}", exc_info=True)
+        logger.error(f"批量处理报警失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="批量处理报警失败")
 
@@ -442,7 +519,17 @@ async def get_trigger_history(
         formatter = create_formatter()
         return formatter.success(data=paginated, message=f"获取触发历史成功，共{total}条记录")
 
+    except DoesNotExist:
+        logger.warning(f"获取触发历史失败: 报警记录不存在 (record_id={record_id})")
+        formatter = create_formatter()
+        return formatter.not_found(message="报警记录不存在")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取触发历史失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"输入参数错误: {str(e)}")
     except Exception as e:
-        logger.error(f"获取触发历史失败: {str(e)}", exc_info=True)
+        logger.error(f"获取触发历史失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
         return formatter.error(message="获取触发历史失败")

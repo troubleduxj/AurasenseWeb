@@ -68,7 +68,7 @@
             <div class="stat-content">
               <the-icon icon="material-symbols:rule" size="32" class="stat-icon" />
               <div class="stat-info">
-                <div class="stat-value">{{ stats.totalRules }}</div>
+                <div class="stat-value">{{ globalStats.totalRules }}</div>
                 <div class="stat-label">规则总数</div>
               </div>
             </div>
@@ -79,7 +79,7 @@
             <div class="stat-content">
               <the-icon icon="material-symbols:play-circle" size="32" class="stat-icon active" />
               <div class="stat-info">
-                <div class="stat-value">{{ stats.activeRules }}</div>
+                <div class="stat-value">{{ globalStats.activeRules }}</div>
                 <div class="stat-label">启用规则</div>
               </div>
             </div>
@@ -90,7 +90,7 @@
             <div class="stat-content">
               <the-icon icon="material-symbols:touch-app" size="32" class="stat-icon" />
               <div class="stat-info">
-                <div class="stat-value">{{ stats.todayHits }}</div>
+                <div class="stat-value">{{ globalStats.todayHits }}</div>
                 <div class="stat-label">今日命中</div>
               </div>
             </div>
@@ -101,7 +101,7 @@
             <div class="stat-content">
               <the-icon icon="material-symbols:save-clock" size="32" class="stat-icon" />
               <div class="stat-info">
-                <div class="stat-value">{{ stats.savedRequests }}</div>
+                <div class="stat-value">{{ globalStats.savedRequests }}</div>
                 <div class="stat-label">节省请求</div>
               </div>
             </div>
@@ -183,18 +183,34 @@
         </n-collapse-transition>
 
         <!-- 数据表格 -->
-        <n-data-table
-          :columns="columns"
-          :data="filteredData"
-          :loading="loading"
-          :pagination="pagination"
-          :bordered="false"
-          :row-key="(row) => row.id"
-          :checked-row-keys="selectedRowKeys"
-          @update:checked-row-keys="handleSelectionChange"
-          @update:page="handlePageChange"
-          @update:page-size="handlePageSizeChange"
-        />
+        <div style="overflow-x: auto;">
+          <n-data-table
+            :columns="columns"
+            :data="filteredData"
+            :loading="loading"
+            :remote="true"
+            :bordered="false"
+            :row-key="(row) => row.id"
+            :checked-row-keys="selectedRowKeys"
+            :pagination="false"
+            style="min-width: 1400px;"
+            @update:checked-row-keys="handleSelectionChange"
+          />
+        </div>
+        
+        <!-- 分页组件（在滚动容器外部） -->
+        <div style="margin-top: 16px; display: flex; justify-content: flex-end;">
+          <n-pagination
+            v-model:page="pagination.page"
+            v-model:page-size="pagination.pageSize"
+            :item-count="pagination.itemCount"
+            :page-sizes="pagination.pageSizes"
+            :show-size-picker="pagination.showSizePicker"
+            :show-quick-jumper="pagination.showQuickJumper"
+            @update:page="handlePageChange"
+            @update:page-size="handlePageSizeChange"
+          />
+        </div>
       </n-space>
     </n-card>
 
@@ -432,7 +448,7 @@
     >
       <n-space vertical :size="24">
         <!-- 文件上传 -->
-        <n-form-item label="选择文件"
+        <n-form-item label="选择文件">
           <n-upload
             accept=".json"
             :max="1"
@@ -450,7 +466,7 @@
         </n-form-item>
 
         <!-- 格式选择 -->
-        <n-form-item label="导入格式"
+        <n-form-item label="导入格式">
           <n-radio-group v-model:value="importFormat">
             <n-space>
               <n-radio value="auto">自动检测</n-radio>
@@ -471,7 +487,7 @@
         </n-alert>
 
         <!-- 操作按钮 -->
-        <n-space justify="end"
+        <n-space justify="end">
           <n-button @click="showImportDialog = false">取消</n-button>
           <n-button type="primary" :loading="importLoading" :disabled="!importFile" @click="confirmImport">
             开始导入
@@ -489,10 +505,10 @@
     >
       <n-space vertical :size="24">
         <n-alert type="info">
-          当前共有 {{ stats.totalRules }} 条规则，其中 {{ stats.activeRules }} 条已启用
+          当前共有 {{ globalStats.totalRules }} 条规则，其中 {{ globalStats.activeRules }} 条已启用
         </n-alert>
 
-        <n-form-item label="导出格式"
+        <n-form-item label="导出格式">
           <n-radio-group v-model:value="exportFormat">
             <n-space vertical>
               <n-radio value="json">
@@ -500,13 +516,13 @@
                   <strong>标准 JSON 格式</strong>
                   <n-tag size="small" type="success">推荐</n-tag>
                 </n-space>
-                <div style="color: #999; font-size: 12px; margin-top: 4px"
+                <div style="color: #999; font-size: 12px; margin-top: 4px">
                   适合备份和迁移，包含完整的规则信息
                 </div>
               </n-radio>
               <n-radio value="postman">
                 <strong>Postman Collection</strong>
-                <div style="color: #999; font-size: 12px; margin-top: 4px"
+                <div style="color: #999; font-size: 12px; margin-top: 4px">
                   可导入到 Postman 进行 API 测试
                 </div>
               </n-radio>
@@ -514,7 +530,7 @@
           </n-radio-group>
         </n-form-item>
 
-        <n-space justify="end"
+        <n-space justify="end">
           <n-button @click="showExportDialog = false">取消</n-button>
           <n-button type="primary" :loading="exportLoading" @click="confirmExport">
             <template #icon>
@@ -542,6 +558,7 @@ import {
   NFormItem,
   NFormItemGi,
   NDataTable,
+  NPagination,
   NModal,
   NDrawer,
   NCard,
@@ -612,6 +629,14 @@ const batchOperating = ref(false);
 
 // 统计数据
 const stats = ref({
+  totalRules: 0,
+  activeRules: 0,
+  todayHits: 0,
+  savedRequests: 0,
+});
+
+// 全局统计数据（用于统计卡片，不受分页影响）
+const globalStats = ref({
   totalRules: 0,
   activeRules: 0,
   todayHits: 0,
@@ -928,16 +953,18 @@ const mockTemplates = ref([
 
 // 表格列配置
 const columns = [
-  { title: "ID", key: "id", width: 60, align: "center" },
+  { title: "ID", key: "id", width: 60, align: "center", fixed: "left" },
   {
     title: "规则名称",
     key: "name",
-    width: 150,
+    width: 220,
+    fixed: "left",
     ellipsis: { tooltip: true },
   },
   {
     title: "URL 匹配路径",
     key: "url_pattern",
+    width: 500,
     ellipsis: { tooltip: true },
   },
   {
@@ -965,6 +992,7 @@ const columns = [
     key: "actions",
     width: 200,
     align: "center",
+    fixed: "right",
     render: (row) => {
       return h(NSpace, { justify: "center" }, {
         default: () => [
@@ -999,15 +1027,24 @@ const filteredTemplates = computed(() => {
 const loadData = async () => {
   loading.value = true;
   try {
-    const response = await requestV2.get("/mock-data", {
-      params: {
-        page: pagination.value.page,
-        page_size: pagination.value.pageSize,
-        search: searchText.value,
-        method: searchMethod.value,
-        enabled: searchStatus.value,
-      },
-    });
+    // 构建请求参数，只传递有值的参数
+    const params = {
+      page: pagination.value.page,
+      page_size: pagination.value.pageSize,
+    };
+    
+    // 只在有值时添加参数
+    if (searchText.value) {
+      params.keyword = searchText.value;
+    }
+    if (searchMethod.value) {
+      params.method = searchMethod.value;
+    }
+    if (searchStatus.value !== null && searchStatus.value !== undefined) {
+      params.enabled = searchStatus.value;
+    }
+    
+    const response = await requestV2.get("/mock-data", { params });
     if (response.success) {
       dataList.value = response.data.items || [];
       pagination.value.itemCount = response.data.total || 0;
@@ -1022,10 +1059,38 @@ const loadData = async () => {
 };
 
 const updateStats = () => {
+  // 表格内的统计使用当前页数据
   stats.value.totalRules = dataList.value.length;
   stats.value.activeRules = dataList.value.filter((r) => r.enabled).length;
   stats.value.todayHits = dataList.value.reduce((sum, r) => sum + (r.hit_count || 0), 0);
-  stats.value.savedRequests = stats.value.todayHits * 3; // 估算
+  stats.value.savedRequests = stats.value.todayHits * 3;
+};
+
+// 加载全局统计数据（用于统计卡片）
+const loadGlobalStats = async () => {
+  try {
+    // 使用专门的统计API获取准确数据
+    const response = await requestV2.get("/mock-data/statistics/overview");
+    if (response.success) {
+      globalStats.value.totalRules = response.data.total_rules || 0;
+      globalStats.value.activeRules = response.data.active_rules || 0;
+      globalStats.value.todayHits = response.data.total_hits || 0;
+      globalStats.value.savedRequests = globalStats.value.todayHits * 3;
+    }
+  } catch (error) {
+    console.error("加载全局统计数据失败:", error);
+    // 降级：使用列表API获取总数
+    try {
+      const response = await requestV2.get("/mock-data", {
+        params: { page: 1, page_size: 1 },
+      });
+      if (response.success) {
+        globalStats.value.totalRules = response.data.total || 0;
+      }
+    } catch (e) {
+      console.error("降级获取统计失败:", e);
+    }
+  }
 };
 
 const checkMockStatus = () => {
@@ -1624,6 +1689,7 @@ const selectAllCurrentPage = () => {
 
 onMounted(() => {
   loadData();
+  loadGlobalStats();
   checkMockStatus();
 });
 </script>
@@ -1762,7 +1828,7 @@ onMounted(() => {
           border: 1px solid var(--border-color-light, #e8e8e8);
           border-radius: 6px;
           overflow: hidden;
-          height: 350px;
+          height: 450px;
         }
       }
     }

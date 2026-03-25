@@ -6,12 +6,11 @@
 """
 
 import asyncio
-import logging
 from typing import Optional, Dict, List, Any
 from datetime import datetime, timedelta
 from decimal import Decimal
 from tortoise.expressions import F
-from tortoise.functions import Avg, Max, Min, Sum, Count
+from tortoise.functions import Avg, Max, Min, Sum
 
 from app.models.alarm import AlarmRule, AlarmRecord
 from app.models.device import DeviceField, DeviceMaintenanceRecord, DeviceHistoryData
@@ -78,7 +77,7 @@ class AlarmDetectionEngine:
             self._cache_time = now
             logger.info(f"报警规则缓存已更新，共 {len(rules)} 条规则 (已过滤未启用报警字段)")
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"加载报警规则失败: {str(e)}")
 
     async def _load_maintenance_status(self) -> None:
@@ -96,7 +95,7 @@ class AlarmDetectionEngine:
 
             self._maintenance_cache_time = datetime.now()
             logger.info(f"维护状态缓存已更新，共 {len(self._maintenance_cache)} 个设备处于维护中")
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"加载维护状态失败: {str(e)}")
 
     async def check_device_data(
@@ -426,7 +425,7 @@ class AlarmDetectionEngine:
 
             return None
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.warning(f"获取统计值失败 {device_code} {field_code}: {str(e)}")
             return None
 
@@ -487,12 +486,12 @@ class AlarmDetectionEngine:
                         return datetime.fromtimestamp(ts / 1000.0)
                     else:
                         return datetime.fromtimestamp(ts)
-                except:
+                except (OverflowError, OSError, ValueError, TypeError):
                     pass
             elif isinstance(ts, str):
                 try:
                     return datetime.fromisoformat(ts)
-                except:
+                except ValueError:
                     pass
 
         return datetime.now()
@@ -661,12 +660,12 @@ class AlarmDetectionEngine:
                 from app.services.notification_service import create_alarm_notification
 
                 await create_alarm_notification(alarm_data)
-            except Exception as notify_error:
+            except (ImportError, RuntimeError, ValueError, TypeError) as notify_error:
                 logger.error(f"创建报警通知失败: {str(notify_error)}")
 
             return alarm_data
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"创建报警记录失败: {str(e)}")
             return None
 
@@ -682,7 +681,7 @@ class AlarmDetectionEngine:
                 trigger_value=Decimal(str(current_value)),
                 trigger_count=F("trigger_count") + 1,
             )
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"合并报警失败: {str(e)}")
 
     async def _should_merge_alarm(self, rule: AlarmRule, alarm_id: int, current_level: str) -> bool:
@@ -752,7 +751,7 @@ class AlarmDetectionEngine:
             # 默认：自动合并
             return True
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"判断合并策略失败: {str(e)}")
             return True  # 出错时默认合并
 
@@ -781,7 +780,7 @@ class AlarmDetectionEngine:
             if count > 0:
                 logger.info(f"已加载 {count} 条活跃报警记录")
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"加载活跃报警失败: {str(e)}")
 
     async def _resolve_alarm(self, alarm_id: int, device_code: str, rule_code: str) -> None:
@@ -818,7 +817,7 @@ class AlarmDetectionEngine:
             if device_code in self._recovery_counts:
                 self._recovery_counts[device_code].pop(rule_code, None)
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"自动解决报警失败: {str(e)}")
 
     async def check_timeout_alarms(self) -> None:
@@ -890,13 +889,13 @@ class AlarmDetectionEngine:
                             }
                             await create_alarm_notification(alarm_data)
                             count += 1
-                        except Exception as e:
+                        except (ImportError, RuntimeError, ValueError, TypeError) as e:
                             logger.error(f"报警升级通知发送失败: {str(e)}")
 
             if count > 0:
                 logger.info(f"已自动升级 {count} 条超时报警")
 
-        except Exception as e:
+        except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"检查报警超时失败: {str(e)}")
 
     async def refresh_rules(self) -> None:

@@ -1,4 +1,7 @@
 import logging
+import os
+from datetime import datetime
+from loguru import logger as loguru_logger
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from tortoise import Tortoise
@@ -17,11 +20,35 @@ try:
 except ImportError:
     raise SettingNotFound("Can not import settings")
 
+# 配置 Loguru 错误日志文件输出
+logs_dir = os.path.join(settings.BASE_DIR, "logs")
+os.makedirs(logs_dir, exist_ok=True)
+log_date = datetime.now().strftime("%Y%m%d")
+error_log_file = os.path.join(logs_dir, f"backend_error_{log_date}.log")
+loguru_logger.add(
+    error_log_file,
+    rotation="00:00",
+    retention="30 days",
+    encoding="utf-8",
+    level="ERROR",
+    enqueue=True,
+    backtrace=True,
+    diagnose=False,
+)
+
 # 配置日志
 logging.basicConfig(
     level=getattr(logging, settings.LOG_LEVEL.upper()), format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
 logger = logging.getLogger(__name__)
+
+# 降噪处理：限制第三方库日志级别
+logging.getLogger("watchfiles").setLevel(logging.WARNING)
+logging.getLogger("passlib").setLevel(logging.WARNING)
+logging.getLogger("tzlocal").setLevel(logging.WARNING)
+logging.getLogger("celery").setLevel(logging.WARNING)
+logging.getLogger("apscheduler").setLevel(logging.INFO)
+logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
 
 @asynccontextmanager
@@ -227,6 +254,10 @@ token: <your-token>""",
             "http://127.0.0.1:3000",
             "http://localhost:3001",
             "http://127.0.0.1:3001",
+            "http://localhost:3002",
+            "http://127.0.0.1:3002",
+            "http://localhost:3003",
+            "http://127.0.0.1:3003",
             "http://localhost:4000",
             "http://127.0.0.1:4000",
             "http://localhost:5173",

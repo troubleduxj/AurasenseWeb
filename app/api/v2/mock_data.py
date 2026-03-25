@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, Request, Query
 from tortoise.expressions import Q
+from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.core.dependency import DependAuth
 from app.core.response_formatter_v2 import ResponseFormatterV2
@@ -73,9 +74,18 @@ async def get_mock_data_list(
             message="获取Mock数据列表成功",
         )
 
+    except DoesNotExist:
+        logger.warning("获取Mock数据列表失败: 资源不存在")
+        return formatter.not_found(message="获取Mock数据列表失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取Mock数据列表失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取Mock数据列表失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取Mock数据列表失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取Mock数据列表失败: {str(e)}")
     except Exception as e:
-        logger.error(f"获取Mock数据列表失败: {str(e)}")
-        return formatter.error(message=f"获取Mock数据列表失败: {str(e)}")
+        logger.error(f"获取Mock数据列表失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="获取Mock数据列表失败: 系统错误，请稍后重试")
 
 
 @router.get("/{mock_id}", summary="获取Mock数据详情", response_model=dict)
@@ -93,9 +103,18 @@ async def get_mock_data_detail(mock_id: int, request: Request, current_user: Use
 
         return formatter.success(data=data.model_dump(), message="获取Mock数据详情成功")
 
+    except DoesNotExist:
+        logger.warning(f"获取Mock数据详情失败: Mock数据不存在 (id={mock_id})")
+        return formatter.not_found(message="获取Mock数据详情失败: Mock数据不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取Mock数据详情失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取Mock数据详情失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取Mock数据详情失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取Mock数据详情失败: {str(e)}")
     except Exception as e:
-        logger.error(f"获取Mock数据详情失败: {str(e)}")
-        return formatter.error(message=f"获取Mock数据详情失败: {str(e)}")
+        logger.error(f"获取Mock数据详情失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="获取Mock数据详情失败: 系统错误，请稍后重试")
 
 
 @router.post("", summary="创建Mock数据", response_model=dict)
@@ -108,7 +127,9 @@ async def create_mock_data(mock_create: MockDataCreate, request: Request, curren
         existing = await MockData.filter(method=mock_create.method, url_pattern=mock_create.url_pattern).first()
 
         if existing:
-            return formatter.error(message=f"已存在相同的Mock规则: {mock_create.method} {mock_create.url_pattern}")
+            return formatter.bad_request(
+                message=f"已存在相同的Mock规则: {mock_create.method} {mock_create.url_pattern}"
+            )
 
         # 创建Mock数据
         mock_data = await MockData.create(
@@ -121,8 +142,18 @@ async def create_mock_data(mock_create: MockDataCreate, request: Request, curren
 
         return formatter.success(data=data.model_dump(), message="创建Mock数据成功")
 
+    except DoesNotExist:
+        logger.warning("创建Mock数据失败: 资源不存在")
+        return formatter.not_found(message="创建Mock数据失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"创建Mock数据失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"创建Mock数据失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"创建Mock数据失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"创建Mock数据失败: {str(e)}")
     except Exception as e:
-        logger.error(f"创建Mock数据失败: {str(e)}")
+        logger.error(f"创建Mock数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="创建Mock数据失败: 系统错误，请稍后重试")
         return formatter.error(message=f"创建Mock数据失败: {str(e)}")
 
 
@@ -147,7 +178,7 @@ async def update_mock_data(
             existing = await MockData.filter(method=check_method, url_pattern=check_url).exclude(id=mock_id).first()
 
             if existing:
-                return formatter.error(message=f"已存在相同的Mock规则: {check_method} {check_url}")
+                return formatter.bad_request(message=f"已存在相同的Mock规则: {check_method} {check_url}")
 
         # 更新字段
         update_data = mock_update.model_dump(exclude_unset=True)
@@ -160,9 +191,18 @@ async def update_mock_data(
 
         return formatter.success(data=data.model_dump(), message="更新Mock数据成功")
 
+    except DoesNotExist:
+        logger.warning(f"更新Mock数据失败: Mock数据不存在 (id={mock_id})")
+        return formatter.not_found(message="更新Mock数据失败: Mock数据不存在")
+    except IntegrityError as e:
+        logger.warning(f"更新Mock数据失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"更新Mock数据失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"更新Mock数据失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"更新Mock数据失败: {str(e)}")
     except Exception as e:
-        logger.error(f"更新Mock数据失败: {str(e)}")
-        return formatter.error(message=f"更新Mock数据失败: {str(e)}")
+        logger.error(f"更新Mock数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="更新Mock数据失败: 系统错误，请稍后重试")
 
 
 @router.delete("/{mock_id}", summary="删除Mock数据", response_model=dict)
@@ -174,7 +214,7 @@ async def delete_mock_data(mock_id: int, request: Request, current_user: User = 
         mock_data = await MockData.get_or_none(id=mock_id)
 
         if not mock_data:
-            return formatter.error(message="Mock数据不存在", code=404)
+            return formatter.not_found(message="删除Mock数据失败: Mock数据不存在")
 
         mock_name = mock_data.name
         await mock_data.delete()
@@ -183,9 +223,18 @@ async def delete_mock_data(mock_id: int, request: Request, current_user: User = 
 
         return formatter.success(message=f"删除Mock数据成功: {mock_name}")
 
+    except DoesNotExist:
+        logger.warning(f"删除Mock数据失败: Mock数据不存在 (id={mock_id})")
+        return formatter.not_found(message="删除Mock数据失败: Mock数据不存在")
+    except IntegrityError as e:
+        logger.warning(f"删除Mock数据失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"删除Mock数据失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"删除Mock数据失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"删除Mock数据失败: {str(e)}")
     except Exception as e:
-        logger.error(f"删除Mock数据失败: {str(e)}")
-        return formatter.error(message=f"删除Mock数据失败: {str(e)}")
+        logger.error(f"删除Mock数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="删除Mock数据失败: 系统错误，请稍后重试")
 
 
 @router.post("/batch-delete", summary="批量删除Mock数据", response_model=dict)
@@ -202,9 +251,18 @@ async def batch_delete_mock_data(
 
         return formatter.success(data={"deleted_count": deleted_count}, message=f"成功删除 {deleted_count} 条Mock数据")
 
+    except DoesNotExist:
+        logger.warning("批量删除Mock数据失败: 资源不存在")
+        return formatter.not_found(message="批量删除Mock数据失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"批量删除Mock数据失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"批量删除Mock数据失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"批量删除Mock数据失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"批量删除Mock数据失败: {str(e)}")
     except Exception as e:
-        logger.error(f"批量删除Mock数据失败: {str(e)}")
-        return formatter.error(message=f"批量删除Mock数据失败: {str(e)}")
+        logger.error(f"批量删除Mock数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="批量删除Mock数据失败: 系统错误，请稍后重试")
 
 
 @router.post("/{mock_id}/toggle", summary="切换Mock启用状态", response_model=dict)
@@ -218,7 +276,7 @@ async def toggle_mock_data(
         mock_data = await MockData.get_or_none(id=mock_id)
 
         if not mock_data:
-            return formatter.error(message="Mock数据不存在", code=404)
+            return formatter.not_found(message="切换Mock状态失败: Mock数据不存在")
 
         mock_data.enabled = toggle_request.enabled
         await mock_data.save()
@@ -228,9 +286,18 @@ async def toggle_mock_data(
 
         return formatter.success(data={"enabled": mock_data.enabled}, message=f"Mock数据已{status}")
 
+    except DoesNotExist:
+        logger.warning(f"切换Mock状态失败: Mock数据不存在 (id={mock_id})")
+        return formatter.not_found(message="切换Mock状态失败: Mock数据不存在")
+    except IntegrityError as e:
+        logger.warning(f"切换Mock状态失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"切换Mock状态失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"切换Mock状态失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"切换Mock状态失败: {str(e)}")
     except Exception as e:
-        logger.error(f"切换Mock状态失败: {str(e)}")
-        return formatter.error(message=f"切换Mock状态失败: {str(e)}")
+        logger.error(f"切换Mock状态失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="切换Mock状态失败: 系统错误，请稍后重试")
 
 
 @router.get("/active/list", summary="获取所有启用的Mock规则", response_model=dict)
@@ -257,9 +324,18 @@ async def get_active_mock_rules(request: Request):
 
         return formatter.success(data=rules, message=f"获取到 {len(rules)} 条启用的Mock规则")
 
+    except DoesNotExist:
+        logger.warning("获取启用的Mock规则失败: 资源不存在")
+        return formatter.not_found(message="获取启用的Mock规则失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取启用的Mock规则失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取启用的Mock规则失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取启用的Mock规则失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取启用的Mock规则失败: {str(e)}")
     except Exception as e:
-        logger.error(f"获取启用的Mock规则失败: {str(e)}")
-        return formatter.error(message=f"获取启用的Mock规则失败: {str(e)}")
+        logger.error(f"获取启用的Mock规则失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="获取启用的Mock规则失败: 系统错误，请稍后重试")
 
 
 @router.post("/{mock_id}/hit", summary="记录Mock命中", response_model=dict)
@@ -277,9 +353,18 @@ async def record_mock_hit(mock_id: int, request: Request):
 
         return formatter.success(message="记录成功")
 
+    except DoesNotExist:
+        logger.warning(f"记录Mock命中失败: Mock数据不存在 (id={mock_id})")
+        return formatter.not_found(message="记录Mock命中失败: Mock数据不存在")
+    except IntegrityError as e:
+        logger.warning(f"记录Mock命中失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"记录Mock命中失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"记录Mock命中失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"记录Mock命中失败: {str(e)}")
     except Exception as e:
-        logger.error(f"记录Mock命中失败: {str(e)}")
-        return formatter.success(message="记录失败（不影响Mock功能）")
+        logger.error(f"记录Mock命中失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="记录Mock命中失败: 系统错误，请稍后重试")
 
 
 @router.post("/import", summary="导入Mock数据", response_model=dict)
@@ -327,9 +412,25 @@ async def import_mock_data(request: Request, import_data: dict, current_user: Us
                     )
                     imported_count += 1
 
+                except DoesNotExist:
+                    failed_count += 1
+                    errors.append(f"{item.get('name', 'unknown')}: 资源不存在")
+                    logger.warning(f"导入Mock数据失败: {item.get('name', 'unknown')} 资源不存在")
+                except IntegrityError as e:
+                    failed_count += 1
+                    errors.append(f"{item.get('name', 'unknown')}: 数据完整性错误 - {str(e)}")
+                    logger.warning(f"导入Mock数据失败: {item.get('name', 'unknown')} 数据完整性错误 - {str(e)}")
+                except (ValueError, TypeError) as e:
+                    failed_count += 1
+                    errors.append(f"{item.get('name', 'unknown')}: 输入验证错误 - {str(e)}")
+                    logger.warning(f"导入Mock数据失败: {item.get('name', 'unknown')} 输入验证错误 - {str(e)}")
                 except Exception as e:
                     failed_count += 1
                     errors.append(f"{item.get('name', 'unknown')}: {str(e)}")
+                    logger.error(
+                        f"导入Mock数据失败: {item.get('name', 'unknown')} 未预期的错误 - {type(e).__name__}: {str(e)}",
+                        exc_info=True,
+                    )
 
         elif "mocks" in import_data or isinstance(import_data, list):
             # 标准JSON格式
@@ -350,9 +451,25 @@ async def import_mock_data(request: Request, import_data: dict, current_user: Us
                     )
                     imported_count += 1
 
+                except DoesNotExist:
+                    failed_count += 1
+                    errors.append(f"{mock_item.get('name', 'unknown')}: 资源不存在")
+                    logger.warning(f"导入Mock数据失败: {mock_item.get('name', 'unknown')} 资源不存在")
+                except IntegrityError as e:
+                    failed_count += 1
+                    errors.append(f"{mock_item.get('name', 'unknown')}: 数据完整性错误 - {str(e)}")
+                    logger.warning(f"导入Mock数据失败: {mock_item.get('name', 'unknown')} 数据完整性错误 - {str(e)}")
+                except (ValueError, TypeError) as e:
+                    failed_count += 1
+                    errors.append(f"{mock_item.get('name', 'unknown')}: 输入验证错误 - {str(e)}")
+                    logger.warning(f"导入Mock数据失败: {mock_item.get('name', 'unknown')} 输入验证错误 - {str(e)}")
                 except Exception as e:
                     failed_count += 1
                     errors.append(f"{mock_item.get('name', 'unknown')}: {str(e)}")
+                    logger.error(
+                        f"导入Mock数据失败: {mock_item.get('name', 'unknown')} 未预期的错误 - {type(e).__name__}: {str(e)}",
+                        exc_info=True,
+                    )
 
         return formatter.success(
             data={
@@ -363,9 +480,18 @@ async def import_mock_data(request: Request, import_data: dict, current_user: Us
             message=f"导入完成: 成功 {imported_count} 条, 失败 {failed_count} 条",
         )
 
+    except DoesNotExist:
+        logger.warning("导入Mock数据失败: 资源不存在")
+        return formatter.not_found(message="导入Mock数据失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"导入Mock数据失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"导入Mock数据失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"导入Mock数据失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"导入Mock数据失败: {str(e)}")
     except Exception as e:
-        logger.error(f"导入Mock数据失败: {str(e)}")
-        return formatter.error(message=f"导入失败: {str(e)}")
+        logger.error(f"导入Mock数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="导入Mock数据失败: 系统错误，请稍后重试")
 
 
 @router.post("/batch/enable", summary="批量启用/禁用Mock规则", response_model=dict)
@@ -378,7 +504,7 @@ async def batch_enable_mock(request: Request, batch_data: dict, current_user: Us
         enabled = batch_data.get("enabled", True)
 
         if not ids:
-            return formatter.error(message="请选择要操作的规则", code=400)
+            return formatter.bad_request(message="批量启用/禁用Mock规则失败: 请选择要操作的规则")
 
         # 批量更新
         updated_count = await MockData.filter(id__in=ids).update(enabled=enabled)
@@ -386,9 +512,18 @@ async def batch_enable_mock(request: Request, batch_data: dict, current_user: Us
         action = "启用" if enabled else "禁用"
         return formatter.success(data={"updated_count": updated_count}, message=f"成功{action} {updated_count} 条规则")
 
+    except DoesNotExist:
+        logger.warning("批量启用/禁用Mock规则失败: 资源不存在")
+        return formatter.not_found(message="批量启用/禁用Mock规则失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"批量启用/禁用Mock规则失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"批量启用/禁用Mock规则失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"批量启用/禁用Mock规则失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"批量启用/禁用Mock规则失败: {str(e)}")
     except Exception as e:
-        logger.error(f"批量操作失败: {str(e)}")
-        return formatter.error(message=f"批量操作失败: {str(e)}")
+        logger.error(f"批量启用/禁用Mock规则失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="批量启用/禁用Mock规则失败: 系统错误，请稍后重试")
 
 
 @router.post("/batch/delete", summary="批量删除Mock规则", response_model=dict)
@@ -400,16 +535,25 @@ async def batch_delete_mock(request: Request, batch_data: dict, current_user: Us
         ids = batch_data.get("ids", [])
 
         if not ids:
-            return formatter.error(message="请选择要删除的规则", code=400)
+            return formatter.bad_request(message="批量删除Mock规则失败: 请选择要删除的规则")
 
         # 批量删除
         deleted_count = await MockData.filter(id__in=ids).delete()
 
         return formatter.success(data={"deleted_count": deleted_count}, message=f"成功删除 {deleted_count} 条规则")
 
+    except DoesNotExist:
+        logger.warning("批量删除Mock规则失败: 资源不存在")
+        return formatter.not_found(message="批量删除Mock规则失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"批量删除Mock规则失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"批量删除Mock规则失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"批量删除Mock规则失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"批量删除Mock规则失败: {str(e)}")
     except Exception as e:
-        logger.error(f"批量删除失败: {str(e)}")
-        return formatter.error(message=f"批量删除失败: {str(e)}")
+        logger.error(f"批量删除Mock规则失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="批量删除Mock规则失败: 系统错误，请稍后重试")
 
 
 @router.get("/export/all", summary="导出所有Mock数据", response_model=dict)
@@ -474,8 +618,11 @@ async def export_mock_data(
                     }
                     collection["item"].append(item)
 
+                except (ValueError, TypeError) as e:
+                    logger.warning(f"导出规则 {mock.name} 失败: 数据格式错误 - {str(e)}")
+                    continue
                 except Exception as e:
-                    logger.warning(f"导出规则 {mock.name} 失败: {str(e)}")
+                    logger.warning(f"导出规则 {mock.name} 失败: 未预期的错误 - {type(e).__name__}: {str(e)}")
                     continue
 
             return formatter.success(data=collection, message=f"成功导出 {len(collection['item'])} 条规则为Postman格式")
@@ -501,12 +648,68 @@ async def export_mock_data(
                     }
                     export_data["mocks"].append(mock_dict)
 
+                except (ValueError, TypeError) as e:
+                    logger.warning(f"导出规则 {mock.name} 失败: 数据格式错误 - {str(e)}")
+                    continue
                 except Exception as e:
-                    logger.warning(f"导出规则 {mock.name} 失败: {str(e)}")
+                    logger.warning(f"导出规则 {mock.name} 失败: 未预期的错误 - {type(e).__name__}: {str(e)}")
                     continue
 
             return formatter.success(data=export_data, message=f"成功导出 {len(export_data['mocks'])} 条规则")
 
+    except DoesNotExist:
+        logger.warning("导出Mock数据失败: 资源不存在")
+        return formatter.not_found(message="导出Mock数据失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"导出Mock数据失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"导出Mock数据失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"导出Mock数据失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"导出Mock数据失败: {str(e)}")
     except Exception as e:
-        logger.error(f"导出Mock数据失败: {str(e)}")
-        return formatter.error(message=f"导出失败: {str(e)}")
+        logger.error(f"导出Mock数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="导出Mock数据失败: 系统错误，请稍后重试")
+
+
+@router.get("/statistics/overview", summary="获取Mock数据统计概览", response_model=dict)
+async def get_mock_statistics_overview(
+    request: Request,
+    current_user: User = DependAuth,
+):
+    """
+    获取Mock数据的统计概览信息
+    返回规则总数、启用数、今日命中数等
+    """
+    try:
+        # 获取总数
+        total_rules = await MockData.all().count()
+
+        # 获取启用的规则数
+        active_rules = await MockData.filter(enabled=True).count()
+
+        # 获取总命中次数
+        total_hits_result = await MockData.all().values_list("hit_count", flat=True)
+        total_hits = sum(total_hits_result or [])
+
+        return formatter.success(
+            data={
+                "total_rules": total_rules,
+                "active_rules": active_rules,
+                "disabled_rules": total_rules - active_rules,
+                "total_hits": total_hits,
+            },
+            message="获取Mock数据统计概览成功",
+        )
+
+    except DoesNotExist:
+        logger.warning("获取Mock数据统计概览失败: 资源不存在")
+        return formatter.not_found(message="获取Mock数据统计概览失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取Mock数据统计概览失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取Mock数据统计概览失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取Mock数据统计概览失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取Mock数据统计概览失败: {str(e)}")
+    except Exception as e:
+        logger.error(f"获取Mock数据统计概览失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="获取Mock数据统计概览失败: 系统错误，请稍后重试")

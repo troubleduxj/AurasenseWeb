@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Query, Request, Depends
 from tortoise.transactions import in_transaction
+from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.core.dependency import DependAuth
 from app.core.response_formatter_v2 import create_formatter
@@ -19,17 +20,15 @@ from app.schemas.devices import (
     DeviceFieldConfigResponse,
     DeviceFieldConfigQuery,
     DeviceFieldConfigCreate,
-    DeviceFieldConfigUpdate
+    DeviceFieldConfigUpdate,
 )
 from app.models.device import DeviceField, DeviceType
 from app.models.system import SysDictType, SysDictData
 from app.models.admin import User
-from app.core.device_maintenance_permissions import (
-    require_device_field_config_read_permission
-)
+from app.core.device_maintenance_permissions import require_device_field_config_read_permission
 from app.services.device_maintenance_permission_service import (
     device_maintenance_permission_service,
-    DeviceMaintenanceAuditAction
+    DeviceMaintenanceAuditAction,
 )
 
 logger = logging.getLogger(__name__)
@@ -82,24 +81,28 @@ async def _get_dict_options(dict_type_code: str) -> List[Dict[str, str]]:
         dict_type = await SysDictType.get_or_none(type_code=dict_type_code)
         if not dict_type:
             return []
-        
-        dict_data = await SysDictData.filter(
-            dict_type=dict_type,
-            is_enabled=True
-        ).order_by('sort_order')
-        
-        return [
-            {"label": item.data_label, "value": item.data_value}
-            for item in dict_data
-        ]
+
+        dict_data = await SysDictData.filter(dict_type=dict_type, is_enabled=True).order_by("sort_order")
+
+        return [{"label": item.data_label, "value": item.data_value} for item in dict_data]
+    except DoesNotExist:
+        logger.warning("获取数据字典选项失败: 字典类型不存在")
+        return []
+    except IntegrityError as e:
+        logger.warning(f"获取数据字典选项失败: 数据完整性错误 - {str(e)}")
+        return []
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取数据字典选项失败: 输入验证错误 - {str(e)}")
+        return []
     except Exception as e:
-        logger.error(f"获取数据字典选项失败: {str(e)}")
+        logger.error(f"获取数据字典选项失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         return []
 
 
 # =====================================================
 # 设备字段配置管理 API v2
 # =====================================================
+
 
 @router.get("/device-fields/{device_type_code}", summary="获取设备类型字段配置", response_model=None)
 async def get_device_field_config(
@@ -108,11 +111,11 @@ async def get_device_field_config(
     field_category: Optional[str] = Query(None, description="字段分类筛选: data_collection/maintenance_record"),
     include_options: bool = Query(True, description="是否包含选项值"),
     use_cache: bool = Query(True, description="是否使用缓存"),
-    current_user: User = Depends(require_device_field_config_read_permission)
+    current_user: User = Depends(require_device_field_config_read_permission),
 ):
     """
     获取指定设备类型的字段配置，包含数据字典选项
-    
+
     - **device_type_code**: 设备类型代码
     - **field_category**: 字段分类筛选（可选）
     - **include_options**: 是否包含选项值
@@ -120,38 +123,32 @@ async def get_device_field_config(
     """
     try:
         formatter = create_formatter(request)
-        
+
         # 构建缓存键
         cache_key = f"device_fields_{device_type_code}_{field_category or 'all'}_{include_options}"
-        
+
         # 尝试从缓存获取
         if use_cache:
             cached_data = _get_cache(cache_key)
             if cached_data is not None:
-                return formatter.success(
-                    data=cached_data,
-                    message="获取设备字段配置成功（缓存）"
-                )
-        
+                return formatter.success(data=cached_data, message="获取设备字段配置成功（缓存）")
+
         # 验证设备类型是否存在
         device_type = await DeviceType.get_or_none(type_code=device_type_code)
         if not device_type:
             return formatter.not_found("设备类型不存在")
-        
+
         # 构建查询条件
-        query = DeviceField.filter(
-            device_type_code=device_type_code,
-            is_active=True
-        )
-        
+        query = DeviceField.filter(device_type_code=device_type_code, is_active=True)
+
         if field_category:
             query = query.filter(field_category=field_category)
-        
+
         # 获取字段配置
-        fields = await query.order_by('sort_order', 'field_name').all()
-        
+        fields = await query.order_by("sort_order", "field_name").all()
+
         logger.info(f"查询到 {len(fields)} 个字段")
-        
+
         field_configs = []
         for field in fields:
             field_config = {
@@ -179,27 +176,32 @@ async def get_device_field_config(
                 "display_config": field.display_config,
                 "is_card_visible": field.is_card_visible,  # ⭐ 新增：卡片显示
                 "card_display_order": field.card_display_order,  # ⭐ 新增：卡片显示顺序
-                "options": None
+                "options": None,
             }
-            
+
             # 如果需要包含选项值且是字典选择类型，获取字典数据
-            if include_options and field.field_type in ['dict_select', 'select'] and field.validation_rule:
+            if include_options and field.field_type in ["dict_select", "select"] and field.validation_rule:
                 try:
                     validation_rule = json.loads(field.validation_rule)
-                    dict_type_code = validation_rule.get('dict_type')
-                    
+                    dict_type_code = validation_rule.get("dict_type")
+
                     if dict_type_code:
                         options = await _get_dict_options(dict_type_code)
-                        field_config['options'] = options
+                        field_config["options"] = options
+                except (ValueError, TypeError) as e:
+                    logger.warning(f"获取字段 {field.field_code} 的选项值失败: 数据格式错误 - {str(e)}")
                 except Exception as e:
-                    logger.warning(f"获取字段 {field.field_code} 的选项值失败: {str(e)}")
-            
+                    logger.error(
+                        f"获取字段 {field.field_code} 的选项值失败: 未预期的错误 - {type(e).__name__}: {str(e)}",
+                        exc_info=True,
+                    )
+
             field_configs.append(field_config)
-        
+
         # 设置缓存
         if use_cache:
             _set_cache(cache_key, field_configs)
-        
+
         # 记录审计日志
         await device_maintenance_permission_service.create_audit_log(
             user=current_user,
@@ -209,34 +211,37 @@ async def get_device_field_config(
                 "device_type_code": device_type_code,
                 "field_category": field_category,
                 "include_options": include_options,
-                "use_cache": use_cache
+                "use_cache": use_cache,
             },
             response_data={"field_count": len(field_configs)},
-            status_code=200
+            status_code=200,
         )
-        
-        return formatter.success(
-            data=field_configs,
-            message="获取设备字段配置成功"
-        )
-        
+
+        return formatter.success(data=field_configs, message="获取设备字段配置成功")
+
+    except DoesNotExist:
+        logger.warning(f"获取设备字段配置失败: 设备类型不存在 (device_type_code={device_type_code})")
+        return formatter.not_found(message="获取设备字段配置失败: 设备类型不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取设备字段配置失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取设备字段配置失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取设备字段配置失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取设备字段配置失败: {str(e)}")
     except Exception as e:
-        logger.error(f"获取设备字段配置失败: {str(e)}")
-        
+        logger.error(f"获取设备字段配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+
         # 记录错误审计日志
         await device_maintenance_permission_service.create_audit_log(
             user=current_user,
             action=DeviceMaintenanceAuditAction.VIEW_DEVICE_FIELDS,
             request=request,
-            request_data={
-                "device_type_code": device_type_code,
-                "field_category": field_category
-            },
+            request_data={"device_type_code": device_type_code, "field_category": field_category},
             status_code=500,
-            error_message=str(e)
+            error_message=str(e),
         )
-        
-        return formatter.internal_error("获取设备字段配置失败")
+
+        return formatter.internal_error(message="获取设备字段配置失败: 系统错误，请稍后重试")
 
 
 @router.get("/device-fields", summary="获取所有设备类型字段配置", response_model=None)
@@ -245,47 +250,41 @@ async def get_all_device_field_configs(
     field_category: Optional[str] = Query(None, description="字段分类筛选"),
     include_options: bool = Query(False, description="是否包含选项值"),
     use_cache: bool = Query(True, description="是否使用缓存"),
-    current_user: User = Depends(require_device_field_config_read_permission)
+    current_user: User = Depends(require_device_field_config_read_permission),
 ):
     """
     获取所有设备类型的字段配置
-    
+
     - **field_category**: 字段分类筛选（可选）
     - **include_options**: 是否包含选项值
     - **use_cache**: 是否使用缓存
     """
     try:
         formatter = create_formatter(request)
-        
+
         # 构建缓存键
         cache_key = f"all_device_fields_{field_category or 'all'}_{include_options}"
-        
+
         # 尝试从缓存获取
         if use_cache:
             cached_data = _get_cache(cache_key)
             if cached_data is not None:
-                return formatter.success(
-                    data=cached_data,
-                    message="获取所有设备字段配置成功（缓存）"
-                )
-        
+                return formatter.success(data=cached_data, message="获取所有设备字段配置成功（缓存）")
+
         # 获取所有激活的设备类型
-        device_types = await DeviceType.filter(is_active=True).order_by('type_name').all()
-        
+        device_types = await DeviceType.filter(is_active=True).order_by("type_name").all()
+
         result = {}
         for device_type in device_types:
             # 构建查询条件
-            query = DeviceField.filter(
-                device_type_code=device_type.type_code,
-                is_active=True
-            )
-            
+            query = DeviceField.filter(device_type_code=device_type.type_code, is_active=True)
+
             if field_category:
                 query = query.filter(field_category=field_category)
-            
+
             # 获取字段配置
-            fields = await query.order_by('sort_order', 'field_name').all()
-            
+            fields = await query.order_by("sort_order", "field_name").all()
+
             field_configs = []
             for field in fields:
                 field_config = {
@@ -308,70 +307,80 @@ async def get_all_device_field_configs(
                     "data_range": field.data_range,
                     "alarm_threshold": field.alarm_threshold,
                     "display_config": field.display_config,
-                    "options": None
+                    "options": None,
                 }
-                
+
                 # 如果需要包含选项值且是字典选择类型，获取字典数据
-                if include_options and field.field_type in ['dict_select', 'select'] and field.validation_rule:
+                if include_options and field.field_type in ["dict_select", "select"] and field.validation_rule:
                     try:
                         validation_rule = json.loads(field.validation_rule)
-                        dict_type_code = validation_rule.get('dict_type')
-                        
+                        dict_type_code = validation_rule.get("dict_type")
+
                         if dict_type_code:
                             options = await _get_dict_options(dict_type_code)
-                            field_config['options'] = options
+                            field_config["options"] = options
+                    except (ValueError, TypeError) as e:
+                        logger.warning(f"获取字段 {field.field_code} 的选项值失败: 数据格式错误 - {str(e)}")
                     except Exception as e:
-                        logger.warning(f"获取字段 {field.field_code} 的选项值失败: {str(e)}")
-                
+                        logger.error(
+                            f"获取字段 {field.field_code} 的选项值失败: 未预期的错误 - {type(e).__name__}: {str(e)}",
+                            exc_info=True,
+                        )
+
                 field_configs.append(field_config)
-            
+
             result[device_type.type_code] = {
                 "device_type_name": device_type.type_name,
                 "device_type_code": device_type.type_code,
-                "fields": field_configs
+                "fields": field_configs,
             }
-        
+
         # 设置缓存
         if use_cache:
             _set_cache(cache_key, result)
-        
-        return formatter.success(
-            data=result,
-            message="获取所有设备字段配置成功"
-        )
-        
+
+        return formatter.success(data=result, message="获取所有设备字段配置成功")
+
+    except DoesNotExist:
+        logger.warning("获取所有设备字段配置失败: 资源不存在")
+        return formatter.not_found(message="获取所有设备字段配置失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取所有设备字段配置失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取所有设备字段配置失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取所有设备字段配置失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取所有设备字段配置失败: {str(e)}")
     except Exception as e:
-        logger.error(f"获取所有设备字段配置失败: {str(e)}")
-        return formatter.internal_error("获取所有设备字段配置失败")
+        logger.error(f"获取所有设备字段配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="获取所有设备字段配置失败: 系统错误，请稍后重试")
 
 
 @router.post("/device-fields", summary="创建设备字段配置", response_model=None)
 async def create_device_field_config(
     request: Request,
     field_data: DeviceFieldConfigCreate,
-    current_user: User = Depends(require_device_field_config_read_permission)
+    current_user: User = Depends(require_device_field_config_read_permission),
 ):
     """
     创建设备字段配置
-    
+
     - **field_data**: 字段配置数据
     """
     try:
         formatter = create_formatter(request)
-        
+
         # 验证设备类型是否存在
         device_type = await DeviceType.get_or_none(type_code=field_data.device_type_code)
         if not device_type:
             return formatter.bad_request("设备类型不存在")
-        
+
         # 检查字段代码是否已存在
         existing_field = await DeviceField.get_or_none(
-            device_type_code=field_data.device_type_code,
-            field_code=field_data.field_code
+            device_type_code=field_data.device_type_code, field_code=field_data.field_code
         )
         if existing_field:
             return formatter.bad_request("字段代码已存在")
-        
+
         # 创建字段配置
         async with in_transaction("default"):
             field_config = await DeviceField.create(
@@ -396,14 +405,14 @@ async def create_device_field_config(
                 data_range=field_data.data_range,  # JSONField自动处理
                 alarm_threshold=field_data.alarm_threshold,  # JSONField自动处理
                 display_config=field_data.display_config,  # JSONField自动处理
-                is_card_visible=getattr(field_data, 'is_card_visible', False),  # ⭐ 新增：卡片显示
-                card_display_order=getattr(field_data, 'card_display_order', 0),  # ⭐ 新增：卡片显示顺序
-                is_active=True
+                is_card_visible=getattr(field_data, "is_card_visible", False),  # ⭐ 新增：卡片显示
+                card_display_order=getattr(field_data, "card_display_order", 0),  # ⭐ 新增：卡片显示顺序
+                is_active=True,
             )
-        
+
         # 清除相关缓存
         _clear_cache(field_data.device_type_code)
-        
+
         # 构建响应数据
         response_data = {
             "id": field_config.id,
@@ -426,17 +435,23 @@ async def create_device_field_config(
             "card_display_order": field_config.card_display_order,  # ⭐ 新增：卡片显示顺序
             "is_active": field_config.is_active,
             "created_at": field_config.created_at,
-            "updated_at": field_config.updated_at
+            "updated_at": field_config.updated_at,
         }
-        
-        return formatter.success(
-            data=response_data,
-            message="创建设备字段配置成功"
-        )
-        
+
+        return formatter.success(data=response_data, message="创建设备字段配置成功")
+
+    except DoesNotExist:
+        logger.warning("创建设备字段配置失败: 资源不存在")
+        return formatter.not_found(message="创建设备字段配置失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"创建设备字段配置失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"创建设备字段配置失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"创建设备字段配置失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"创建设备字段配置失败: {str(e)}")
     except Exception as e:
-        logger.error(f"创建设备字段配置失败: {str(e)}")
-        return formatter.internal_error("创建设备字段配置失败")
+        logger.error(f"创建设备字段配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="创建设备字段配置失败: 系统错误，请稍后重试")
 
 
 @router.put("/device-fields/{field_id}", summary="更新设备字段配置", response_model=None)
@@ -444,38 +459,38 @@ async def update_device_field_config(
     request: Request,
     field_id: int,
     field_data: DeviceFieldConfigUpdate,
-    current_user: User = Depends(require_device_field_config_read_permission)
+    current_user: User = Depends(require_device_field_config_read_permission),
 ):
     """
     更新设备字段配置
-    
+
     - **field_id**: 字段配置ID
     - **field_data**: 更新的字段配置数据
     """
     try:
         formatter = create_formatter(request)
-        
+
         # 查询字段配置
         field_config = await DeviceField.get_or_none(id=field_id)
         if not field_config:
             return formatter.not_found("字段配置不存在")
-        
+
         # 更新字段配置
         update_data = field_data.model_dump(exclude_unset=True)
         if update_data:
             # 只处理validation_rule字段（字符串类型），其他JSON字段由Tortoise ORM自动处理
-            if 'validation_rule' in update_data and update_data['validation_rule'] is not None:
-                update_data['validation_rule'] = json.dumps(update_data['validation_rule'])
-            
+            if "validation_rule" in update_data and update_data["validation_rule"] is not None:
+                update_data["validation_rule"] = json.dumps(update_data["validation_rule"])
+
             async with in_transaction("default"):
                 await DeviceField.filter(id=field_id).update(**update_data)
-        
+
         # 清除相关缓存
         _clear_cache(field_config.device_type_code)
-        
+
         # 获取更新后的字段配置
         updated_field = await DeviceField.get(id=field_id)
-        
+
         # 构建响应数据
         response_data = {
             "id": updated_field.id,
@@ -498,114 +513,132 @@ async def update_device_field_config(
             "card_display_order": updated_field.card_display_order,  # ⭐ 新增：卡片显示顺序
             "is_active": updated_field.is_active,
             "created_at": updated_field.created_at,
-            "updated_at": updated_field.updated_at
+            "updated_at": updated_field.updated_at,
         }
-        
-        return formatter.success(
-            data=response_data,
-            message="更新设备字段配置成功"
-        )
-        
+
+        return formatter.success(data=response_data, message="更新设备字段配置成功")
+
+    except DoesNotExist:
+        logger.warning(f"更新设备字段配置失败: 字段不存在 (id={field_id})")
+        return formatter.not_found(message="更新设备字段配置失败: 字段不存在")
+    except IntegrityError as e:
+        logger.warning(f"更新设备字段配置失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"更新设备字段配置失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"更新设备字段配置失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"更新设备字段配置失败: {str(e)}")
     except Exception as e:
-        logger.error(f"更新设备字段配置失败: {str(e)}", exc_info=True)
+        logger.error(f"更新设备字段配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         logger.error(f"字段ID: {field_id}")
         logger.error(f"更新数据: {field_data.model_dump(exclude_unset=True)}")
-        return formatter.internal_error(f"更新设备字段配置失败: {str(e)}")
+        return formatter.internal_error(message="更新设备字段配置失败: 系统错误，请稍后重试")
 
 
 @router.delete("/device-fields/{field_id}", summary="删除设备字段配置", response_model=None)
 async def delete_device_field_config(
-    request: Request,
-    field_id: int,
-    current_user: User = Depends(require_device_field_config_read_permission)
+    request: Request, field_id: int, current_user: User = Depends(require_device_field_config_read_permission)
 ):
     """
     删除设备字段配置
-    
+
     - **field_id**: 字段配置ID
     """
     try:
         formatter = create_formatter(request)
-        
+
         # 查询字段配置
         field_config = await DeviceField.get_or_none(id=field_id)
         if not field_config:
             return formatter.not_found("字段配置不存在")
-        
+
         device_type_code = field_config.device_type_code
-        
+
         # 删除字段配置（软删除，设置is_active=False）
         async with in_transaction("default"):
             await DeviceField.filter(id=field_id).update(is_active=False)
-        
+
         # 清除相关缓存
         _clear_cache(device_type_code)
-        
-        return formatter.success(
-            data={"deleted_id": field_id},
-            message="删除设备字段配置成功"
-        )
-        
+
+        return formatter.success(data={"deleted_id": field_id}, message="删除设备字段配置成功")
+
+    except DoesNotExist:
+        logger.warning(f"删除设备字段配置失败: 字段不存在 (id={field_id})")
+        return formatter.not_found(message="删除设备字段配置失败: 字段不存在")
+    except IntegrityError as e:
+        logger.warning(f"删除设备字段配置失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"删除设备字段配置失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"删除设备字段配置失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"删除设备字段配置失败: {str(e)}")
     except Exception as e:
-        logger.error(f"删除设备字段配置失败: {str(e)}")
-        return formatter.internal_error("删除设备字段配置失败")
+        logger.error(f"删除设备字段配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="删除设备字段配置失败: 系统错误，请稍后重试")
 
 
 @router.post("/device-fields/cache/clear", summary="清除字段配置缓存", response_model=None)
 async def clear_field_config_cache(
     request: Request,
     device_type_code: Optional[str] = Query(None, description="设备类型代码（可选，不指定则清除所有缓存）"),
-    current_user: User = Depends(require_device_field_config_read_permission)
+    current_user: User = Depends(require_device_field_config_read_permission),
 ):
     """
     清除字段配置缓存
-    
+
     - **device_type_code**: 设备类型代码（可选）
     """
     try:
         formatter = create_formatter(request)
-        
+
         # 清除缓存
         _clear_cache(device_type_code)
-        
-        message = f"清除设备类型 {device_type_code} 的字段配置缓存成功" if device_type_code else "清除所有字段配置缓存成功"
-        
-        return formatter.success(
-            data={"cleared": True, "device_type_code": device_type_code},
-            message=message
+
+        message = (
+            f"清除设备类型 {device_type_code} 的字段配置缓存成功" if device_type_code else "清除所有字段配置缓存成功"
         )
-        
+
+        return formatter.success(data={"cleared": True, "device_type_code": device_type_code}, message=message)
+
+    except DoesNotExist:
+        logger.warning("清除字段配置缓存失败: 资源不存在")
+        return formatter.not_found(message="清除字段配置缓存失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"清除字段配置缓存失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"清除字段配置缓存失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"清除字段配置缓存失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"清除字段配置缓存失败: {str(e)}")
     except Exception as e:
-        logger.error(f"清除字段配置缓存失败: {str(e)}")
-        return formatter.internal_error("清除字段配置缓存失败")
+        logger.error(f"清除字段配置缓存失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="清除字段配置缓存失败: 系统错误，请稍后重试")
 
 
 @router.get("/device-fields/cache/status", summary="获取缓存状态", response_model=None)
-async def get_cache_status(
-    request: Request,
-    current_user: User = Depends(require_device_field_config_read_permission)
-):
+async def get_cache_status(request: Request, current_user: User = Depends(require_device_field_config_read_permission)):
     """
     获取字段配置缓存状态
     """
     try:
         formatter = create_formatter(request)
-        
+
         cache_status = {
             "total_cached_items": len(_field_config_cache),
             "cache_keys": list(_field_config_cache.keys()),
-            "cache_expiry_times": {
-                key: expiry_time.isoformat() 
-                for key, expiry_time in _cache_expiry.items()
-            },
-            "cache_duration_minutes": CACHE_DURATION.total_seconds() / 60
+            "cache_expiry_times": {key: expiry_time.isoformat() for key, expiry_time in _cache_expiry.items()},
+            "cache_duration_minutes": CACHE_DURATION.total_seconds() / 60,
         }
-        
-        return formatter.success(
-            data=cache_status,
-            message="获取缓存状态成功"
-        )
-        
+
+        return formatter.success(data=cache_status, message="获取缓存状态成功")
+
+    except DoesNotExist:
+        logger.warning("获取缓存状态失败: 资源不存在")
+        return formatter.not_found(message="获取缓存状态失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取缓存状态失败: 数据完整性错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取缓存状态失败: 数据冲突 - {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取缓存状态失败: 输入验证错误 - {str(e)}")
+        return formatter.bad_request(message=f"获取缓存状态失败: {str(e)}")
     except Exception as e:
-        logger.error(f"获取缓存状态失败: {str(e)}")
-        return formatter.internal_error("获取缓存状态失败")
+        logger.error(f"获取缓存状态失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        return formatter.internal_error(message="获取缓存状态失败: 系统错误，请稍后重试")

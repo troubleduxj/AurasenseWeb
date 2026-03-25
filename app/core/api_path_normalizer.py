@@ -73,33 +73,6 @@ class APIPathNormalizer:
             '/device/maintenance/delete': '/api/v2/devices/maintenance/{id}',
             '/device/maintenance/schedule': '/api/v2/devices/maintenance/schedule',
             
-            # AI监控模块 - v2
-            '/ai/predictions': '/api/v2/ai/predictions',
-            '/ai/prediction/list': '/api/v2/ai/predictions',
-            '/ai/prediction/create': '/api/v2/ai/predictions',
-            '/ai/prediction/update': '/api/v2/ai/predictions/{id}',
-            '/ai/prediction/delete': '/api/v2/ai/predictions/{id}',
-            '/ai/prediction/export': '/api/v2/ai/predictions/{id}/export',
-            
-            '/ai/models': '/api/v2/ai/models',
-            '/ai/model/list': '/api/v2/ai/models',
-            '/ai/model/create': '/api/v2/ai/models',
-            '/ai/model/update': '/api/v2/ai/models/{id}',
-            '/ai/model/delete': '/api/v2/ai/models/{id}',
-            '/ai/model/train': '/api/v2/ai/models/{id}/train',
-            
-            '/ai/annotations': '/api/v2/ai/annotations',
-            '/ai/annotation/list': '/api/v2/ai/annotations',
-            '/ai/annotation/create': '/api/v2/ai/annotations',
-            '/ai/annotation/update': '/api/v2/ai/annotations/{id}',
-            '/ai/annotation/delete': '/api/v2/ai/annotations/{id}',
-            
-            '/ai/health-scores': '/api/v2/ai/health-scores',
-            '/ai/health/list': '/api/v2/ai/health-scores',
-            '/ai/health/create': '/api/v2/ai/health-scores',
-            '/ai/health/update': '/api/v2/ai/health-scores/{id}',
-            '/ai/health/delete': '/api/v2/ai/health-scores/{id}',
-            
             # 统计分析 - v2
             '/statistics/online-rate': '/api/v2/statistics/online-rate',
             '/statistics/weld-records': '/api/v2/statistics/weld-records',

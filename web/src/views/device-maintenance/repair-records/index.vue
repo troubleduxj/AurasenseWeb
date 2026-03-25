@@ -793,9 +793,9 @@ onMounted(() => {
   // 检查路由参数，如果有 device_number，自动填充并查询
   if (route.query.device_number) {
     queryItems.device_number = route.query.device_number as string;
-    console.log('从路由参数获取设备编号:', queryItems.device_number);
+    console.log("从路由参数获取设备编号:", queryItems.device_number);
   }
-  
+
   loadTableData();
 });
 </script>

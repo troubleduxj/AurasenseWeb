@@ -9,6 +9,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Query, Depends
 from pydantic import BaseModel, EmailStr
+from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.email import EmailServer
 from app.core.response_formatter_v2 import create_formatter
@@ -50,50 +51,52 @@ class EmailServerUpdate(BaseModel):
 async def get_email_servers(
     search: Optional[str] = Query(None, description="搜索关键词"),
     is_enabled: Optional[bool] = Query(None, description="是否启用"),
-    pagination: dict = Depends(get_pagination_params)
+    pagination: dict = Depends(get_pagination_params),
 ):
     """获取邮件服务器配置列表"""
     try:
         query = EmailServer.all()
-        
+
         if search:
             query = query.filter(name__icontains=search)
         if is_enabled is not None:
             query = query.filter(is_enabled=is_enabled)
-        
+
         total = await query.count()
         servers = await query.order_by("-is_default", "-id").offset(pagination["offset"]).limit(pagination["limit"])
-        
+
         items = []
         for s in servers:
-            items.append({
-                "id": s.id,
-                "name": s.name,
-                "host": s.host,
-                "port": s.port,
-                "username": s.username,
-                "encryption": s.encryption,
-                "from_email": s.from_email,
-                "from_name": s.from_name,
-                "is_default": s.is_default,
-                "is_enabled": s.is_enabled,
-                "test_status": s.test_status,
-                "last_test_time": s.last_test_time.isoformat() if s.last_test_time else None,
-                "remark": s.remark,
-                "created_at": s.created_at.isoformat() if s.created_at else None,
-            })
-        
+            items.append(
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "host": s.host,
+                    "port": s.port,
+                    "username": s.username,
+                    "encryption": s.encryption,
+                    "from_email": s.from_email,
+                    "from_name": s.from_name,
+                    "is_default": s.is_default,
+                    "is_enabled": s.is_enabled,
+                    "test_status": s.test_status,
+                    "last_test_time": s.last_test_time.isoformat() if s.last_test_time else None,
+                    "remark": s.remark,
+                    "created_at": s.created_at.isoformat() if s.created_at else None,
+                }
+            )
+
         paginated = create_pagination_response(
             data=items, total=total, page=pagination["page"], page_size=pagination["page_size"]
         )
-        
+
         formatter = create_formatter()
         return formatter.success(data=paginated, message="获取成功")
-        
+
     except Exception as e:
-        logger.error(f"获取邮件服务器列表失败: {str(e)}", exc_info=True)
+        logger.error(f"获取邮件服务器列表失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         formatter = create_formatter()
-        return formatter.error(message="获取失败")
+        return formatter.internal_error(message="获取邮件服务器列表时发生系统错误")
 
 
 @router.get("/{server_id}", summary="获取邮件服务器详情")
@@ -104,7 +107,7 @@ async def get_email_server(server_id: int):
         if not server:
             formatter = create_formatter()
             return formatter.error(message="服务器配置不存在", code=404)
-        
+
         data = {
             "id": server.id,
             "name": server.name,
@@ -121,14 +124,18 @@ async def get_email_server(server_id: int):
             "last_test_result": server.last_test_result,
             "remark": server.remark,
         }
-        
+
         formatter = create_formatter()
         return formatter.success(data=data, message="获取成功")
-        
-    except Exception as e:
-        logger.error(f"获取邮件服务器详情失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning(f"获取邮件服务器详情失败: 服务器配置不存在 (ID: {server_id})")
         formatter = create_formatter()
-        return formatter.error(message="获取失败")
+        return formatter.not_found(message="服务器配置不存在")
+    except Exception as e:
+        logger.error(f"获取邮件服务器详情失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取邮件服务器详情时发生系统错误")
 
 
 @router.post("", summary="创建邮件服务器配置")
@@ -138,16 +145,24 @@ async def create_email_server(data: EmailServerCreate):
         # 如果设为默认，取消其他默认
         if data.is_default:
             await EmailServer.filter(is_default=True).update(is_default=False)
-        
+
         server = await EmailServer.create(**data.model_dump())
-        
+
         formatter = create_formatter()
         return formatter.success(data={"id": server.id}, message="创建成功")
-        
-    except Exception as e:
-        logger.error(f"创建邮件服务器失败: {str(e)}", exc_info=True)
+
+    except IntegrityError as e:
+        logger.warning(f"创建邮件服务器失败: 数据完整性错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message="创建失败")
+        return formatter.bad_request(message=f"创建邮件服务器失败: {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"创建邮件服务器失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"创建邮件服务器失败: {str(e)}")
+    except Exception as e:
+        logger.error(f"创建邮件服务器失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="创建邮件服务器时发生系统错误")
 
 
 @router.put("/{server_id}", summary="更新邮件服务器配置")
@@ -158,22 +173,34 @@ async def update_email_server(server_id: int, data: EmailServerUpdate):
         if not server:
             formatter = create_formatter()
             return formatter.error(message="服务器配置不存在", code=404)
-        
+
         update_data = data.model_dump(exclude_unset=True)
-        
+
         # 如果设为默认，取消其他默认
         if update_data.get("is_default"):
             await EmailServer.filter(is_default=True).exclude(id=server_id).update(is_default=False)
-        
+
         await EmailServer.filter(id=server_id).update(**update_data, updated_at=datetime.now())
-        
+
         formatter = create_formatter()
         return formatter.success(message="更新成功")
-        
-    except Exception as e:
-        logger.error(f"更新邮件服务器失败: {str(e)}", exc_info=True)
+
+    except DoesNotExist:
+        logger.warning(f"更新邮件服务器失败: 服务器配置不存在 (ID: {server_id})")
         formatter = create_formatter()
-        return formatter.error(message="更新失败")
+        return formatter.not_found(message="服务器配置不存在")
+    except IntegrityError as e:
+        logger.warning(f"更新邮件服务器失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"更新邮件服务器失败: {str(e)}")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"更新邮件服务器失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"更新邮件服务器失败: {str(e)}")
+    except Exception as e:
+        logger.error(f"更新邮件服务器失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="更新邮件服务器时发生系统错误")
 
 
 @router.delete("/{server_id}", summary="删除邮件服务器配置")
@@ -184,16 +211,20 @@ async def delete_email_server(server_id: int):
         if not server:
             formatter = create_formatter()
             return formatter.error(message="服务器配置不存在", code=404)
-        
+
         await server.delete()
-        
+
         formatter = create_formatter()
         return formatter.success(message="删除成功")
-        
-    except Exception as e:
-        logger.error(f"删除邮件服务器失败: {str(e)}", exc_info=True)
+
+    except IntegrityError as e:
+        logger.warning(f"删除邮件服务器失败: 数据完整性错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message="删除失败")
+        return formatter.bad_request(message=f"删除邮件服务器失败: {str(e)}")
+    except Exception as e:
+        logger.error(f"删除邮件服务器失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="删除邮件服务器时发生系统错误")
 
 
 @router.post("/{server_id}/test", summary="测试邮件服务器连接")
@@ -204,12 +235,12 @@ async def test_email_server(server_id: int, test_email: str = Query(..., descrip
         if not server:
             formatter = create_formatter()
             return formatter.error(message="服务器配置不存在", code=404)
-        
+
         # 尝试发送测试邮件
         import smtplib
         from email.mime.text import MIMEText
         from email.mime.multipart import MIMEMultipart
-        
+
         try:
             # 创建SMTP连接
             if server.encryption == "ssl":
@@ -218,43 +249,44 @@ async def test_email_server(server_id: int, test_email: str = Query(..., descrip
                 smtp = smtplib.SMTP(server.host, server.port, timeout=10)
                 if server.encryption == "tls":
                     smtp.starttls()
-            
+
             # 登录
             if server.username and server.password:
                 smtp.login(server.username, server.password)
-            
+
             # 发送测试邮件
             msg = MIMEMultipart()
             msg["From"] = f"{server.from_name} <{server.from_email}>" if server.from_name else server.from_email
             msg["To"] = test_email
             msg["Subject"] = "邮件服务器测试"
             msg.attach(MIMEText("这是一封测试邮件，如果您收到此邮件，说明邮件服务器配置正确。", "plain", "utf-8"))
-            
+
             smtp.sendmail(server.from_email, [test_email], msg.as_string())
             smtp.quit()
-            
+
             # 更新测试状态
             await EmailServer.filter(id=server_id).update(
-                test_status="success",
-                last_test_time=datetime.now(),
-                last_test_result="测试成功"
+                test_status="success", last_test_time=datetime.now(), last_test_result="测试成功"
             )
-            
+
             formatter = create_formatter()
             return formatter.success(message="测试成功，邮件已发送")
-            
+
         except Exception as smtp_error:
             error_msg = str(smtp_error)
+            logger.warning(f"邮件服务器测试失败 (ID: {server_id}): {error_msg}")
             await EmailServer.filter(id=server_id).update(
-                test_status="failed",
-                last_test_time=datetime.now(),
-                last_test_result=error_msg
+                test_status="failed", last_test_time=datetime.now(), last_test_result=error_msg
             )
-            
+
             formatter = create_formatter()
-            return formatter.error(message=f"测试失败: {error_msg}")
-        
-    except Exception as e:
-        logger.error(f"测试邮件服务器失败: {str(e)}", exc_info=True)
+            return formatter.bad_request(message=f"测试失败: {error_msg}")
+
+    except DoesNotExist:
+        logger.warning(f"测试邮件服务器失败: 服务器配置不存在 (ID: {server_id})")
         formatter = create_formatter()
-        return formatter.error(message="测试失败")
+        return formatter.not_found(message="服务器配置不存在")
+    except Exception as e:
+        logger.error(f"测试邮件服务器失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="测试邮件服务器时发生系统错误")

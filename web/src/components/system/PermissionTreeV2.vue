@@ -158,7 +158,6 @@ import {
   AlertCircleOutline as AlarmIcon,
   BarChartOutline as StatsIcon,
   SpeedometerOutline as DashboardIcon,
-  BrainOutline as AiIcon,
 } from "@vicons/ionicons5";
 
 import { getPermissionsByModule } from "@/utils/permission-config-v2";
@@ -211,18 +210,6 @@ const moduleList = [
       "device-types",
       "device-maintenance",
       "device-processes",
-    ],
-  },
-  {
-    key: "ai",
-    label: "AI监控",
-    icon: AiIcon,
-    resources: [
-      "ai-predictions",
-      "ai-models",
-      "ai-annotations",
-      "ai-health-scores",
-      "ai-analysis",
     ],
   },
   {

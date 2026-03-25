@@ -3,32 +3,45 @@
  * 使用 shared API 层，保持与现有 API 接口兼容
  */
 
-import sharedApi from "./shared";
+import { requestV2 } from "@/utils/http/v2-interceptors";
+
+function toListResult(result) {
+  const payload = result?.data ?? result;
+  const data =
+    payload?.items ?? (Array.isArray(payload) ? payload : payload?.data ?? []);
+  const total =
+    result?.total ??
+    payload?.total ??
+    payload?.meta?.total ??
+    result?.meta?.total ??
+    (Array.isArray(data) ? data.length : 0);
+  const meta = result?.meta ?? payload?.meta;
+  return { data, meta, total };
+}
+
+function toDataResult(result) {
+  return { data: result?.data ?? result };
+}
 
 // ========== 设备类型 API ==========
 
 export const deviceTypeApi = {
   // 获取设备类型列表
   list: async (params = {}) => {
-    const result = await sharedApi.device.getDeviceTypes(params);
-    // 透传 meta 和 total 信息，防止分页丢失
-    return {
-      data: result.data,
-      meta: result.meta,
-      total: result.total ?? result.meta?.total,
-    };
+    const result = await requestV2.get("/devices/types", { params });
+    return toListResult(result);
   },
 
   // 获取设备类型详情
   get: async (typeCode) => {
-    const result = await sharedApi.device.getDeviceType(typeCode);
-    return { data: result.data };
+    const result = await requestV2.get(`/devices/types/${typeCode}`);
+    return toDataResult(result);
   },
 
   // 创建设备类型
   create: async (data = {}) => {
-    const result = await sharedApi.device.createDeviceType(data);
-    return { data: result.data };
+    const result = await requestV2.post("/devices/types", data);
+    return toDataResult(result);
   },
 
   // 更新设备类型
@@ -44,11 +57,11 @@ export const deviceTypeApi = {
       updateData = data;
     }
 
-    const result = await sharedApi.device.updateDeviceType(
-      typeCode,
+    const result = await requestV2.put(
+      `/devices/types/${typeCode}`,
       updateData
     );
-    return { data: result.data };
+    return toDataResult(result);
   },
 
   // 删除设备类型
@@ -58,25 +71,25 @@ export const deviceTypeApi = {
         ? typeCodeOrData.type_code
         : typeCodeOrData;
 
-    const result = await sharedApi.device.deleteDeviceType(typeCode, params);
-    return { data: result.data };
+    const result = await requestV2.delete(`/devices/types/${typeCode}`, {
+      params,
+    });
+    return toDataResult(result);
   },
 
   // 批量操作
   batchCreate: async (items) => {
     const results = await Promise.all(
-      items.map((item) => sharedApi.device.createDeviceType(item))
+      items.map((item) => deviceTypeApi.create(item))
     );
-    return { data: results.map((r) => r.data) };
+    return { data: results.map((r) => r.data ?? r) };
   },
 
   batchUpdate: async (items) => {
     const results = await Promise.all(
-      items.map((item) =>
-        sharedApi.device.updateDeviceType(item.type_code, item)
-      )
+      items.map((item) => deviceTypeApi.update(item.type_code, item))
     );
-    return { data: results.map((r) => r.data) };
+    return { data: results.map((r) => r.data ?? r) };
   },
 
   batchDelete: async (items, params = {}) => {
@@ -84,14 +97,17 @@ export const deviceTypeApi = {
     const ids = items.map((item) =>
       typeof item === "object" ? item.id : item
     );
-    const result = await sharedApi.device.batchDeleteDeviceTypes(ids, params);
-    return { data: result.data };
+    const result = await requestV2.post("/devices/types/batch-delete", {
+      ids,
+      ...params,
+    });
+    return toDataResult(result);
   },
 
   // 搜索
   search: async (params) => {
-    const result = await sharedApi.device.searchDevices(params.keyword, params);
-    return { data: result.data };
+    const result = await requestV2.get("/devices/types/search", { params });
+    return toDataResult(result);
   },
 };
 
@@ -100,83 +116,76 @@ export const deviceTypeApi = {
 export const deviceApi = {
   // 获取设备列表
   list: async (params = {}) => {
-    const result = await sharedApi.device.getDevices(params);
-    // 透传 meta 和 total 信息，防止分页丢失
-    return {
-      data: result.data,
-      meta: result.meta,
-      total: result.total ?? result.meta?.total,
-    };
+    const result = await requestV2.get("/devices", { params });
+    return toListResult(result);
   },
 
   // 获取设备详情
   get: async (id) => {
-    const result = await sharedApi.device.getDevice(id);
-    return { data: result.data };
+    const result = await requestV2.get(`/devices/${id}`);
+    return toDataResult(result);
   },
 
   // 根据设备编码获取
   getByCode: async (deviceCode) => {
-    const result = await sharedApi.device.getDeviceByCode(deviceCode);
-    return { data: result.data };
+    const result = await requestV2.get(`/devices/code/${deviceCode}`);
+    return toDataResult(result);
   },
 
   // 创建设备
   create: async (data) => {
-    const result = await sharedApi.device.createDevice(data);
-    return { data: result.data };
+    const result = await requestV2.post("/devices", data);
+    return toDataResult(result);
   },
 
   // 更新设备
   update: async (id, data) => {
-    const result = await sharedApi.device.updateDevice(id, data);
-    return { data: result.data };
+    const result = await requestV2.put(`/devices/${id}`, data);
+    return toDataResult(result);
   },
 
   // 删除设备
   delete: async (id) => {
-    const result = await sharedApi.device.deleteDevice(id);
-    return { data: result.data };
+    const result = await requestV2.delete(`/devices/${id}`);
+    return toDataResult(result);
   },
 
   // 获取关联统计
   getRelatedCounts: async (id) => {
-    const result = await sharedApi.device.getRelatedCounts(id);
-    return { data: result.data };
+    const result = await requestV2.get(`/devices/${id}/related-counts`);
+    return toDataResult(result);
   },
 
   // 批量删除
   batchDelete: async (ids) => {
-    const result = await sharedApi.device.batchDeleteDevices(ids);
-    return { data: result.data };
+    const result = await requestV2.post("/devices/batch-delete", { ids });
+    return toDataResult(result);
   },
 
   // 获取设备统计
   getStats: async () => {
-    const result = await sharedApi.device.getDeviceStats();
-    return { data: result.data };
+    const result = await requestV2.get("/devices/statistics");
+    return toDataResult(result);
   },
 
   // 搜索设备
   search: async (params) => {
-    const result = await sharedApi.device.searchDevices(params.keyword, params);
-    return { data: result.data };
+    const result = await requestV2.get("/devices/search", { params });
+    return toDataResult(result);
   },
 
   // 获取设备报警记录
   getAlarms: async (params) => {
-    const result = await sharedApi.device.getAlarms(params);
-    return {
-      data: result.data,
-      meta: result.meta,
-      total: result.total ?? result.meta?.total,
-    };
+    const result = await requestV2.get("/devices/alarms", { params });
+    return toListResult(result);
   },
 
   // 获取设备字段配置
   getFieldConfig: async (typeCode) => {
-    const result = await sharedApi.device.getDeviceFieldConfig(typeCode);
-    return { data: result.data };
+    const result = await requestV2.get(
+      `/devices/types/${typeCode}/field-config`
+    );
+    return toDataResult(result);
   },
 };
 

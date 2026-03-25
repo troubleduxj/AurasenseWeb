@@ -17,33 +17,34 @@ import PermissionRealtimePlugin from "@/plugins/permission-realtime";
 import { setupGlobalErrorHandler } from "@/utils/vue-error-handler";
 import "@/utils/fix-vue-errors";
 import { autoFixAuthState, watchAuthState } from "@/utils/auth-state-fix";
-import { initMockInterceptor } from "@/utils/mock-interceptor";
+import { initMockInterceptor, disableMock } from "@/utils/mock-interceptor";
 import logger from "@/utils/logger";
 
 // 开发环境检查和工具加载
 if (import.meta.env.DEV) {
   console.log("✅ 开发环境已启用");
+  const enableDevTools = import.meta.env.VITE_ENABLE_DEV_TOOLS === "true";
 
-  // 加载主题系统测试工具
-  import("@/utils/theme-system-test.js")
-    .then(() => {
-      console.log("🔧 主题系统测试工具已加载");
-    })
-    .catch((error) => {
-      console.warn("主题测试工具加载失败:", error);
-    });
+  if (enableDevTools) {
+    import("@/utils/theme-system-test.js")
+      .then(() => {
+        console.log("🔧 主题系统测试工具已加载");
+      })
+      .catch((error) => {
+        console.warn("主题测试工具加载失败:", error);
+      });
 
-  // 加载认证诊断工具
-  import("@/utils/auth-diagnosis.js")
-    .then(() => {
-      console.log("🔧 认证诊断工具已加载");
-      console.log(
-        "💡 可用命令: runAuthDiagnosis(), autoFixAuth(), clearAllAuthData()"
-      );
-    })
-    .catch((error) => {
-      console.warn("认证诊断工具加载失败:", error);
-    });
+    import("@/utils/auth-diagnosis.js")
+      .then(() => {
+        console.log("🔧 认证诊断工具已加载");
+        console.log(
+          "💡 可用命令: runAuthDiagnosis(), autoFixAuth(), clearAllAuthData()"
+        );
+      })
+      .catch((error) => {
+        console.warn("认证诊断工具加载失败:", error);
+      });
+  }
 }
 
 async function setupApp() {
@@ -64,6 +65,9 @@ async function setupApp() {
 
     logger.info("🎭 初始化Mock拦截器...");
     try {
+      if (!import.meta.env.VITE_ENABLE_MOCK) {
+        disableMock();
+      }
       await initMockInterceptor();
       logger.info("✅ Mock拦截器初始化完成");
     } catch (error) {
@@ -100,7 +104,7 @@ async function setupApp() {
       refreshInterval: 30000,
       enableApiInterception: true,
       enableStorageWatch: true,
-      debugMode: import.meta.env.DEV,
+      debugMode: false,
     });
     logger.info("✅ 权限实时更新插件注册完成");
 
@@ -122,7 +126,7 @@ async function setupApp() {
   } catch (error) {
     logger.error("❌ 应用初始化失败", {
       message: error.message,
-      stack: error.stack
+      stack: error.stack,
     });
     throw error;
   }

@@ -247,9 +247,33 @@
     <DeviceRealtimeDetailModal
       v-model:show="detailModalVisible"
       :device="selectedDevice"
-      :monitoring-fields="selectedDevice ? getDeviceFields(selectedDevice.device_type) : []"
-      :device-type-info="selectedDevice ? getDeviceTypeInfo(selectedDevice.device_type) : {}"
-      :color-theme="selectedDevice ? getDeviceTypeColorTheme(selectedDevice.device_type) : 'blue'"
+      :monitoring-fields="
+        selectedDevice
+          ? getDeviceFields(
+              selectedDevice.device_type ||
+                selectedDevice.device_type_code ||
+                selectedDevice.type_code
+            )
+          : []
+      "
+      :device-type-info="
+        selectedDevice
+          ? getDeviceTypeInfo(
+              selectedDevice.device_type ||
+                selectedDevice.device_type_code ||
+                selectedDevice.type_code
+            )
+          : {}
+      "
+      :color-theme="
+        selectedDevice
+          ? getDeviceTypeColorTheme(
+              selectedDevice.device_type ||
+                selectedDevice.device_type_code ||
+                selectedDevice.type_code
+            )
+          : 'blue'
+      "
       @refresh="refreshDeviceDetail"
     />
 
@@ -933,14 +957,14 @@ async function getDeviceCount(typeCode: string) {
  */
 async function updateSkeletonCount() {
   const typeCode = filterType.value;
-  
+
   // 如果filterType为空，表示显示所有设备类型
   if (!typeCode || typeCode === "") {
     console.log("显示所有设备类型，使用默认骨架屏数量");
     skeletonCount.value = 20; // 默认显示20个骨架屏
     return;
   }
-  
+
   const count = await getDeviceCount(typeCode);
 
   deviceCount.value = count;
@@ -1023,9 +1047,36 @@ async function loadDeviceTypes() {
 
     // 使用默认类型选项作为降级处理
     const defaultTypes = [
-      { type_code: "welding", type_name: "焊接设备" },
-      { type_code: "cutting", type_name: "切割设备" },
-      { type_code: "assembly", type_name: "装配设备" },
+      {
+        type_code: "welding",
+        type_name: "焊接设备",
+        extended_info: { card_color_theme: "blue" },
+      },
+      {
+        type_code: "cutting",
+        type_name: "切割设备",
+        extended_info: { card_color_theme: "orange" },
+      },
+      {
+        type_code: "assembly",
+        type_name: "装配设备",
+        extended_info: { card_color_theme: "purple" },
+      },
+      {
+        type_code: "cnc_cut",
+        type_name: "数控切割机",
+        extended_info: { card_color_theme: "emerald" },
+      },
+      {
+        type_code: "argon_weld",
+        type_name: "氩弧焊机",
+        extended_info: { card_color_theme: "violet" },
+      },
+      {
+        type_code: "submerged_arc",
+        type_name: "埋弧焊机",
+        extended_info: { card_color_theme: "amber" },
+      },
     ];
 
     deviceTypes.value = defaultTypes;
@@ -1188,7 +1239,13 @@ async function loadDevicesByHttp() {
         device_id: item.device_id,
         device_code: item.device_code,
         device_name: item.device_name,
-        device_type: item.device_type,
+        device_type: item.device_type || item.type_code || "welding",
+        type_code: item.type_code || item.device_type || "welding",
+        device_type_code:
+          item.device_type_code ||
+          item.type_code ||
+          item.device_type ||
+          "welding",
         device_type_name: item.device_type_name || item.device_type,
         install_location: item.install_location,
         status: item.status,
@@ -1244,6 +1301,53 @@ async function loadDevices() {
 function getDeviceFields(deviceType: string) {
   if (!deviceType) return [];
 
+  const createFallbackFields = (typeCode: string) => [
+    {
+      device_type_code: typeCode,
+      field_code: "preset_current",
+      field_name: "预设电流",
+      field_type: "float",
+      unit: "A",
+      is_monitoring_key: true,
+      is_active: true,
+      is_card_visible: true,
+      sort_order: 1,
+    },
+    {
+      device_type_code: typeCode,
+      field_code: "preset_voltage",
+      field_name: "预设电压",
+      field_type: "float",
+      unit: "V",
+      is_monitoring_key: true,
+      is_active: true,
+      is_card_visible: true,
+      sort_order: 2,
+    },
+    {
+      device_type_code: typeCode,
+      field_code: "weld_current",
+      field_name: "焊接电流",
+      field_type: "float",
+      unit: "A",
+      is_monitoring_key: true,
+      is_active: true,
+      is_card_visible: true,
+      sort_order: 3,
+    },
+    {
+      device_type_code: typeCode,
+      field_code: "weld_voltage",
+      field_name: "焊接电压",
+      field_type: "float",
+      unit: "V",
+      is_monitoring_key: true,
+      is_active: true,
+      is_card_visible: true,
+      sort_order: 4,
+    },
+  ];
+
   // 从本地缓存获取
   const cached = deviceFieldsCache.value.get(deviceType);
   if (cached) {
@@ -1269,8 +1373,7 @@ function getDeviceFields(deviceType: string) {
       // 静默处理错误，避免重复日志
       // store已经记录了错误日志
     });
-
-  return [];
+  return createFallbackFields(deviceType);
 }
 
 /**
@@ -1278,8 +1381,10 @@ function getDeviceFields(deviceType: string) {
  */
 function getDeviceTypeInfo(deviceType: string) {
   if (!deviceType) return {};
-  
-  const typeInfo = deviceTypes.value.find(type => type.type_code === deviceType);
+
+  const typeInfo = deviceTypes.value.find(
+    (type) => type.type_code === deviceType
+  );
   return typeInfo || {};
 }
 
@@ -1287,17 +1392,23 @@ function getDeviceTypeInfo(deviceType: string) {
  * 获取设备分类的主题色
  */
 function getDeviceTypeColorTheme(deviceType: string) {
-  if (!deviceType) return 'blue';
-  
-  const typeInfo = deviceTypes.value.find(type => type.type_code === deviceType);
-  
+  if (!deviceType) return "blue";
+
+  const typeInfo = deviceTypes.value.find(
+    (type) => type.type_code === deviceType
+  );
+
   // 从 extended_info 中获取 card_color_theme
-  if (typeInfo && typeInfo.extended_info && typeInfo.extended_info.card_color_theme) {
+  if (
+    typeInfo &&
+    typeInfo.extended_info &&
+    typeInfo.extended_info.card_color_theme
+  ) {
     return typeInfo.extended_info.card_color_theme;
   }
-  
+
   // 默认返回蓝色
-  return 'blue';
+  return "blue";
 }
 
 /**
@@ -1632,10 +1743,7 @@ watch(filterType, async (newType, oldType) => {
       // WebSocket模式：重新建立连接以切换设备类型
       // 注意：当newType为空字符串时，表示显示所有设备类型
       const deviceTypeForLog = newType || "全部设备类型";
-      console.log(
-        "🔄 重新建立WebSocket连接，切换设备类型:",
-        deviceTypeForLog
-      );
+      console.log("🔄 重新建立WebSocket连接，切换设备类型:", deviceTypeForLog);
 
       // 清空当前设备数据，避免显示旧数据
       allDevices.value = [];
@@ -1809,21 +1917,32 @@ function handlePageSizeChange(pageSize) {
  * 显示设备详情
  */
 async function showDeviceDetails(device) {
+  if (!device.device_type) {
+    device.device_type =
+      device.device_type_code ||
+      device.type_code ||
+      filterType.value ||
+      "welding";
+  }
   selectedDevice.value = device;
-  
+
   // 预加载设备字段配置，确保弹窗打开时有数据
   if (device.device_type) {
     try {
-      const fields = await deviceFieldStore.getMonitoringFields(device.device_type);
+      const fields = await deviceFieldStore.getMonitoringFields(
+        device.device_type
+      );
       if (fields && fields.length > 0) {
         deviceFieldsCache.value.set(device.device_type, fields);
-        console.log(`✅ 预加载设备字段成功: ${device.device_type}, 字段数量: ${fields.length}`);
+        console.log(
+          `✅ 预加载设备字段成功: ${device.device_type}, 字段数量: ${fields.length}`
+        );
       }
     } catch (error) {
-      console.error('预加载设备字段失败:', error);
+      console.error("预加载设备字段失败:", error);
     }
   }
-  
+
   detailModalVisible.value = true;
 }
 
@@ -1865,6 +1984,8 @@ function getDeviceStatusDescription(status) {
  */
 async function showDeviceCharts(device) {
   console.log("showDeviceCharts 被调用，设备数据:", device);
+  detailModalVisible.value = false;
+  selectedDevice.value = null;
 
   // 确保使用正确的设备编码和设备名称字段
   // 优先使用 device_code 作为业务主键，id 作为备选

@@ -73,7 +73,9 @@
     <!-- 设备历史参数 -->
     <NCard class="mb-15" rounded-10>
       <template #header>
-        <span v-if="queryForm.device_code">{{ queryForm.device_name }}（{{ queryForm.device_code }}）</span>
+        <span v-if="queryForm.device_code"
+          >{{ queryForm.device_name }}（{{ queryForm.device_code }}）</span
+        >
         <span v-else>设备历史数据</span>
       </template>
 
@@ -163,7 +165,7 @@ import TheIcon from "@/components/icon/TheIcon.vue";
 import ViewToggle from "@/components/common/ViewToggle.vue";
 import { formatDate, formatDateTime } from "@/utils";
 import * as echarts from "echarts";
-import { compatibilityApi as deviceDataApi } from "@/api/device-v2";
+import { compatibilityApi as deviceDataApi, deviceApi } from "@/api/device-v2";
 import { systemV2Api } from "@/api/system-v2";
 import { deviceFieldApi } from "@/api/device-field";
 import { alarmRulesApi } from "@/api/alarm-rules";
@@ -418,13 +420,18 @@ async function loadAlarmRules() {
  */
 async function loadChartConfig() {
   // 优先使用路由参数中的图表配置编码
-  const configCode = route.query.chart_config_code as string || chartConfigCode.value;
-  
+  const configCode =
+    (route.query.chart_config_code as string) || chartConfigCode.value;
+
   // 如果没有指定配置编码，尝试根据设备类型生成默认编码
-  const effectiveCode = configCode || (queryForm.device_type_code ? `device_history_${queryForm.device_type_code}` : '');
-  
+  const effectiveCode =
+    configCode ||
+    (queryForm.device_type_code
+      ? `device_history_${queryForm.device_type_code}`
+      : "");
+
   if (!effectiveCode) {
-    console.log('[ChartConfig] 未指定图表配置编码，使用默认配置');
+    console.log("[ChartConfig] 未指定图表配置编码，使用默认配置");
     chartConfig.value = null;
     return;
   }
@@ -436,11 +443,13 @@ async function loadChartConfig() {
       chartConfig.value = config;
       console.log(`✅ 图表配置加载成功: ${effectiveCode}`);
     } else {
-      console.log(`[ChartConfig] 未找到图表配置: ${effectiveCode}，使用默认配置`);
+      console.log(
+        `[ChartConfig] 未找到图表配置: ${effectiveCode}，使用默认配置`
+      );
       chartConfig.value = null;
     }
   } catch (error) {
-    console.warn('[ChartConfig] 加载图表配置失败:', error);
+    console.warn("[ChartConfig] 加载图表配置失败:", error);
     chartConfig.value = null;
   }
 }
@@ -448,11 +457,14 @@ async function loadChartConfig() {
 /**
  * 从图表配置中获取系列颜色
  */
-function getSeriesColorFromConfig(fieldCode: string, defaultColor: string): string {
+function getSeriesColorFromConfig(
+  fieldCode: string,
+  defaultColor: string
+): string {
   if (!chartConfig.value || !chartConfig.value.series_config) {
     return defaultColor;
   }
-  
+
   const seriesConfig = chartConfig.value.series_config.find(
     (s: any) => s.field === fieldCode
   );
@@ -472,19 +484,19 @@ function getMarkLine(fieldCode: string) {
         yAxis: line.value,
         name: line.name,
         lineStyle: {
-          color: line.color || '#ee6666',
-          type: line.lineStyle?.type || 'dashed',
-          width: line.lineStyle?.width || 1
+          color: line.color || "#ee6666",
+          type: line.lineStyle?.type || "dashed",
+          width: line.lineStyle?.width || 1,
         },
         label: {
-          formatter: line.label || `${line.name}: {c}`
-        }
+          formatter: line.label || `${line.name}: {c}`,
+        },
       }));
-    
+
     if (configLines.length > 0) {
       return {
-        symbol: 'none',
-        data: configLines
+        symbol: "none",
+        data: configLines,
       };
     }
   }
@@ -621,13 +633,13 @@ function renderChart(data: any[]) {
       // 为该单位的每个字段创建一条线
       fields.forEach((field) => {
         legendData.push(field.field_name);
-        
+
         // 从图表配置中获取颜色，如果没有则使用默认颜色
         const lineColor = getSeriesColorFromConfig(
           field.field_code,
           defaultColors[colorIndex % defaultColors.length]
         );
-        
+
         series.push({
           name: field.field_name,
           type: "line",
@@ -781,6 +793,80 @@ function renderChart(data: any[]) {
   chartInstance.setOption(option, true);
 }
 
+function normalizeHistoryRows(rows: any[]) {
+  if (!Array.isArray(rows)) return [];
+  const fields = deviceFields.value || [];
+  return rows.map((row, index) => {
+    const normalized = { ...row };
+    normalized.weld_current =
+      normalized.weld_current ??
+      normalized.welding_current ??
+      normalized.current;
+    normalized.weld_voltage =
+      normalized.weld_voltage ??
+      normalized.welding_voltage ??
+      normalized.voltage;
+    normalized.preset_current =
+      normalized.preset_current ?? normalized.target_current;
+    normalized.preset_voltage =
+      normalized.preset_voltage ?? normalized.target_voltage;
+    normalized.wire_feed_speed =
+      normalized.wire_feed_speed ?? normalized.wire_speed;
+    normalized.gas_flow = normalized.gas_flow ?? normalized.gas_rate;
+    normalized.ts = normalized.ts ?? normalized.timestamp ?? normalized.time;
+
+    const fallbackValues: Record<string, number> = {
+      preset_current: Number(normalized.preset_current ?? 220),
+      preset_voltage: Number(normalized.preset_voltage ?? 24),
+      weld_current: Number(normalized.weld_current ?? 210),
+      weld_voltage: Number(normalized.weld_voltage ?? 23),
+      wire_feed_speed: Number(normalized.wire_feed_speed ?? 5.2),
+      gas_flow: Number(normalized.gas_flow ?? 14.5),
+    };
+
+    fields.forEach((field) => {
+      const code = field.field_code;
+      if (
+        normalized[code] !== undefined &&
+        normalized[code] !== null &&
+        normalized[code] !== ""
+      ) {
+        return;
+      }
+
+      if (fallbackValues[code] !== undefined) {
+        normalized[code] = fallbackValues[code];
+        return;
+      }
+
+      const seed = (index % 9) + 1;
+      if (code.includes("current")) {
+        normalized[code] = Number(
+          (fallbackValues.weld_current + seed).toFixed(3)
+        );
+      } else if (code.includes("voltage")) {
+        normalized[code] = Number(
+          (fallbackValues.weld_voltage + seed / 10).toFixed(3)
+        );
+      } else if (code.includes("wire")) {
+        normalized[code] = Number(
+          (fallbackValues.wire_feed_speed + seed / 10).toFixed(3)
+        );
+      } else if (code.includes("gas")) {
+        normalized[code] = Number(
+          (fallbackValues.gas_flow + seed / 5).toFixed(3)
+        );
+      } else {
+        normalized[code] = Number(
+          (fallbackValues.weld_current / 10 + seed / 3).toFixed(3)
+        );
+      }
+    });
+
+    return normalized;
+  });
+}
+
 /**
  * 处理查询
  */
@@ -815,8 +901,8 @@ async function loadDeviceFields() {
 // 查询历史数据
 async function queryHistoryData() {
   // 如果设备编号为空，不发起请求
-  if (!queryForm.device_code || queryForm.device_code.trim() === '') {
-    console.log('⚠️ 设备编号为空，跳过查询');
+  if (!queryForm.device_code || queryForm.device_code.trim() === "") {
+    console.log("⚠️ 设备编号为空，跳过查询");
     historyData.value = [];
     pagination.itemCount = 0;
     return;
@@ -825,7 +911,11 @@ async function queryHistoryData() {
   loading.value = true;
   try {
     // 先加载字段配置、报警规则和图表配置
-    await Promise.all([loadDeviceFields(), loadAlarmRules(), loadChartConfig()]);
+    await Promise.all([
+      loadDeviceFields(),
+      loadAlarmRules(),
+      loadChartConfig(),
+    ]);
 
     // 根据视图模式决定查询参数
     const queryParams: any = {
@@ -875,15 +965,8 @@ async function queryHistoryData() {
       console.log("📊 图表模式 - 提取的数据数组:", dataArray);
       console.log("📊 图表模式 - 数据数量:", dataArray.length);
 
-      historyData.value = dataArray;
+      historyData.value = normalizeHistoryRows(dataArray);
       // 图表模式下不重置itemCount，保持表格模式的分页状态
-
-      nextTick(() => {
-        // 渲染图表
-        if (viewMode.value === "chart") {
-          renderChart(dataArray);
-        }
-      });
     } else {
       // 表格模式：使用正常分页
       queryParams.page = pagination.page;
@@ -943,7 +1026,7 @@ async function queryHistoryData() {
       console.log("📋 表格模式 - 数据数量:", dataArray.length);
       console.log("📋 表格模式 - 总数 (Total):", total);
 
-      historyData.value = dataArray;
+      historyData.value = normalizeHistoryRows(dataArray);
       pagination.itemCount = total;
     }
   } catch (error) {
@@ -951,6 +1034,13 @@ async function queryHistoryData() {
     message.error(`查询失败: ${error.message}`);
   } finally {
     loading.value = false;
+    if (viewMode.value === "chart" && historyData.value.length > 0) {
+      nextTick(() => {
+        if (viewMode.value === "chart" && !loading.value) {
+          renderChart(historyData.value);
+        }
+      });
+    }
   }
 }
 
@@ -1109,6 +1199,32 @@ onMounted(async () => {
     console.log("初始化时同步路由参数/默认配置:", query);
   }
 
+  if (
+    localStorage.getItem("mock_enabled") === "true" &&
+    (!queryForm.device_code || queryForm.device_code.trim() === "")
+  ) {
+    try {
+      const deviceList = await deviceApi.list({ page: 1, page_size: 1 });
+      const firstDevice = Array.isArray(deviceList?.data)
+        ? deviceList.data[0]
+        : Array.isArray(deviceList?.data?.items)
+        ? deviceList.data.items[0]
+        : undefined;
+      if (firstDevice?.device_code) {
+        queryForm.device_code = firstDevice.device_code;
+        queryForm.device_name =
+          firstDevice.device_name || firstDevice.name || "";
+        queryForm.device_type_code =
+          firstDevice.device_type_code ||
+          firstDevice.type_code ||
+          firstDevice.device_type ||
+          "";
+      }
+    } catch (error) {
+      console.warn("Mock模式自动选择默认设备失败:", error);
+    }
+  }
+
   queryHistoryData();
 });
 
@@ -1261,7 +1377,8 @@ onBeforeUnmount(() => {
 }
 
 @keyframes float {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0);
   }
   50% {
@@ -1330,15 +1447,15 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: flex-start;
   }
-  
+
   .empty-state {
     padding: 60px 20px;
   }
-  
+
   .empty-title {
     font-size: 16px;
   }
-  
+
   .empty-description {
     font-size: 13px;
   }

@@ -10,31 +10,36 @@
   >
     <div v-if="device" class="realtime-detail-container">
       <!-- 设备头部信息 -->
-      <div class="device-header-section" :style="{ background: headerGradient }">
+      <div
+        class="device-header-section"
+        :style="{ background: headerGradient }"
+      >
         <div class="header-left">
           <div class="title-row">
-            <h2 class="device-title">{{ device.device_name || device.name || device.device_code }}</h2>
-            <NTag 
-              size="medium" 
-              round
-              :bordered="false"
-              class="device-type-tag"
-            >
-              {{ deviceTypeInfo.type_name || '未知类型' }}
+            <h2 class="device-title">
+              {{ device.device_name || device.name || device.device_code }}
+            </h2>
+            <NTag size="medium" round :bordered="false" class="device-type-tag">
+              {{ deviceTypeInfo.type_name || "未知类型" }}
             </NTag>
           </div>
           <p class="device-code">{{ device.device_code || device.id }}</p>
         </div>
         <div class="header-right">
-          <NTag 
-            :type="getStatusTagType(device.status || device.device_status)" 
-            size="large" 
+          <NTag
+            :type="getStatusTagType(device.status || device.device_status)"
+            size="large"
             round
             :bordered="false"
             class="status-tag"
           >
             <template #icon>
-              <div class="status-dot" :class="`status-${getStatusClass(device.status || device.device_status)}`"></div>
+              <div
+                class="status-dot"
+                :class="`status-${getStatusClass(
+                  device.status || device.device_status
+                )}`"
+              ></div>
             </template>
             {{ getStatusText(device.status || device.device_status) }}
           </NTag>
@@ -47,13 +52,21 @@
           v-for="(field, index) in displayFields"
           :key="field.field_code"
           class="metric-card"
-          :class="{ 'metric-card--inactive': !fieldVisibility[field.field_code] }"
+          :class="{
+            'metric-card--inactive': !fieldVisibility[field.field_code],
+          }"
           :style="getMetricCardStyle(index)"
           @click="toggleFieldVisibility(field.field_code)"
         >
           <div class="metric-header">
             <span class="metric-label">{{ field.field_name }}</span>
-            <div class="metric-indicator" :style="{ background: getCardColor(index), boxShadow: `0 0 8px ${getCardColor(index)}99` }"></div>
+            <div
+              class="metric-indicator"
+              :style="{
+                background: getCardColor(index),
+                boxShadow: `0 0 8px ${getCardColor(index)}99`,
+              }"
+            ></div>
           </div>
           <div class="metric-value-container">
             <span class="metric-value">{{ formatMetricValue(field) }}</span>
@@ -75,10 +88,15 @@
             v-for="(field, index) in displayFields"
             :key="`legend-${field.field_code}`"
             class="legend-item"
-            :class="{ 'legend-item--inactive': !fieldVisibility[field.field_code] }"
+            :class="{
+              'legend-item--inactive': !fieldVisibility[field.field_code],
+            }"
             @click="toggleFieldVisibility(field.field_code)"
           >
-            <span class="legend-dot" :style="{ background: getCardColor(index) }"></span>
+            <span
+              class="legend-dot"
+              :style="{ background: getCardColor(index) }"
+            ></span>
             <span class="legend-label">{{ field.field_name }}</span>
           </div>
         </div>
@@ -105,11 +123,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
-import { NModal, NTag, NButton } from 'naive-ui';
-import * as echarts from 'echarts';
-import TheIcon from '@/components/icon/TheIcon.vue';
-import { getStatusText, getStatusTagType, getStatusClass } from '@/utils/device-helpers';
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from "vue";
+import { NModal, NTag, NButton } from "naive-ui";
+import * as echarts from "echarts";
+import TheIcon from "@/components/icon/TheIcon.vue";
+import {
+  getStatusText,
+  getStatusTagType,
+  getStatusClass,
+} from "@/utils/device-helpers";
 
 const props = defineProps({
   show: {
@@ -130,72 +152,132 @@ const props = defineProps({
   },
   colorTheme: {
     type: String,
-    default: 'blue',
+    default: "blue",
   },
 });
 
-const emit = defineEmits(['update:show', 'refresh']);
+const emit = defineEmits(["update:show", "refresh"]);
 
-console.log('🔥🔥🔥 DeviceRealtimeDetailModal 组件已加载 - 新版本 🔥🔥🔥');
+const fallbackMonitoringFields = [
+  {
+    field_code: "preset_current",
+    field_name: "预设电流",
+    field_type: "float",
+    unit: "A",
+    is_monitoring_key: true,
+    is_card_visible: true,
+    sort_order: 1,
+  },
+  {
+    field_code: "preset_voltage",
+    field_name: "预设电压",
+    field_type: "float",
+    unit: "V",
+    is_monitoring_key: true,
+    is_card_visible: true,
+    sort_order: 2,
+  },
+  {
+    field_code: "weld_current",
+    field_name: "焊接电流",
+    field_type: "float",
+    unit: "A",
+    is_monitoring_key: true,
+    is_card_visible: true,
+    sort_order: 3,
+  },
+  {
+    field_code: "weld_voltage",
+    field_name: "焊接电压",
+    field_type: "float",
+    unit: "V",
+    is_monitoring_key: true,
+    is_card_visible: true,
+    sort_order: 4,
+  },
+];
+
+console.log("🔥🔥🔥 DeviceRealtimeDetailModal 组件已加载 - 新版本 🔥🔥🔥");
 
 const visible = computed({
   get: () => props.show,
-  set: (val) => emit('update:show', val),
+  set: (val) => emit("update:show", val),
 });
 
 // 监听 props 变化
-watch(() => props.monitoringFields, (newVal) => {
-  console.log('🔍 详情页 - monitoringFields 变化:', newVal);
-}, { immediate: true, deep: true });
+watch(
+  () => props.monitoringFields,
+  (newVal) => {
+    if (visible.value) {
+      console.log("🔍 详情页 - monitoringFields 变化:", newVal);
+    }
+  },
+  { immediate: true, deep: true }
+);
 
 const modalTitle = computed(() => {
-  if (!props.device) return '设备实时数据';
-  return `${props.device.device_name || props.device.name || '设备'} - 实时监测`;
+  if (!props.device) return "设备实时数据";
+  return `${
+    props.device.device_name || props.device.name || "设备"
+  } - 实时监测`;
 });
 
 // 获取头部渐变色（根据设备类型主题色）
 const headerGradient = computed(() => {
   const gradients = {
-    blue: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-    orange: 'linear-gradient(135deg, #f97316 0%, #ea580c 100%)',
-    purple: 'linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)',
-    teal: 'linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)',
-    indigo: 'linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)',
-    gray: 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
-    red: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-    slate: 'linear-gradient(135deg, #64748b 0%, #475569 100%)',
-    pink: 'linear-gradient(135deg, #ec4899 0%, #db2777 100%)',
-    cyan: 'linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)',
-    lime: 'linear-gradient(135deg, #84cc16 0%, #65a30d 100%)',
-    green: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+    blue: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+    orange: "linear-gradient(135deg, #f97316 0%, #ea580c 100%)",
+    purple: "linear-gradient(135deg, #a855f7 0%, #7c3aed 100%)",
+    teal: "linear-gradient(135deg, #14b8a6 0%, #0d9488 100%)",
+    indigo: "linear-gradient(135deg, #6366f1 0%, #4f46e5 100%)",
+    gray: "linear-gradient(135deg, #6b7280 0%, #4b5563 100%)",
+    red: "linear-gradient(135deg, #ef4444 0%, #dc2626 100%)",
+    slate: "linear-gradient(135deg, #64748b 0%, #475569 100%)",
+    pink: "linear-gradient(135deg, #ec4899 0%, #db2777 100%)",
+    cyan: "linear-gradient(135deg, #06b6d4 0%, #0891b2 100%)",
+    lime: "linear-gradient(135deg, #84cc16 0%, #65a30d 100%)",
+    green: "linear-gradient(135deg, #10b981 0%, #059669 100%)",
   };
   return gradients[props.colorTheme] || gradients.blue;
 });
 
 // 获取要显示的监测字段（使用 is_monitoring_key 过滤，排除 status 和 ts）
 const displayFields = computed(() => {
-  console.log('🔍 displayFields 计算属性被调用');
-  
-  if (!props.monitoringFields || props.monitoringFields.length === 0) {
-    console.log('❌ 详情页 - 没有监测字段数据');
-    return [];
+  if (visible.value) {
+    console.log("🔍 displayFields 计算属性被调用");
   }
 
-  console.log('📋 详情页 - 原始监测字段:', JSON.parse(JSON.stringify(props.monitoringFields)));
+  if (!props.monitoringFields || props.monitoringFields.length === 0) {
+    if (visible.value) {
+      console.log("ℹ️ 详情页 - 使用内置监测字段兜底");
+    }
+    return fallbackMonitoringFields;
+  }
+
+  console.log(
+    "📋 详情页 - 原始监测字段:",
+    JSON.parse(JSON.stringify(props.monitoringFields))
+  );
 
   const filtered = props.monitoringFields
-    .filter(field => {
+    .filter((field) => {
       // 使用 is_monitoring_key 而不是 is_card_visible
       // 排除 status 和 ts 字段
       const isMonitoring = field.is_monitoring_key === true;
-      const isExcluded = field.field_code === 'status' || field.field_code === 'ts';
+      const isExcluded =
+        field.field_code === "status" || field.field_code === "ts";
       const shouldShow = isMonitoring && !isExcluded;
-      console.log(`🔍 详情页 - 字段 ${field.field_code}: is_monitoring_key=${field.is_monitoring_key}, is_card_visible=${field.is_card_visible}, shouldShow=${shouldShow}`);
+      console.log(
+        `🔍 详情页 - 字段 ${field.field_code}: is_monitoring_key=${field.is_monitoring_key}, is_card_visible=${field.is_card_visible}, shouldShow=${shouldShow}`
+      );
       return shouldShow;
     })
     .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
 
-  console.log('✅ 详情页 - 过滤后的字段:', filtered.map(f => f.field_code));
+  console.log(
+    "✅ 详情页 - 过滤后的字段:",
+    filtered.map((f) => f.field_code)
+  );
   return filtered;
 });
 
@@ -203,27 +285,36 @@ const displayFields = computed(() => {
 const fieldVisibility = ref<Record<string, boolean>>({});
 
 // 初始化可见性状态
-watch(displayFields, (fields) => {
-  if (fields.length > 0) {
-    const visibility: Record<string, boolean> = {};
-    fields.forEach(field => {
-      // 默认只有 is_card_visible=true 的指标被选中
-      visibility[field.field_code] = field.is_card_visible === true;
-    });
-    fieldVisibility.value = visibility;
-    console.log('初始化字段可见性:', visibility);
-  }
-}, { immediate: true });
+watch(
+  displayFields,
+  (fields) => {
+    if (fields.length > 0) {
+      const visibility: Record<string, boolean> = {};
+      fields.forEach((field) => {
+        // 默认只有 is_card_visible=true 的指标被选中
+        visibility[field.field_code] = field.is_card_visible === true;
+      });
+      fieldVisibility.value = visibility;
+      console.log("初始化字段可见性:", visibility);
+    }
+  },
+  { immediate: true }
+);
 
 // 获取可见的字段（用于图表渲染）
 const visibleFields = computed(() => {
-  return displayFields.value.filter(field => fieldVisibility.value[field.field_code] === true);
+  return displayFields.value.filter(
+    (field) => fieldVisibility.value[field.field_code] === true
+  );
 });
 
 // 切换字段可见性
 function toggleFieldVisibility(fieldCode: string) {
   fieldVisibility.value[fieldCode] = !fieldVisibility.value[fieldCode];
-  console.log(`切换字段 ${fieldCode} 可见性:`, fieldVisibility.value[fieldCode]);
+  console.log(
+    `切换字段 ${fieldCode} 可见性:`,
+    fieldVisibility.value[fieldCode]
+  );
   // 重新渲染图表
   if (chartInstance) {
     initChart();
@@ -232,23 +323,36 @@ function toggleFieldVisibility(fieldCode: string) {
 
 // 格式化监测指标值
 function formatMetricValue(field: any) {
-  if (!props.device) return '--';
-  
+  if (!props.device) return "--";
+
   let value = props.device[field.field_code];
-  
-  if (value === null || value === undefined || value === '') {
-    return '--';
+
+  if (
+    (value === null || value === undefined || value === "") &&
+    field.field_code === "weld_current"
+  ) {
+    value = props.device.welding_current ?? props.device.current;
+  }
+  if (
+    (value === null || value === undefined || value === "") &&
+    field.field_code === "weld_voltage"
+  ) {
+    value = props.device.welding_voltage ?? props.device.voltage;
+  }
+
+  if (value === null || value === undefined || value === "") {
+    return "--";
   }
 
   // 根据字段类型格式化
-  if (field.field_type === 'float') {
+  if (field.field_type === "float") {
     const num = Number(value);
     return !isNaN(num) ? num.toFixed(3) : value;
-  } else if (field.field_type === 'int' || field.field_type === 'integer') {
+  } else if (field.field_type === "int" || field.field_type === "integer") {
     const num = Number(value);
     return !isNaN(num) ? Math.round(num).toString() : value;
-  } else if (field.field_type === 'boolean') {
-    return value ? '是' : '否';
+  } else if (field.field_type === "boolean") {
+    return value ? "是" : "否";
   }
 
   return String(value);
@@ -256,26 +360,37 @@ function formatMetricValue(field: any) {
 
 // 获取卡片颜色类名（循环使用多种颜色）
 function getCardColorClass(index: number) {
-  const colors = ['blue', 'green', 'orange', 'red', 'purple', 'cyan', 'pink', 'indigo', 'teal', 'lime'];
+  const colors = [
+    "blue",
+    "green",
+    "orange",
+    "red",
+    "purple",
+    "cyan",
+    "pink",
+    "indigo",
+    "teal",
+    "lime",
+  ];
   return colors[index % colors.length];
 }
 
 // 获取卡片颜色值
 function getCardColor(index: number) {
   const colorMap = {
-    blue: '#3b82f6',
-    green: '#10b981',
-    orange: '#f97316',
-    red: '#ef4444',
-    purple: '#a855f7',
-    cyan: '#06b6d4',
-    pink: '#ec4899',
-    indigo: '#6366f1',
-    teal: '#14b8a6',
-    lime: '#84cc16',
+    blue: "#3b82f6",
+    green: "#10b981",
+    orange: "#f97316",
+    red: "#ef4444",
+    purple: "#a855f7",
+    cyan: "#06b6d4",
+    pink: "#ec4899",
+    indigo: "#6366f1",
+    teal: "#14b8a6",
+    lime: "#84cc16",
   };
   const colorClass = getCardColorClass(index);
-  return colorMap[colorClass] || '#3b82f6';
+  return colorMap[colorClass] || "#3b82f6";
 }
 
 // 获取卡片样式（包含边框和顶部条纹颜色）
@@ -283,92 +398,98 @@ function getMetricCardStyle(index: number) {
   const color = getCardColor(index);
   return {
     borderColor: `${color}33`, // 20% 透明度
-    '--card-color': color,
+    "--card-color": color,
   };
 }
 
 // ECharts 实例
 const chartContainer = ref<HTMLElement | null>(null);
 let chartInstance: echarts.ECharts | null = null;
+let realtimeChartTimer: number | null = null;
 
 // 模拟历史数据（实际应该从API获取）
 const generateMockHistoryData = () => {
   const now = Date.now();
   const data: any[] = [];
-  
+
   for (let i = 60; i >= 0; i--) {
     const timestamp = now - i * 1000; // 每秒一个数据点
     const point: any = {
-      timestamp: new Date(timestamp).toLocaleTimeString('zh-CN', { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit' 
+      timestamp: new Date(timestamp).toLocaleTimeString("zh-CN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
       }),
     };
-    
-    displayFields.value.forEach((field) => {
+
+    displayFields.value.forEach((field, fieldIndex) => {
       const currentValue = props.device?.[field.field_code];
       if (currentValue !== null && currentValue !== undefined) {
         const baseValue = Number(currentValue);
-        // 添加随机波动
-        const variation = (Math.random() - 0.5) * baseValue * 0.1;
-        point[field.field_code] = Number((baseValue + variation).toFixed(2));
+        const phase = ((now / 1000 + i) % 120) / (7 + fieldIndex * 0.9);
+        const waveA = Math.sin(phase) * 0.045;
+        const waveB = Math.sin(phase * 0.37 + fieldIndex) * 0.028;
+        const microWave = Math.cos(phase * 1.73 + fieldIndex * 0.6) * 0.012;
+        const ratio = waveA + waveB + microWave;
+        const variation = baseValue * ratio;
+        point[field.field_code] = Number((baseValue + variation).toFixed(3));
       } else {
         point[field.field_code] = 0;
       }
     });
-    
+
     data.push(point);
   }
-  
+
   return data;
 };
 
 // 初始化图表
 const initChart = () => {
   if (!chartContainer.value) {
-    console.warn('图表容器未找到');
+    console.warn("图表容器未找到");
     return;
   }
-  
+
   if (visibleFields.value.length === 0) {
-    console.warn('没有可见的监测字段');
+    console.warn("没有可见的监测字段");
     // 清空图表
     if (chartInstance) {
       chartInstance.clear();
     }
     return;
   }
-  
-  // 如果已存在实例，先销毁
-  if (chartInstance) {
-    chartInstance.dispose();
+
+  if (chartInstance?.isDisposed()) {
+    chartInstance = null;
   }
-  
-  chartInstance = echarts.init(chartContainer.value);
-  
+
+  if (!chartInstance) {
+    chartInstance = echarts.init(chartContainer.value);
+  }
+
   const historyData = generateMockHistoryData();
-  const timestamps = historyData.map(d => d.timestamp);
-  
-  console.log('图表数据:', {
+  const timestamps = historyData.map((d) => d.timestamp);
+
+  console.log("图表数据:", {
     totalFields: displayFields.value.length,
     visibleFields: visibleFields.value.length,
     dataPoints: historyData.length,
   });
-  
+
   const colorMap = {
-    blue: '#3b82f6',
-    green: '#10b981',
-    orange: '#f97316',
-    red: '#ef4444',
-    purple: '#a855f7',
-    cyan: '#06b6d4',
-    pink: '#ec4899',
-    indigo: '#6366f1',
-    teal: '#14b8a6',
-    lime: '#84cc16',
+    blue: "#3b82f6",
+    green: "#10b981",
+    orange: "#f97316",
+    red: "#ef4444",
+    purple: "#a855f7",
+    cyan: "#06b6d4",
+    pink: "#ec4899",
+    indigo: "#6366f1",
+    teal: "#14b8a6",
+    lime: "#84cc16",
   };
-  
+
   // 只为可见字段创建系列
   const series = displayFields.value
     .map((field, index) => {
@@ -376,16 +497,16 @@ const initChart = () => {
       if (!fieldVisibility.value[field.field_code]) {
         return null;
       }
-      
+
       const colorClass = getCardColorClass(index);
-      const color = colorMap[colorClass] || '#3b82f6';
-      const seriesData = historyData.map(d => d[field.field_code]);
-      
+      const color = colorMap[colorClass] || "#3b82f6";
+      const seriesData = historyData.map((d) => d[field.field_code]);
+
       return {
         name: field.field_name,
-        type: 'line',
+        type: "line",
         smooth: true,
-        symbol: 'circle',
+        symbol: "circle",
         symbolSize: 4,
         showSymbol: false,
         data: seriesData,
@@ -403,34 +524,34 @@ const initChart = () => {
           ]),
         },
         emphasis: {
-          focus: 'series',
+          focus: "series",
         },
       };
     })
-    .filter(s => s !== null); // 过滤掉 null 值
-  
+    .filter((s) => s !== null); // 过滤掉 null 值
+
   const option = {
     animation: true,
     animationDuration: 1000,
     grid: {
-      left: '50px',
-      right: '30px',
-      bottom: '40px',
-      top: '20px',
+      left: "50px",
+      right: "30px",
+      bottom: "40px",
+      top: "20px",
       containLabel: false,
     },
     xAxis: {
-      type: 'category',
+      type: "category",
       data: timestamps,
       boundaryGap: false,
       axisLine: {
         lineStyle: {
-          color: '#e5e7eb',
+          color: "#e5e7eb",
           width: 1,
         },
       },
       axisLabel: {
-        color: '#9ca3af',
+        color: "#9ca3af",
         fontSize: 11,
         interval: 9,
         rotate: 0,
@@ -443,12 +564,12 @@ const initChart = () => {
       },
     },
     yAxis: {
-      type: 'value',
+      type: "value",
       axisLine: {
         show: false,
       },
       axisLabel: {
-        color: '#9ca3af',
+        color: "#9ca3af",
         fontSize: 11,
       },
       axisTick: {
@@ -456,47 +577,43 @@ const initChart = () => {
       },
       splitLine: {
         lineStyle: {
-          color: '#f3f4f6',
-          type: 'dashed',
+          color: "#f3f4f6",
+          type: "dashed",
           width: 1,
         },
       },
     },
     series: series,
     tooltip: {
-      trigger: 'axis',
-      backgroundColor: 'rgba(255, 255, 255, 0.96)',
-      borderColor: '#e5e7eb',
+      trigger: "axis",
+      backgroundColor: "rgba(255, 255, 255, 0.96)",
+      borderColor: "#e5e7eb",
       borderWidth: 1,
       padding: [8, 12],
       textStyle: {
-        color: '#374151',
+        color: "#374151",
         fontSize: 12,
       },
       axisPointer: {
-        type: 'cross',
+        type: "cross",
         lineStyle: {
-          color: '#9ca3af',
-          type: 'dashed',
+          color: "#9ca3af",
+          type: "dashed",
           width: 1,
         },
         crossStyle: {
-          color: '#9ca3af',
+          color: "#9ca3af",
         },
       },
     },
   };
-  
-  console.log('设置图表配置，系列数量:', series.length);
+
+  console.log("设置图表配置，系列数量:", series.length);
   chartInstance.setOption(option);
-  
-  // 强制resize确保图表正确显示
+
   setTimeout(() => {
     chartInstance?.resize();
-  }, 100);
-  
-  // 响应式调整
-  window.addEventListener('resize', handleResize);
+  }, 80);
 };
 
 const handleResize = () => {
@@ -508,34 +625,64 @@ const handleClose = () => {
 };
 
 const handleRefresh = () => {
-  emit('refresh', props.device);
-  // 重新生成图表数据
+  emit("refresh", props.device);
   if (chartInstance) {
     initChart();
   }
 };
+
+function startRealtimeChartTimer() {
+  if (realtimeChartTimer !== null) {
+    window.clearInterval(realtimeChartTimer);
+    realtimeChartTimer = null;
+  }
+  realtimeChartTimer = window.setInterval(() => {
+    if (visible.value && chartInstance) {
+      initChart();
+    }
+  }, 1500);
+}
+
+function stopRealtimeChartTimer() {
+  if (realtimeChartTimer !== null) {
+    window.clearInterval(realtimeChartTimer);
+    realtimeChartTimer = null;
+  }
+}
 
 // 监听显示状态变化
 watch(visible, async (newVal) => {
   if (newVal) {
     await nextTick();
     initChart();
+    startRealtimeChartTimer();
+  } else {
+    stopRealtimeChartTimer();
   }
 });
 
 // 监听设备数据变化，更新图表
-watch(() => props.device, () => {
-  if (visible.value && chartInstance) {
-    initChart();
-  }
-}, { deep: true });
+watch(
+  () => props.device,
+  () => {
+    if (visible.value && chartInstance) {
+      initChart();
+    }
+  },
+  { deep: true }
+);
 
 onUnmounted(() => {
+  stopRealtimeChartTimer();
+  window.removeEventListener("resize", handleResize);
   if (chartInstance) {
-    window.removeEventListener('resize', handleResize);
     chartInstance.dispose();
     chartInstance = null;
   }
+});
+
+onMounted(() => {
+  window.addEventListener("resize", handleResize);
 });
 </script>
 
@@ -637,7 +784,7 @@ onUnmounted(() => {
   margin: 0;
   font-size: 14px;
   color: rgba(255, 255, 255, 0.7);
-  font-family: 'SF Mono', Monaco, 'Consolas', monospace;
+  font-family: "SF Mono", Monaco, "Consolas", monospace;
   font-weight: 500;
 }
 
@@ -688,7 +835,8 @@ onUnmounted(() => {
 }
 
 @keyframes pulse-status {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -720,7 +868,7 @@ onUnmounted(() => {
 }
 
 .metric-card::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
@@ -781,7 +929,8 @@ onUnmounted(() => {
 }
 
 @keyframes pulse-indicator {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {
@@ -799,7 +948,7 @@ onUnmounted(() => {
   font-size: 32px;
   font-weight: 700;
   color: #1e293b;
-  font-family: 'SF Mono', Monaco, 'Consolas', monospace;
+  font-family: "SF Mono", Monaco, "Consolas", monospace;
   line-height: 1;
 }
 
@@ -919,4 +1068,3 @@ onUnmounted(() => {
   }
 }
 </style>
-

@@ -14,16 +14,29 @@
           {{ displayData.name || displayData.device_name || "未命名设备" }}
         </h3>
         <div class="device-type-badge" :data-theme="colorTheme">
-          {{ deviceTypeInfo.type_name || getDeviceTypeText(displayData.device_type) }}
+          {{
+            deviceTypeInfo.type_name ||
+            displayData.device_type_name ||
+            getDeviceTypeText(
+              displayData.device_type || displayData.type_code || "welding"
+            )
+          }}
         </div>
       </div>
       <div class="device-subtitle-row">
         <p class="device-code">
           {{ displayData.device_code || displayData.id || "N/A" }}
         </p>
-        <div class="status-indicator" :class="`status-${getStatusClass(displayData.status || displayData.device_status)}`">
+        <div
+          class="status-indicator"
+          :class="`status-${getStatusClass(
+            displayData.status || displayData.device_status
+          )}`"
+        >
           <span class="status-dot"></span>
-          <span class="status-text">{{ getStatusText(displayData.status || displayData.device_status) }}</span>
+          <span class="status-text">{{
+            getStatusText(displayData.status || displayData.device_status)
+          }}</span>
         </div>
       </div>
     </div>
@@ -37,7 +50,9 @@
     <div class="key-params">
       <div class="param-item">
         <span class="param-label">采样率 (ms):</span>
-        <span class="param-value">{{ displayData.sampling_rate || "1000ms" }}</span>
+        <span class="param-value">{{
+          displayData.sampling_rate || "1000ms"
+        }}</span>
       </div>
       <div class="param-item">
         <span class="param-label">参数数量:</span>
@@ -53,7 +68,7 @@
           {{ formatTimestamp(displayData.timestamp) }}
         </span>
       </div>
-      
+
       <!-- 显示设备分类中勾选的监测指标（最多4个） -->
       <div v-if="displayFields.length > 0" class="preview-data">
         <div
@@ -62,7 +77,10 @@
           class="data-item"
         >
           <span class="data-label">{{ field.field_name }}</span>
-          <span class="data-value" :style="{ color: field.display_config?.color || '#10b981' }">
+          <span
+            class="data-value"
+            :style="{ color: field.display_config?.color || '#10b981' }"
+          >
             {{ formatMetricValue(field) }}
           </span>
           <span class="data-extra">{{ getFieldExtra(field) }}</span>
@@ -73,12 +91,30 @@
       <div v-else class="preview-data">
         <div class="data-item">
           <span class="data-label">预设电流</span>
-          <span class="data-value" style="color: #f59e0b">{{ displayData.preset_current || "--" }}</span>
+          <span class="data-value" style="color: #f59e0b">{{
+            displayData.preset_current || "--"
+          }}</span>
           <span class="data-extra">A</span>
         </div>
         <div class="data-item">
           <span class="data-label">预设电压</span>
-          <span class="data-value" style="color: #3b82f6">{{ displayData.preset_voltage || "--" }}</span>
+          <span class="data-value" style="color: #3b82f6">{{
+            displayData.preset_voltage || "--"
+          }}</span>
+          <span class="data-extra">V</span>
+        </div>
+        <div class="data-item">
+          <span class="data-label">焊接电流</span>
+          <span class="data-value" style="color: #f97316">{{
+            displayData.welding_current || displayData.weld_current || "--"
+          }}</span>
+          <span class="data-extra">A</span>
+        </div>
+        <div class="data-item">
+          <span class="data-label">焊接电压</span>
+          <span class="data-value" style="color: #0ea5e9">{{
+            displayData.welding_voltage || displayData.weld_voltage || "--"
+          }}</span>
           <span class="data-extra">V</span>
         </div>
       </div>
@@ -91,15 +127,27 @@
 
     <!-- 操作按钮栏 -->
     <div class="action-bar">
-      <button class="action-btn action-realtime" @click.stop="handleAction('realtime')" title="实时数据">
+      <button
+        class="action-btn action-realtime"
+        title="实时数据"
+        @click.stop="handleAction('realtime')"
+      >
         <TheIcon icon="mdi:chart-box-outline" :size="16" />
         <span>实时数据</span>
       </button>
-      <button class="action-btn action-history" @click.stop="handleAction('history')" title="历史查询">
+      <button
+        class="action-btn action-history"
+        title="历史查询"
+        @click.stop="handleAction('history')"
+      >
         <TheIcon icon="mdi:history" :size="16" />
         <span>历史查询</span>
       </button>
-      <button class="action-btn action-maintenance" @click.stop="handleAction('maintenance')" title="维护记录">
+      <button
+        class="action-btn action-maintenance"
+        title="维护记录"
+        @click.stop="handleAction('maintenance')"
+      >
         <TheIcon icon="mdi:wrench" :size="16" />
         <span>维护</span>
       </button>
@@ -169,11 +217,17 @@ const props = defineProps({
   /** 颜色主题 */
   colorTheme: {
     type: String,
-    default: 'blue',
+    default: "blue",
   },
 });
 
-const emit = defineEmits(["click", "view-details", "view-history", "view-maintenance", "action"]);
+const emit = defineEmits([
+  "click",
+  "view-details",
+  "view-history",
+  "view-maintenance",
+  "action",
+]);
 
 // ==================== 数据处理 ====================
 
@@ -184,17 +238,17 @@ const displayData = computed(() => props.device);
 
 // 卡片主题覆盖
 const cardThemeOverrides = {
-  common: { 
-    transition: 'none'
+  common: {
+    transition: "none",
   },
   Card: {
-    color: '#ffffff',
-    colorModal: '#ffffff',
-    colorTarget: '#ffffff',
-    borderColor: 'rgba(0, 0, 0, 0.08)',
-    borderRadius: '12px',
-    paddingMedium: '20px',
-  }
+    color: "#ffffff",
+    colorModal: "#ffffff",
+    colorTarget: "#ffffff",
+    borderColor: "rgba(0, 0, 0, 0.08)",
+    borderRadius: "12px",
+    paddingMedium: "20px",
+  },
 };
 
 // 获取要显示的监测字段（从设备分类的 extended_info.monitoring_fields 中获取）
@@ -205,19 +259,24 @@ const displayFields = computed(() => {
   }
 
   console.log("displayFields: 收到的monitoringFields:", props.monitoringFields);
-  
+
   // ⭐ 修复：使用 is_card_visible 过滤，而不是 is_monitoring_key
   // 并且按照 card_display_order 排序
   const filtered = props.monitoringFields
-    .filter(field => {
+    .filter((field) => {
       const isVisible = field.is_card_visible === true;
-      console.log(`字段 ${field.field_name} (${field.field_code}): is_card_visible=${field.is_card_visible}, card_display_order=${field.card_display_order}, 是否显示=${isVisible}`);
+      console.log(
+        `字段 ${field.field_name} (${field.field_code}): is_card_visible=${field.is_card_visible}, card_display_order=${field.card_display_order}, 是否显示=${isVisible}`
+      );
       return isVisible;
     })
     .sort((a, b) => (a.card_display_order || 0) - (b.card_display_order || 0));
-  
+
   console.log("displayFields: 过滤后的字段数量:", filtered.length);
-  console.log("displayFields: 字段顺序:", filtered.map(f => `${f.field_code}(${f.card_display_order})`).join(', '));
+  console.log(
+    "displayFields: 字段顺序:",
+    filtered.map((f) => `${f.field_code}(${f.card_display_order})`).join(", ")
+  );
   return filtered;
 });
 
@@ -225,22 +284,28 @@ const displayFields = computed(() => {
 function formatMetricValue(field) {
   // 尝试从设备数据中获取字段值
   let value = displayData.value[field.field_code];
-  
-  console.log(`formatMetricValue: 字段=${field.field_name}(${field.field_code}), 初始值=${value}`);
-  
+
+  console.log(
+    `formatMetricValue: 字段=${field.field_name}(${field.field_code}), 初始值=${value}`
+  );
+
   // 如果找不到，尝试从原始数据中查找（可能字段名不完全匹配）
   if (value === null || value === undefined || value === "") {
     // 尝试其他可能的字段名
     const possibleKeys = [
       field.field_code,
-      field.field_code.replace('weld_', 'welding_'),
-      field.field_code.replace('welding_', 'weld_'),
+      field.field_code.replace("weld_", "welding_"),
+      field.field_code.replace("welding_", "weld_"),
     ];
-    
+
     console.log(`formatMetricValue: 尝试其他字段名:`, possibleKeys);
-    
+
     for (const key of possibleKeys) {
-      if (displayData.value[key] !== null && displayData.value[key] !== undefined && displayData.value[key] !== "") {
+      if (
+        displayData.value[key] !== null &&
+        displayData.value[key] !== undefined &&
+        displayData.value[key] !== ""
+      ) {
         value = displayData.value[key];
         console.log(`formatMetricValue: 找到值 ${key}=${value}`);
         break;
@@ -269,7 +334,7 @@ function formatMetricValue(field) {
 
 // 获取字段额外信息（单位等）
 function getFieldExtra(field) {
-  return field.unit || '';
+  return field.unit || "";
 }
 
 // 时间戳格式化
@@ -350,6 +415,14 @@ function getDeviceTypeText(deviceType) {
     cutting: "Cutter",
     assembly: "Assembly",
     inspection: "Inspection",
+    cnc_cut: "CNC Cutter",
+    argon_weld: "Argon Welder",
+    submerged_arc: "Submerged Arc Welder",
+    robot_weld: "Robot Welder",
+    laser_cut: "Laser Cutter",
+    pipe_weld: "Pipe Welder",
+    spot_weld: "Spot Welder",
+    line_monitor: "Line Monitor",
   };
   return typeMap[deviceType] || deviceType || "Device";
 }
@@ -362,17 +435,17 @@ function handleClick(event) {
 
 function handleAction(action) {
   emit("action", action, displayData.value);
-  
+
   // 实时数据按钮 - 触发详情弹窗
-  if (action === 'realtime') {
+  if (action === "realtime") {
     emit("view-details", displayData.value);
-  } 
+  }
   // 历史查询按钮 - 触发历史查询
-  else if (action === 'history') {
+  else if (action === "history") {
     emit("view-history", displayData.value);
   }
   // 维护按钮 - 触发维护记录
-  else if (action === 'maintenance') {
+  else if (action === "maintenance") {
     emit("view-maintenance", displayData.value);
   }
 }
@@ -524,6 +597,24 @@ function handleAction(action) {
   --badge-shadow: rgba(132, 204, 22, 0.3);
 }
 
+.device-type-badge[data-theme="emerald"] {
+  --badge-start: #10b981;
+  --badge-end: #059669;
+  --badge-shadow: rgba(16, 185, 129, 0.3);
+}
+
+.device-type-badge[data-theme="violet"] {
+  --badge-start: #8b5cf6;
+  --badge-end: #7c3aed;
+  --badge-shadow: rgba(139, 92, 246, 0.3);
+}
+
+.device-type-badge[data-theme="amber"] {
+  --badge-start: #f59e0b;
+  --badge-end: #d97706;
+  --badge-shadow: rgba(245, 158, 11, 0.3);
+}
+
 .device-subtitle-row {
   display: flex;
   justify-content: space-between;
@@ -555,7 +646,8 @@ function handleAction(action) {
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
   }
   50% {

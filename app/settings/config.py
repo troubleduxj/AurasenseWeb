@@ -25,7 +25,7 @@ def get_env_file():
 
     # 打印配置加载信息
     print(f"[配置加载] APP_ENV={env}, 配置文件={env_file}, 文件存在={os.path.exists(env_file)}")
-    
+
     # 使用 python-dotenv 显式加载环境变量
     if os.path.exists(env_file):
         load_dotenv(env_file, override=True)
@@ -33,8 +33,9 @@ def get_env_file():
         print(f"[配置加载] TDENGINE_HOST={os.getenv('TDENGINE_HOST')}")
     else:
         print(f"[配置加载] 警告: 环境变量文件不存在: {env_file}")
-    
+
     return env_file
+
 
 # 在模块加载时就执行配置加载
 get_env_file()
@@ -44,12 +45,21 @@ class PostgresCredentials(BaseSettings):
     host: str = Field(default="localhost")
     port: int = Field(default=5432)
     user: str = Field(default="postgres")
-    password: str = Field(default="123456")
+    password: str = Field(default="")
     database: str = Field(default="device_monitor")
     minsize: int = Field(default=1)  # 减少最小连接数
     maxsize: int = Field(default=10)  # 减少最大连接数
     max_queries: int = Field(default=1000)  # 减少最大查询数
     timeout: int = Field(default=30)  # 增加超时时间
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if not v:
+            raise ValueError("PostgreSQL密码不能为空，请设置环境变量 POSTGRES_PASSWORD")
+        if v in ("123456", "postgres", "admin", "password"):
+            raise ValueError(f"PostgreSQL密码 '{v}' 过于简单，请使用强密码")
+        return v
 
     class Config:
         env_prefix = "POSTGRES_"
@@ -61,18 +71,28 @@ class TDengineCredentials(BaseSettings):
     host: str = Field(default="localhost")
     port: int = Field(default=6041)  # REST API端口
     user: str = Field(default="root")
-    password: str = Field(default="taosdata")
+    password: str = Field(default="")
     database: str = Field(default="test_db")
     external: bool = Field(default=False, description="是否为外部TDengine服务器")
     timeout: int = Field(default=30, description="连接超时时间（秒）")
     max_retries: int = Field(default=3, description="最大重试次数")
     connection_pool_size: int = Field(default=10, description="连接池大小")
 
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: str) -> str:
+        if not v:
+            raise ValueError("TDengine密码不能为空，请设置环境变量 TDENGINE_PASSWORD")
+        # 开发环境允许使用默认密码，生产环境应该修改
+        # if v == "taosdata":
+        #     raise ValueError("TDengine不能使用默认密码 'taosdata'，请修改密码")
+        return v
+
     class Config:
         env_prefix = "TDENGINE_"
         env_file = get_env_file()
         extra = "ignore"
-    
+
     def __init__(self, **data):
         super().__init__(**data)
         print(f"[TDengine配置] host={self.host}, port={self.port}, database={self.database}")
@@ -94,7 +114,20 @@ class Connections(BaseSettings):
 
 
 class AppsModels(BaseSettings):
-    models: typing.List[str] = ["app.models.admin", "app.models.system", "app.models.device", "app.models.audit_log", "app.models.alarm", "app.models.notification", "app.models.email", "app.models.data_view", "app.models.chart_config", "app.models.ui_component", "app.models.datasource", "aerich.models"]
+    models: typing.List[str] = [
+        "app.models.admin",
+        "app.models.system",
+        "app.models.device",
+        "app.models.audit_log",
+        "app.models.alarm",
+        "app.models.notification",
+        "app.models.email",
+        "app.models.data_view",
+        "app.models.chart_config",
+        "app.models.ui_component",
+        "app.models.datasource",
+        "aerich.models",
+    ]
     default_connection: str = "default"  # 使用"default"作为默认连接，与aerich_config.py保持一致
 
 
@@ -131,7 +164,7 @@ class TortoiseORMConfig(BaseSettings):
                 "ssl": "disable",
             },
         }
-        
+
         config["connections"] = {
             "default": postgres_connection,  # 使用"default"作为连接名称，与aerich_config.py保持一致
             "postgres": postgres_connection,  # 保留"postgres"别名以兼容现有代码
@@ -147,15 +180,15 @@ class TortoiseORMConfig(BaseSettings):
             #     }
             # }
         }
-        
+
         # 添加apps配置
         config["apps"] = {
             "models": {
                 "models": self.apps.models.models,
-                "default_connection": "default"  # 使用"default"作为默认连接
+                "default_connection": "default",  # 使用"default"作为默认连接
             }
         }
-        
+
         # 添加时区配置
         config["use_tz"] = self.use_tz
         config["timezone"] = self.timezone
@@ -206,13 +239,13 @@ class Settings(BaseSettings):
     DEBUG: bool = Field(default=False)
     LOG_LEVEL: str = Field(default="INFO")
     PORT: int = Field(default=8001)
-    
+
     # Redis配置
     redis: RedisCredentials = Field(default_factory=RedisCredentials)
-    
+
     # Celery配置
     celery: CelerySettings = Field(default_factory=CelerySettings)
-    
+
     # TDengine配置 (添加此配置)
     tdengine: TDengineConnection = Field(default_factory=TDengineConnection)
 
@@ -220,14 +253,14 @@ class Settings(BaseSettings):
     def LOGGING_CONFIG(self):
         import logging.handlers
         from datetime import datetime
-        
+
         # 确保logs目录存在
         logs_dir = os.path.join(self.BASE_DIR, "logs")
         os.makedirs(logs_dir, exist_ok=True)
-        
+
         # 使用日期作为日志文件名
         log_date = datetime.now().strftime("%Y%m%d")
-        
+
         return {
             "version": 1,
             "disable_existing_loggers": False,
@@ -300,14 +333,12 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = Field(default="HS256")
     JWT_ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=60 * 24 * 7)  # 7 day default
     DATETIME_FORMAT: str = Field(default="%Y-%m-%d %H:%M:%S")
-    
 
-    
     @property
     def TORTOISE_ORM(self) -> dict:
         """获取Tortoise ORM配置（向后兼容）"""
         return self.tortoise_orm.model_dump()
-    
+
     @property
     def TDENGINE_DATABASE(self) -> str:
         return self.tortoise_orm.connections.tdengine.credentials.database
@@ -316,29 +347,28 @@ class Settings(BaseSettings):
     @property
     def DATABASE_HOST(self) -> str:
         return self.tortoise_orm.connections.postgres.credentials.host
-    
+
     @property
     def DATABASE_PORT(self) -> int:
         return self.tortoise_orm.connections.postgres.credentials.port
-    
+
     @property
     def DATABASE_USER(self) -> str:
         return self.tortoise_orm.connections.postgres.credentials.user
-    
+
     @property
     def DATABASE_PASSWORD(self) -> str:
         return self.tortoise_orm.connections.postgres.credentials.password
-    
+
     @property
     def DATABASE_NAME(self) -> str:
         return self.tortoise_orm.connections.postgres.credentials.database
-    
+
     @property
     def DATABASE_URL(self) -> str:
         """获取数据库连接URL"""
         creds = self.tortoise_orm.connections.postgres.credentials
         return f"postgresql://{creds.user}:{creds.password}@{creds.host}:{creds.port}/{creds.database}"
-
 
 
 settings = Settings()

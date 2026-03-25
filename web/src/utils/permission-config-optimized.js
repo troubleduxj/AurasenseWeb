@@ -81,39 +81,6 @@ export const PERMISSION_CONFIG = {
     "batch-handle": "PUT /api/v2/alarms/batch-handle",
   },
 
-  // AI监控模块
-  "ai-predictions": {
-    read: "GET /api/v2/ai/predictions",
-    create: "POST /api/v2/ai/predictions",
-    export: "GET /api/v2/ai/predictions/{id}/export",
-  },
-
-  "ai-models": {
-    read: "GET /api/v2/ai/models",
-    upload: "POST /api/v2/ai/models",
-    update: "PUT /api/v2/ai/models/{id}",
-    delete: "DELETE /api/v2/ai/models/{id}",
-  },
-
-  "ai-annotations": {
-    read: "GET /api/v2/ai/annotations",
-    create: "POST /api/v2/ai/annotations",
-    update: "PUT /api/v2/ai/annotations/{id}",
-    import: "POST /api/v2/ai/annotations/{id}/import",
-  },
-
-  "ai-health": {
-    read: "GET /api/v2/ai/health-scores",
-    calculate: "POST /api/v2/ai/health-scores",
-    export: "GET /api/v2/ai/health-scores/export",
-    config: "PUT /api/v2/ai/health-scores/config",
-  },
-
-  "ai-analysis": {
-    read: "GET /api/v2/ai/analysis",
-    create: "POST /api/v2/ai/analysis",
-  },
-
   // 统计分析模块
   statistics: {
     "online-rate": "GET /api/v2/statistics/online-rate",

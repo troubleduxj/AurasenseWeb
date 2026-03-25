@@ -3,14 +3,12 @@
     <router-view v-slot="{ Component }">
       <component :is="Component" />
     </router-view>
-    <FloatingChatWidget />
   </AppProvider>
 </template>
 
 <script setup>
 import { onMounted } from "vue";
 import AppProvider from "@/components/common/AppProvider.vue";
-import FloatingChatWidget from "@/components/chat-widget/FloatingChatWidget.vue";
 import { useThemeStore } from "@/store/theme";
 import { initializeThemeSystem } from "@/utils/theme-variable-mapper.js";
 import { initializeSystemThemeService } from "@/services/system-theme-service.js";

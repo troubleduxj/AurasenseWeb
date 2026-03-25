@@ -223,6 +223,11 @@ class PermissionRealtimeManager {
    */
   async refreshPermissions(source = "unknown") {
     try {
+      const token =
+        localStorage.getItem("access_token") || localStorage.getItem("token");
+      if (!token) {
+        return;
+      }
       if (this.config.debugMode) {
         console.log(`🔄 刷新权限数据 (来源: ${source})`);
       }
@@ -276,6 +281,11 @@ class PermissionRealtimeManager {
    */
   async checkAndRefreshPermissions(source) {
     try {
+      const token =
+        localStorage.getItem("access_token") || localStorage.getItem("token");
+      if (!token) {
+        return;
+      }
       const permissionStore = await this.getPermissionStore();
       if (!permissionStore) {
         return;

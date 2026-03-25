@@ -6,8 +6,8 @@
 """
 
 from datetime import datetime
-from fastapi import APIRouter, Query
-from typing import Optional
+from fastapi import APIRouter, Query, HTTPException
+from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.services.alarm_detection import alarm_engine
 from app.services.alarm_scheduler import alarm_scheduler
@@ -69,10 +69,24 @@ async def get_alarm_system_status():
             message="报警系统运行正常"
         )
         
-    except Exception as e:
-        logger.error(f"获取报警系统状态失败: {e}", exc_info=True)
+    except DoesNotExist:
+        logger.warning("获取报警系统状态失败: 资源不存在")
         formatter = create_formatter()
-        return formatter.error(message=f"获取状态失败: {str(e)}")
+        return formatter.not_found(message="获取状态失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取报警系统状态失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="获取状态失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取报警系统状态失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"获取状态失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取报警系统状态失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取状态失败: 运行时异常")
 
 
 @router.get("/engine/status", summary="获取报警引擎状态")
@@ -108,10 +122,24 @@ async def get_alarm_engine_status():
             message="报警引擎运行正常"
         )
         
-    except Exception as e:
-        logger.error(f"获取报警引擎状态失败: {e}", exc_info=True)
+    except DoesNotExist:
+        logger.warning("获取报警引擎状态失败: 资源不存在")
         formatter = create_formatter()
-        return formatter.error(message=f"获取状态失败: {str(e)}")
+        return formatter.not_found(message="获取状态失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取报警引擎状态失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="获取状态失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取报警引擎状态失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"获取状态失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取报警引擎状态失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取状态失败: 运行时异常")
 
 
 @router.get("/scheduler/status", summary="获取调度器状态")
@@ -126,10 +154,16 @@ async def get_scheduler_status():
             message="调度器运行正常" if status["running"] else "调度器未运行"
         )
         
-    except Exception as e:
-        logger.error(f"获取调度器状态失败: {e}", exc_info=True)
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取调度器状态失败: 输入验证错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message=f"获取状态失败: {str(e)}")
+        return formatter.bad_request(message=f"获取状态失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取调度器状态失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取状态失败: 运行时异常")
 
 
 @router.post("/engine/refresh", summary="刷新报警规则缓存")
@@ -146,10 +180,24 @@ async def refresh_alarm_rules():
             message="规则缓存已刷新"
         )
         
-    except Exception as e:
-        logger.error(f"刷新规则缓存失败: {e}", exc_info=True)
+    except DoesNotExist:
+        logger.warning("刷新规则缓存失败: 资源不存在")
         formatter = create_formatter()
-        return formatter.error(message=f"刷新失败: {str(e)}")
+        return formatter.not_found(message="刷新失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"刷新规则缓存失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="刷新失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"刷新规则缓存失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"刷新失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"刷新规则缓存失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="刷新失败: 运行时异常")
 
 
 @router.get("/statistics", summary="获取报警统计信息")
@@ -233,10 +281,24 @@ async def get_alarm_statistics(
             message="统计信息获取成功"
         )
         
-    except Exception as e:
-        logger.error(f"获取报警统计失败: {e}", exc_info=True)
+    except DoesNotExist:
+        logger.warning("获取报警统计失败: 资源不存在")
         formatter = create_formatter()
-        return formatter.error(message=f"获取统计失败: {str(e)}")
+        return formatter.not_found(message="获取统计失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取报警统计失败: 数据完整性错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message="获取统计失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取报警统计失败: 输入验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"获取统计失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取报警统计失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="获取统计失败: 运行时异常")
 
 
 @router.get("/health", summary="健康检查")
@@ -254,7 +316,7 @@ async def health_check():
         try:
             await AlarmRule.all().count()
             db_connected = True
-        except:
+        except RuntimeError:
             db_connected = False
         
         # 综合健康状态
@@ -274,8 +336,14 @@ async def health_check():
             message="健康检查完成"
         )
         
-    except Exception as e:
-        logger.error(f"健康检查失败: {e}", exc_info=True)
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"健康检查失败: 输入验证错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message=f"健康检查失败: {str(e)}")
+        return formatter.bad_request(message=f"健康检查失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"健康检查失败: 运行时错误 - {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message="健康检查失败: 运行时异常")
 

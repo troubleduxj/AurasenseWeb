@@ -12,6 +12,13 @@ const TOKEN_KEY = "access_token";
 const USER_INFO_KEY = "userInfo";
 const AUTH_DEBUG_KEY = "auth_debug";
 
+function isAuthDebugEnabled() {
+  return (
+    import.meta.env.MODE === "development" &&
+    localStorage.getItem("AUTH_VERBOSE_LOG") === "true"
+  );
+}
+
 /**
  * 增强版token设置
  * @param {string} token - JWT token
@@ -45,7 +52,9 @@ export function setTokenEnhanced(token, userInfo = null) {
     };
     localStorage.setItem(AUTH_DEBUG_KEY, JSON.stringify(debugInfo));
 
-    console.log("✅ Token已保存（增强版）", debugInfo);
+    if (isAuthDebugEnabled()) {
+      console.log("✅ Token已保存（增强版）", debugInfo);
+    }
 
     // 验证保存是否成功
     const savedToken = localStorage.getItem(TOKEN_KEY);
@@ -74,17 +83,15 @@ export function getTokenEnhanced() {
     const debugInfo = localStorage.getItem(AUTH_DEBUG_KEY);
 
     if (token) {
-      console.log("✅ Token获取成功", {
-        tokenLength: token.length,
-        tokenPrefix: token.substring(0, 20),
-        debugInfo: debugInfo ? JSON.parse(debugInfo) : null,
-      });
+      if (isAuthDebugEnabled()) {
+        console.log("✅ Token获取成功", {
+          tokenLength: token.length,
+          tokenPrefix: token.substring(0, 20),
+          debugInfo: debugInfo ? JSON.parse(debugInfo) : null,
+        });
+      }
       return token;
     } else {
-      console.warn("⚠️ 未找到Token", {
-        localStorage: Object.keys(localStorage),
-        debugInfo: debugInfo ? JSON.parse(debugInfo) : null,
-      });
       return null;
     }
   } catch (error) {
@@ -265,14 +272,16 @@ export function exportDiagnosticReport() {
 }
 
 // 在开发环境下，将诊断函数挂载到window对象，方便调试
-if (process.env.NODE_ENV === "development") {
+if (import.meta.env.DEV) {
   window.authDiagnose = diagnoseAuthState;
   window.authClear = clearAuthStateEnhanced;
   window.authReport = exportDiagnosticReport;
   window.authCheck = checkTokenExpiration;
 
-  console.log("🔧 开发模式：认证调试工具已挂载到window对象");
-  console.log(
-    "可用命令：authDiagnose(), authClear(), authReport(), authCheck()"
-  );
+  if (isAuthDebugEnabled()) {
+    console.log("🔧 开发模式：认证调试工具已挂载到window对象");
+    console.log(
+      "可用命令：authDiagnose(), authClear(), authReport(), authCheck()"
+    );
+  }
 }

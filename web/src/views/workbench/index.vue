@@ -139,7 +139,7 @@
         >
           <n-gi v-if="hasWorkbenchModulePermission('/dashboard')">
             <n-card
-              class="module-card dashboard"
+              class="dashboard module-card"
               hoverable
               @click="handleCardClick('/dashboard')"
             >
@@ -349,7 +349,7 @@
 
 <script setup>
 import { onMounted, computed } from "vue";
-import { useUserStore, useChatWidgetStore, usePermissionStore } from "@/store";
+import { useUserStore, usePermissionStore } from "@/store";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
@@ -501,7 +501,6 @@ const handleCardClick = (route) => {
 
 const { t } = useI18n({ useScope: "global" });
 const router = useRouter();
-const chatWidgetStore = useChatWidgetStore();
 
 // 菜单数据和处理函数已移至 UnifiedChatContainer 组件中
 
@@ -775,26 +774,29 @@ const hasWorkbenchModulePermission = (modulePath) => {
 
 // 确保在workbench页面中显示边栏触发器
 onMounted(async () => {
-  // 设置为collapsed模式以显示SidebarTrigger
-  chatWidgetStore.setDisplayMode("collapsed");
+  const hasToken = !!userStore.token;
 
   // 获取用户信息以显示在欢迎卡片中
-  try {
-    await userStore.getUserInfo();
-  } catch (error) {
-    console.error("Failed to fetch user info:", error);
+  if (hasToken) {
+    try {
+      await userStore.getUserInfo();
+    } catch (error) {
+      console.warn("Failed to fetch user info:", error);
+    }
   }
 
   // 确保权限数据已加载
-  try {
-    if (
-      !permissionStore.accessRoutes ||
-      permissionStore.accessRoutes.length === 0
-    ) {
-      await permissionStore.generateRoutes();
+  if (hasToken) {
+    try {
+      if (
+        !permissionStore.accessRoutes ||
+        permissionStore.accessRoutes.length === 0
+      ) {
+        await permissionStore.generateRoutes();
+      }
+    } catch (error) {
+      console.warn("Failed to load permission routes:", error);
     }
-  } catch (error) {
-    console.error("Failed to load permission routes:", error);
   }
 
   // 保持获取 AI_ASSISTANT_ENABLED 配置的逻辑，但不影响页面显示
@@ -806,7 +808,7 @@ onMounted(async () => {
       console.log("AI Assistant is disabled.");
     }
   } catch (error) {
-    console.error("Failed to fetch AI_ASSISTANT_ENABLED config:", error);
+    console.warn("Failed to fetch AI_ASSISTANT_ENABLED config:", error);
   }
 });
 </script>
@@ -834,13 +836,17 @@ onMounted(async () => {
 }
 
 .welcome-card::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-color-hover) 100%);
+  background: linear-gradient(
+    90deg,
+    var(--primary-color) 0%,
+    var(--primary-color-hover) 100%
+  );
 }
 
 .welcome-content {
@@ -1519,7 +1525,11 @@ onMounted(async () => {
 }
 
 .dark .welcome-card::before {
-  background: linear-gradient(90deg, var(--primary-color) 0%, var(--primary-color-hover) 100%);
+  background: linear-gradient(
+    90deg,
+    var(--primary-color) 0%,
+    var(--primary-color-hover) 100%
+  );
 }
 
 .dark .welcome-content {

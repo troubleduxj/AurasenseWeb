@@ -1,8 +1,8 @@
 # DeviceMonitor 设备监控系统 - 优化建议文档
 
-> 生成时间: 2026-03-18  
+> 校准时间: 2026-03-21  
 > 分析范围: FastAPI后端 + Vue3前端 + 移动端应用  
-> 文档版本: v1.0
+> 文档版本: v1.1（校准版）
 
 ---
 
@@ -26,15 +26,14 @@
 ### 1.1 项目概况
 - **项目类型**: 设备监控管理系统
 - **技术栈**: FastAPI + Vue3 + PostgreSQL + TDengine + Celery
-- **项目规模**: 后端 1500+ Python文件, 前端 90+ Vue组件
+- **项目规模（当前仓库扫描）**: `app/` 下约 265 个 Python 文件，`web/src/` 下约 195 个 Vue 文件
 - **架构模式**: Monorepo多包架构
 
 ### 1.2 总体评估
-该项目功能完善，架构设计合理，但存在以下主要问题：
-- ⚠️ **安全风险**: SQL注入隐患、默认密码
-- ⚠️ **代码质量**: 重复代码、异常处理不当
-- ⚠️ **维护性**: 组件过大、脚本混乱
-- ⚠️ **性能**: 查询优化空间、缺少缓存策略
+该项目功能完善、工程化基础较好。本次校准后结论为：
+- ✅ **已修复/已过期项**: SQL注入示例、默认密码示例、报警合并方法重复定义（原文结论与当前代码不一致）
+- ⚠️ **仍需优先处理**: 异常捕获过宽、调试输出残留、部分接口与路由适配一致性
+- ⚠️ **中期优化重点**: 大组件拆分、脚本目录治理、查询与缓存策略优化
 
 ---
 
@@ -51,138 +50,28 @@
 | **文档完整度** | 5/10 | 5% | 0.25 | README完善但代码注释不足 |
 | **综合评分** | - | 100% | **6.05/10** | 中等偏下，需要改进 |
 
+> 校准说明：评分模型沿用 v1.0，用于保持横向可比性；P0/P1 明细已按当前代码状态校正。
+
 ---
 
 ## 3. 严重问题 (P0 - 立即修复)
 
-### 3.1 🔴 重复代码 - 方法重复定义
+### 3.1 🔴 校准结论总览
 
-**位置**: `app/services/alarm_detection.py` 第651-791行
+本节对 v1.0 的 P0 结论进行逐项校准，结果如下：
 
-**问题描述**:
-```python
-# 第651行 - 第一次定义
-async def _should_merge_alarm(self, rule: AlarmRule, alarm_id: int, current_level: str) -> bool:
-    # ... 70行完整实现 ...
-
-# 第722行 - 完全重复的方法
-async def _should_merge_alarm(self, rule: AlarmRule, alarm_id: int, current_level: str) -> bool:
-    # ... 完全相同的70行实现 ...
-```
-
-**影响**: 
-- 代码维护困难，修改需同时修改两处
-- 可能导致逻辑不一致
-- Python 方法覆盖不报错，问题隐蔽
-
-**修复方案**:
-```python
-# 方案1: 直接删除第722-791行的重复代码（推荐）
-# 方案2: 重构为独立函数并调用
-
-# 建议操作
-git diff app/services/alarm_detection.py  # 确认重复范围
-# 删除第722-791行
-```
-
-**优先级**: P0 (24小时内修复)
+| 条目 | v1.0 结论 | v1.1 校准结果 | 处理建议 |
+|------|-----------|---------------|----------|
+| `_should_merge_alarm` 重复定义 | 存在重复定义 | **未复现**（当前仅1处定义） | 从 P0 移除，作为历史记录 |
+| `user_notifications` SQL注入 | RawSQL 拼接风险 | **未复现**（当前为 `Q(...gt=datetime.now())`） | 从 P0 移除，保留持续扫描 |
+| `config.py` 默认密码 | 默认弱口令 | **已修正**（空默认+校验器） | 从 P0 移除，保留配置检查 |
+| 裸 `except Exception` 过多 | 3,868+ | **统计不准确**（当前约 191 处） | 保留为 P0/P1 混合治理项 |
 
 ---
 
-### 3.2 🔴 SQL注入安全风险
+### 3.2 🔴 过度宽泛的异常捕获（仍成立）
 
-**位置**: `app/api/v2/user_notifications.py` 第36-39行、99-102行
-
-**问题代码**:
-```python
-# 存在SQL注入风险
-now_str = datetime.now().isoformat()
-Q(expire_time__isnull=True) | Q(expire_time__gt=RawSQL(f"'{now_str}'"))
-```
-
-**风险分析**:
-- 字符串拼接SQL语句
-- 如果 `now_str` 被恶意构造，可能导致SQL注入
-- 影响数据安全和系统稳定性
-
-**修复方案**:
-```python
-# 方案1: 使用参数化查询（推荐）
-from datetime import datetime
-from tortoise.expressions import Q
-
-# 安全的查询方式
-now = datetime.now()
-queryset = UserNotification.filter(
-    Q(expire_time__isnull=True) | Q(expire_time__gt=now)
-)
-
-# 方案2: 使用Tortoise原生时区支持
-# 检查Tortoise ORM版本，使用原生支持
-```
-
-**验证方式**:
-```bash
-# 检查是否还有其他RawSQL使用
-rg "RawSQL\(" app/ --type py
-```
-
-**优先级**: P0 (24小时内修复)
-
----
-
-### 3.3 🔴 默认密码安全风险
-
-**位置**: `app/settings/config.py` 第47行、64行
-
-**问题代码**:
-```python
-# PostgreSQL配置
-password: str = Field(default="123456")  # ❌ 默认密码
-
-# TDengine配置  
-password: str = Field(default="taosdata")  # ❌ 默认密码
-```
-
-**安全风险**:
-- 生产环境使用默认密码
-- 可能导致未授权访问
-- 违反安全合规要求
-
-**修复方案**:
-```python
-# 修改前
-password: str = Field(default="123456")
-
-# 修改后 - 强制从环境变量读取
-password: str = Field(
-    default_factory=lambda: os.getenv("DB_PASSWORD") or os.getenv("POSTGRES_PASSWORD"),
-    validation_alias="DB_PASSWORD"
-)
-
-# 或者使用pydantic验证器
-@field_validator("password")
-@classmethod
-def validate_password(cls, v: str) -> str:
-    if v == "123456" or v == "taosdata":
-        raise ValueError("禁止使用默认密码，请设置环境变量 DB_PASSWORD")
-    return v
-```
-
-**配置检查清单**:
-- [ ] PostgreSQL密码
-- [ ] TDengine密码
-- [ ] Redis密码
-- [ ] JWT密钥
-- [ ] 其他第三方服务密钥
-
-**优先级**: P0 (24小时内修复)
-
----
-
-### 3.4 🔴 过度宽泛的异常捕获
-
-**统计**: 发现 **3,868+** 处裸 `except Exception`
+**校准统计**: 当前代码库约 **191** 处 `except Exception`（仍偏高）
 
 **问题模式**:
 ```python
@@ -219,24 +108,57 @@ except Exception as e:
     # 仅处理真正的未知异常
     logger.error(f"未预期的错误: {e}", exc_info=True)
     return formatter.internal_error("系统错误，请稍后重试")
-
-# 方案2: 建立自定义异常体系
-class BusinessException(Exception):
-    """业务异常基类"""
-    def __init__(self, message: str, code: int = 400):
-        self.message = message
-        self.code = code
-        super().__init__(message)
-
-# 在全局异常处理器中统一处理
 ```
 
 **优先修复文件**:
-1. `app/api/v2/alarms.py` - 核心报警逻辑
-2. `app/services/alarm_detection.py` - 报警检测服务
-3. `app/api/v2/devices.py` - 设备管理API
+1. `app/api/v2/alarms.py`（核心报警逻辑）
+2. `app/api/v2/devices.py`（设备管理主链路）
+3. `app/services/alarm_detection.py`（检测服务核心）
+4. `app/api/v2/user_notifications.py`（通知接口链路）
 
-**优先级**: P0 (1周内修复核心文件)
+**优先级**: P0（1周内完成核心链路收敛）
+
+---
+
+### 3.3 🔴 调试输出残留（新增 P0）
+
+**位置**: `app/core/response_formatter_v2.py`（约 414-415 行）
+
+**问题代码**:
+```python
+print(f"DEBUG: response_data type: {type(response_data)}")
+print(f"DEBUG: response_data value: {response_data}")
+```
+
+**影响**:
+- 污染控制台日志，影响问题排查
+- 可能输出敏感业务数据
+- 与统一日志体系不一致
+
+**修复方案**:
+```python
+import logging
+logger = logging.getLogger(__name__)
+
+logger.debug("response_data type: %s, value: %s", type(response_data), response_data)
+```
+
+**优先级**: P0（24小时内修复）
+
+---
+
+### 3.4 🔴 配置安全基线校验（保留 P0）
+
+当前 `config.py` 已从“默认弱密码”演进为“空默认+校验器”，但仍建议将“配置安全校验”设为上线门禁。
+
+**检查清单**:
+- [ ] PostgreSQL 密码来自环境变量（非空、非弱口令）
+- [ ] TDengine 密码来自环境变量（非空）
+- [ ] Redis 密码配置已启用（如使用）
+- [ ] JWT 密钥长度与复杂度达标
+- [ ] 日志中不存在明文密钥/令牌
+
+**优先级**: P0（上线前必须通过）
 
 ---
 
@@ -310,7 +232,7 @@ const { devices, filters, handleSearch, viewMode } = useDeviceData()
 **位置**: `scripts/` 目录
 
 **现状分析**:
-- 文件数量: **80+个脚本**
+- 文件数量: **约59个脚本**
 - 问题:
   - 多个报警诊断脚本 (`check_alarm_*.py`, `diagnose_alarm_*.py`)
   - 多个菜单修复脚本 (`fix_menu_*.py`)
@@ -320,10 +242,10 @@ const { devices, filters, handleSearch, viewMode } = useDeviceData()
 **分类统计**:
 ```bash
 # 按功能分类统计
-ls scripts/ | grep -E "^check_" | wc -l      # 检查类脚本: ~15个
-ls scripts/ | grep -E "^fix_" | wc -l        # 修复类脚本: ~20个
-ls scripts/ | grep -E "^test_" | wc -l       # 测试类脚本: ~10个
-ls scripts/ | grep -E "^init_" | wc -l       # 初始化脚本: ~8个
+check_* : 23
+fix_*   : 16
+test_*  : 6
+init_*  : 3
 ```
 
 **优化方案**:
@@ -521,27 +443,16 @@ import deviceTypes from '@/config/deviceTypes.json'
 
 ---
 
-### 5.2 🟢 调试代码残留
+### 5.2 🟢 调试与诊断开关治理
 
-**位置**: `app/core/response_formatter_v2.py` 第414-415行
+`response_formatter_v2.py` 的调试输出已在 P0 中单列处理。本节聚焦“开发期调试能力”与“生产期日志洁净度”的平衡治理：
 
-**问题代码**:
-```python
-print(f"DEBUG: response_data type: {type(response_data)}")
-print(f"DEBUG: response_data value: {response_data}")
-```
+**建议**:
+- 统一采用环境变量开关控制调试日志（如 `VITE_ENABLE_DEV_TOOLS`, `MOCK_VERBOSE_LOG`）
+- 调试输出统一走 `logger.debug`，禁止 `print`
+- 发布前执行一次“日志降噪检查”，确保无调试噪声进入生产
 
-**修复方案**:
-```python
-import logging
-logger = logging.getLogger(__name__)
-
-# 使用日志框架
-logger.debug("response_data type: %s, value: %s", 
-             type(response_data), response_data)
-```
-
-**优先级**: P2 (3个月内)
+**优先级**: P2（持续改进）
 
 ---
 
@@ -878,6 +789,7 @@ pip-audit
 
 | 版本 | 日期 | 变更内容 | 作者 |
 |------|------|----------|------|
+| v1.1 | 2026-03-21 | 校准误报项、修正统计口径、重排P0优先级 | AI Assistant |
 | v1.0 | 2026-03-18 | 初始版本 | AI Assistant |
 
 ---

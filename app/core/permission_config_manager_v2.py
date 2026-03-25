@@ -85,22 +85,6 @@ class PermissionConfigManager:
                 "update": "PUT /api/v2/devices/maintenance/{id}",
                 "delete": "DELETE /api/v2/devices/maintenance/{id}",
                 "schedule": "GET /api/v2/devices/maintenance/schedule"
-            },
-            # AI监控
-            "ai-predictions": {
-                "read": "GET /api/v2/ai/predictions",
-                "create": "POST /api/v2/ai/predictions",
-                "update": "PUT /api/v2/ai/predictions/{id}",
-                "delete": "DELETE /api/v2/ai/predictions/{id}",
-                "export": "GET /api/v2/ai/predictions/{id}/export"
-            },
-            # AI模型管理
-            "ai-models": {
-                "read": "GET /api/v2/ai/models",
-                "create": "POST /api/v2/ai/models",
-                "update": "PUT /api/v2/ai/models/{id}",
-                "delete": "DELETE /api/v2/ai/models/{id}",
-                "train": "POST /api/v2/ai/models/{id}/train"
             }
         }
         
@@ -142,11 +126,7 @@ class PermissionConfigManager:
             "/system/dept": "departments",
             "/device/baseinfo": "devices",
             "/device/type": "device-types",
-            "/device/maintenance-records": "device-maintenance",
-            "/ai-monitor/trend-prediction": "ai-predictions",
-            "/ai-monitor/model-management": "ai-models",
-            "/ai-monitor/data-annotation": "ai-annotations",
-            "/ai-monitor/health-scoring": "ai-health-scores"
+            "/device/maintenance-records": "device-maintenance"
         }
     
     def get_permission(self, resource: str, action: str) -> Optional[str]:

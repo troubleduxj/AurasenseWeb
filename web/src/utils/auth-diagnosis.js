@@ -3,6 +3,7 @@
  * 用于快速诊断和修复认证问题
  * 更新时间: 2025-01-11
  */
+import { getApiV2Url } from './api-url';
 
 /**
  * 执行完整的认证诊断
@@ -274,7 +275,7 @@ export async function testApiAuth() {
 
   // 测试简单的API调用
   try {
-    const response = await fetch("/api/v2/auth/me", {
+    const response = await fetch(getApiV2Url('/auth/me'), {
       method: "GET",
       headers: {
         Authorization: `Bearer ${localStorage.getItem("access_token")}`,

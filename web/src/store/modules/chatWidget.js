@@ -145,7 +145,7 @@ export const useChatWidgetStore = defineStore("chatWidget", {
           this.aiAssistantEnabled = response.data.param_value === "true";
         }
       } catch (error) {
-        console.error("Failed to fetch AI_ASSISTANT_ENABLED config:", error);
+        console.warn("Failed to fetch AI_ASSISTANT_ENABLED config:", error);
         // 如果获取失败，默认启用AI助手
         this.aiAssistantEnabled = true;
       }

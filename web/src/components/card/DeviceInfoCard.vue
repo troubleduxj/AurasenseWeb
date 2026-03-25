@@ -666,6 +666,27 @@ watch(
   --icon-end: #65a30d;
 }
 
+.card-inner[data-theme="emerald"] {
+  --accent-start: #10b981;
+  --accent-end: #059669;
+  --icon-start: #10b981;
+  --icon-end: #059669;
+}
+
+.card-inner[data-theme="violet"] {
+  --accent-start: #8b5cf6;
+  --accent-end: #7c3aed;
+  --icon-start: #8b5cf6;
+  --icon-end: #7c3aed;
+}
+
+.card-inner[data-theme="amber"] {
+  --accent-start: #f59e0b;
+  --accent-end: #d97706;
+  --icon-start: #f59e0b;
+  --icon-end: #d97706;
+}
+
 /* 内容区域 */
 .card-content {
   flex: 1;

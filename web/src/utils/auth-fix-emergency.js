@@ -2,6 +2,7 @@
  * 认证紧急修复脚本
  * 用于快速诊断和修复认证问题
  */
+import { getApiV2Url } from './api-url';
 
 /**
  * 检查token有效性
@@ -99,7 +100,7 @@ async function testApiConnection() {
 
   try {
     // 测试不需要认证的端点
-    const healthResponse = await fetch("/api/v2/health", {
+    const healthResponse = await fetch(getApiV2Url('/health'), {
       method: "GET",
       headers: { "Content-Type": "application/json" },
     });
@@ -109,7 +110,7 @@ async function testApiConnection() {
     // 测试需要认证的端点
     const token = localStorage.getItem("access_token");
     if (token) {
-      const authResponse = await fetch("/api/v2/auth/me", {
+      const authResponse = await fetch(getApiV2Url('/auth/me'), {
         method: "GET",
         headers: {
           Authorization: `Bearer ${token}`,

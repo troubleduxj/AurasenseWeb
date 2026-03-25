@@ -157,8 +157,14 @@ def update_env_file(updates: Dict[str, str]) -> bool:
 
         return True
 
+    except (OSError, IOError) as e:
+        logger.error(f"更新.env文件失败: 文件操作错误 - {str(e)}")
+        return False
+    except (ValueError, TypeError) as e:
+        logger.warning(f"更新.env文件失败: 数据格式错误 - {str(e)}")
+        return False
     except Exception as e:
-        logger.error(f"更新.env文件失败: {str(e)}")
+        logger.error(f"更新.env文件失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
         return False
 
 
@@ -193,10 +199,18 @@ async def get_connection_config():
         formatter = create_formatter()
         return formatter.success(data=response.model_dump(), message="获取连接配置成功")
 
-    except Exception as e:
-        logger.error(f"获取连接配置失败: {str(e)}", exc_info=True)
+    except (OSError, IOError) as e:
+        logger.error(f"获取连接配置失败: 文件操作错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message=f"获取连接配置失败: {str(e)}")
+        return formatter.internal_error(message=f"获取连接配置失败: 无法读取配置文件")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取连接配置失败: 数据解析错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"配置数据格式错误: {str(e)}")
+    except Exception as e:
+        logger.error(f"获取连接配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message=f"获取连接配置失败: {str(e)}")
 
 
 @router.put("/tdengine", summary="更新TDengine配置")
@@ -235,10 +249,18 @@ async def update_tdengine_config(config: TDengineConfigUpdate):
             formatter = create_formatter()
             return formatter.error(message="更新配置文件失败")
 
-    except Exception as e:
-        logger.error(f"更新TDengine配置失败: {str(e)}", exc_info=True)
+    except (OSError, IOError) as e:
+        logger.error(f"更新TDengine配置失败: 文件操作错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message=f"更新失败: {str(e)}")
+        return formatter.internal_error(message=f"更新TDengine配置失败: 无法写入配置文件")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"更新TDengine配置失败: 数据验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"配置数据格式错误: {str(e)}")
+    except Exception as e:
+        logger.error(f"更新TDengine配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message=f"更新失败: {str(e)}")
 
 
 @router.put("/redis", summary="更新Redis配置")
@@ -275,10 +297,18 @@ async def update_redis_config(config: RedisConfigUpdate):
             formatter = create_formatter()
             return formatter.error(message="更新配置文件失败")
 
-    except Exception as e:
-        logger.error(f"更新Redis配置失败: {str(e)}", exc_info=True)
+    except (OSError, IOError) as e:
+        logger.error(f"更新Redis配置失败: 文件操作错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.error(message=f"更新失败: {str(e)}")
+        return formatter.internal_error(message=f"更新Redis配置失败: 无法写入配置文件")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"更新Redis配置失败: 数据验证错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"配置数据格式错误: {str(e)}")
+    except Exception as e:
+        logger.error(f"更新Redis配置失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message=f"更新失败: {str(e)}")
 
 
 @router.post("/test-connection", summary="测试服务连接")
@@ -336,7 +366,15 @@ async def test_connection(
             formatter = create_formatter()
             return formatter.error(message=f"不支持的服务类型: {service_type}")
 
-    except Exception as e:
-        logger.error(f"测试连接失败: {str(e)}")
+    except (OSError, IOError, ConnectionError) as e:
+        logger.warning(f"测试连接失败: 连接错误 - {str(e)}")
         formatter = create_formatter()
-        return formatter.success(data={"success": False, "message": str(e)}, message="连接测试失败")
+        return formatter.success(data={"success": False, "message": f"连接失败: {str(e)}"}, message="连接测试失败")
+    except (ValueError, TypeError) as e:
+        logger.warning(f"测试连接失败: 参数错误 - {str(e)}")
+        formatter = create_formatter()
+        return formatter.bad_request(message=f"测试参数错误: {str(e)}")
+    except Exception as e:
+        logger.error(f"测试连接失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        formatter = create_formatter()
+        return formatter.internal_error(message=f"连接测试失败: {str(e)}")

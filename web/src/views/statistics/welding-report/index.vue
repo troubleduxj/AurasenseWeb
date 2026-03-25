@@ -271,7 +271,7 @@ const yesterdayStart = new Date(
   today.getMonth(),
   today.getDate() - 1
 );
-const reportDate = ref<Date>(yesterdayStart);
+const reportDate = ref<number>(yesterdayStart.getTime());
 
 // 设备组选项
 const groupOptions: SelectOption[] = [
@@ -333,7 +333,7 @@ const deviceColumns = [
     title: "部门车间",
     key: "operator",
     width: 100,
-    render: (row) => row?.operator || "-",
+    render: (row) => row?.operator_name || row?.operator || "-",
   },
   {
     title: "焊接时长（秒）",
@@ -993,6 +993,7 @@ async function handleExport() {
       报告日期: item.report_date || "",
       班次: item.shift || "",
       部门车间: item.operator || "",
+      部门车间名称: item.operator_name || item.operator || "",
       "焊接时长（秒）": item.welding_duration_sec || 0,
       "焊丝消耗（kg）": item.wire_consumed_kg || 0,
       "气体消耗（L）": item.gas_consumed_liter || 0,

@@ -2,13 +2,14 @@
  * 前端日志工具
  * 将日志写入后端日志目录，与后端日志区分命名
  */
+import { getApiV2Url } from './api-url';
 
 class Logger {
   constructor() {
     this.logBuffer = [];
     this.maxBufferSize = 50; // 缓冲区最大条数
     this.flushInterval = 5000; // 5秒自动刷新一次
-    this.apiEndpoint = '/api/v2/logs/frontend'; // 后端日志接口
+    this.apiEndpoint = getApiV2Url('/logs/frontend'); // 后端日志接口
     this.isEnabled = true;
     
     // 启动定时刷新

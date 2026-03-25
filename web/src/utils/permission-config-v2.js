@@ -85,53 +85,6 @@ export const PERMISSION_CONFIG_V2 = {
     execute: "POST /api/v2/devices/processes/{id}/execute",
   },
 
-  // AI监控模块
-  "ai-predictions": {
-    read: "GET /api/v2/ai/predictions",
-    create: "POST /api/v2/ai/predictions",
-    update: "PUT /api/v2/ai/predictions/{id}",
-    delete: "DELETE /api/v2/ai/predictions/{id}",
-    export: "GET /api/v2/ai/predictions/{id}/export",
-    share: "POST /api/v2/ai/predictions/{id}/share",
-  },
-
-  "ai-models": {
-    read: "GET /api/v2/ai/models",
-    create: "POST /api/v2/ai/models",
-    update: "PUT /api/v2/ai/models/{id}",
-    delete: "DELETE /api/v2/ai/models/{id}",
-    train: "POST /api/v2/ai/models/{id}/train",
-    metrics: "GET /api/v2/ai/models/{id}/metrics",
-  },
-
-  "ai-annotations": {
-    read: "GET /api/v2/ai/annotations",
-    create: "POST /api/v2/ai/annotations",
-    update: "PUT /api/v2/ai/annotations/{id}",
-    delete: "DELETE /api/v2/ai/annotations/{id}",
-    import: "POST /api/v2/ai/annotations/{id}/import",
-    export: "GET /api/v2/ai/annotations/{id}/export",
-  },
-
-  "ai-health-scores": {
-    read: "GET /api/v2/ai/health-scores",
-    create: "POST /api/v2/ai/health-scores",
-    update: "PUT /api/v2/ai/health-scores/{id}",
-    delete: "DELETE /api/v2/ai/health-scores/{id}",
-    export: "GET /api/v2/ai/health-scores/export",
-    config: "PUT /api/v2/ai/health-scores/config",
-    trends: "GET /api/v2/ai/health-scores/trends",
-  },
-
-  "ai-analysis": {
-    read: "GET /api/v2/ai/analysis",
-    create: "POST /api/v2/ai/analysis",
-    update: "PUT /api/v2/ai/analysis/{id}",
-    delete: "DELETE /api/v2/ai/analysis/{id}",
-    results: "GET /api/v2/ai/analysis/{id}/results",
-    schedule: "POST /api/v2/ai/analysis/{id}/schedule",
-  },
-
   // 报警管理模块
   alarms: {
     read: "GET /api/v2/alarms",
@@ -464,13 +417,6 @@ export class PermissionConfigManager {
         "device-types": this.config["device-types"],
         "device-maintenance": this.config["device-maintenance"],
         "device-processes": this.config["device-processes"],
-      },
-      ai: {
-        "ai-predictions": this.config["ai-predictions"],
-        "ai-models": this.config["ai-models"],
-        "ai-annotations": this.config["ai-annotations"],
-        "ai-health-scores": this.config["ai-health-scores"],
-        "ai-analysis": this.config["ai-analysis"],
       },
       monitoring: {
         alarms: this.config.alarms,

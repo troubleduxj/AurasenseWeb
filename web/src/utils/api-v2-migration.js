@@ -9,9 +9,9 @@ import { requestV2 } from "@/utils/http/v2-interceptors";
 const API_PATH_MAPPING = {
   // 认证管理
   "POST /auth/login": "POST /api/v2/auth/login",
-  "GET /auth/user": "GET /api/v2/auth/user",
-  "GET /auth/userinfo": "GET /api/v2/auth/user",
-  "GET /auth/user/apis": "GET /api/v2/auth/user/apis",
+  "GET /auth/user": "GET /api/v2/base/userinfo",
+  "GET /auth/userinfo": "GET /api/v2/base/userinfo",
+  "GET /auth/user/apis": "GET /api/v2/base/userapi",
   "GET /auth/user/menus": "GET /api/v2/auth/user/menus",
   "POST /auth/logout": "POST /api/v2/auth/logout",
   "POST /auth/change-password": "POST /api/v2/auth/change-password",
@@ -380,10 +380,10 @@ export class PageApiHelper {
   createAuthApis() {
     return {
       login: (data) => requestV2.post("/auth/login", data),
-      getUserInfo: () => requestV2.get("/auth/user"),
+      getUserInfo: () => requestV2.get("/base/userinfo"),
       changePassword: (data) => requestV2.post("/auth/change-password", data),
       logout: () => requestV2.post("/auth/logout"),
-      getUserApis: () => requestV2.get("/auth/user/apis"),
+      getUserApis: () => requestV2.get("/base/userapi"),
       getUserMenus: () => requestV2.get("/auth/user/menus"),
     };
   }

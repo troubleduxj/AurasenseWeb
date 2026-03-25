@@ -96,7 +96,7 @@
               <div class="pie-chart-placeholder">
                 <div class="chart-legend">
                   <div class="legend-item">
-                    <span class="legend-color normal"></span>
+                    <span class="normal legend-color"></span>
                     <span>正常 ({{ normalDevices }})</span>
                   </div>
                   <div class="legend-item">
@@ -450,7 +450,9 @@ const loadDeviceHealth = async () => {
   try {
     const response = await deviceApi.list({ page: 1, page_size: 50 });
     if (response && response.data) {
-      const devices = response.data.records || response.data.data || [];
+      const devices = Array.isArray(response.data)
+        ? response.data
+        : response.data.records || response.data.data || response.records || [];
 
       // 计算设备健康度（基于设备状态）
       const devicesWithHealth = devices
@@ -458,7 +460,7 @@ const loadDeviceHealth = async () => {
           id: device.id,
           name: device.device_name || device.device_code,
           location: device.location || device.team_name || "-",
-          health: calculateDeviceHealth(device),
+          health: Number(device.health_score || calculateDeviceHealth(device)),
         }))
         .sort((a, b) => b.health - a.health);
 
@@ -472,6 +474,18 @@ const loadDeviceHealth = async () => {
       urgentDevices.value = devicesWithHealth
         .filter((d) => d.health < 60)
         .slice(0, 3);
+
+      if (
+        topHealthDevices.value.length === 0 &&
+        attentionDevices.value.length === 0 &&
+        urgentDevices.value.length === 0 &&
+        repairStatistics.value?.top_health_devices
+      ) {
+        const fallback = repairStatistics.value.top_health_devices.slice(0, 9);
+        topHealthDevices.value = fallback.slice(0, 3);
+        attentionDevices.value = fallback.slice(3, 6);
+        urgentDevices.value = fallback.slice(6, 9);
+      }
     }
   } catch (error) {
     console.error("加载设备健康度数据失败:", error);

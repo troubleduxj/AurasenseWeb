@@ -139,25 +139,6 @@ BUTTON_PERMISSIONS = [
             {"name": "删除API分组", "perms": "DELETE /api/v2/api-groups/{id}", "icon": "material-symbols:delete", "order": 3}
         ]
     },
-    # 工作流管理页面的按钮权限
-    {
-        "parent_menu_name": "工作流管理",
-        "buttons": [
-            {"name": "新建工作流", "perms": "POST /api/v2/workflows", "icon": "material-symbols:add", "order": 1},
-            {"name": "编辑工作流", "perms": "PUT /api/v2/workflows/{id}", "icon": "material-symbols:edit", "order": 2},
-            {"name": "删除工作流", "perms": "DELETE /api/v2/workflows/{id}", "icon": "material-symbols:delete", "order": 3},
-            {"name": "发布工作流", "perms": "POST /api/v2/workflows/{id}/publish", "icon": "material-symbols:publish", "order": 4}
-        ]
-    },
-    # 工作流设计页面的按钮权限
-    {
-        "parent_menu_name": "工作流设计",
-        "buttons": [
-            {"name": "保存工作流", "perms": "POST /api/v2/workflows/save", "icon": "material-symbols:save", "order": 1},
-            {"name": "发布工作流", "perms": "POST /api/v2/workflows/publish", "icon": "material-symbols:publish", "order": 2},
-            {"name": "导出工作流", "perms": "GET /api/v2/workflows/export", "icon": "material-symbols:download", "order": 3}
-        ]
-    },
     # 历史数据查询页面的按钮权限
     {
         "parent_menu_name": "历史数据查询",  # 修正菜单名称
@@ -170,14 +151,6 @@ BUTTON_PERMISSIONS = [
         "parent_menu_name": "报警分析",
         "buttons": [
             {"name": "导出报警分析", "perms": "GET /api/v2/alarms/analysis/export", "icon": "material-symbols:download", "order": 1}
-        ]
-    },
-    # 异常检测页面的按钮权限
-    {
-        "parent_menu_name": "异常检测",
-        "buttons": [
-            {"name": "处理异常", "perms": "POST /api/v2/ai-monitor/anomalies/{id}/handle", "icon": "material-symbols:check-circle", "order": 1},
-            {"name": "导出异常记录", "perms": "GET /api/v2/ai-monitor/anomalies/export", "icon": "material-symbols:download", "order": 2}
         ]
     },
     # Mock数据管理页面的按钮权限

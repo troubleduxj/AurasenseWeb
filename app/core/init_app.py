@@ -291,45 +291,6 @@ async def init_menus():
         ]
         await Menu.bulk_create(alarm_children_menu)
 
-        # 创建流程设置菜单
-        flow_parent_menu = await Menu.create(
-            menu_type=MenuType.CATALOG,
-            name="流程设置",
-            path="/flow-settings",
-            order=4,
-            parent_id=0,
-            icon="ant-design:node-index-outlined",
-            is_hidden=False,
-            component="Layout",
-            keepalive=False,
-            redirect="/flow-settings/workflow-manage",
-        )
-        flow_children_menu = [
-            Menu(
-                menu_type=MenuType.MENU,
-                name="工作流管理",
-                path="workflow-manage",
-                order=1,
-                parent_id=flow_parent_menu.id,
-                icon="material-symbols:workflow-outline",
-                is_hidden=False,
-                component="/flow-settings/workflow-manage",
-                keepalive=False,
-            ),
-            Menu(
-                menu_type=MenuType.MENU,
-                name="工作流设计",
-                path="workflow-design",
-                order=2,
-                parent_id=flow_parent_menu.id,
-                icon="material-symbols:design-services-outline",
-                is_hidden=False,
-                component="/flow-settings/workflow-design",
-                keepalive=False,
-            ),
-        ]
-        await Menu.bulk_create(flow_children_menu)
-
         # 创建采集器管理菜单
         collector_parent_menu = await Menu.create(
             menu_type=MenuType.CATALOG,

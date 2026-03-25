@@ -48,6 +48,14 @@ function hasPermission(permission, mode = "any") {
   const userPermissionStore = usePermissionStore();
 
   const accessApis = userPermissionStore.apis;
+  const isMockMode = localStorage.getItem("mock_enabled") === "true";
+  const isMockStatisticsPermission = (perm) => {
+    if (!perm || typeof perm !== "string") return false;
+    const normalized = normalizePermission(perm);
+    return /^GET\s\/api\/v2\/(statistics|devices\/statistics)(\/|$)/.test(
+      normalized
+    );
+  };
 
   console.log("=== 权限检查开始 ===");
   console.log("检查权限:", permission);
@@ -125,6 +133,10 @@ function hasPermission(permission, mode = "any") {
 
   // 处理单个权限
   if (typeof permission === "string") {
+    if (isMockMode && isMockStatisticsPermission(permission)) {
+      console.log("Mock模式统计权限放行:", permission);
+      return true;
+    }
     const normalizedPermission = normalizePermission(permission);
     // 尝试迁移旧权限格式
     const migratedPermission = normalizePermission(
@@ -143,6 +155,15 @@ function hasPermission(permission, mode = "any") {
   // 处理权限数组
   if (Array.isArray(permission)) {
     console.log("处理权限数组，模式:", mode);
+    if (isMockMode) {
+      const hasMockStatPerm = permission.some((perm) =>
+        isMockStatisticsPermission(perm)
+      );
+      if (hasMockStatPerm) {
+        console.log("Mock模式统计权限数组放行:", permission);
+        return true;
+      }
+    }
     let hasAccess;
     if (mode === "all") {
       // 需要拥有所有权限

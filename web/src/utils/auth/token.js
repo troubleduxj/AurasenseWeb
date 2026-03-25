@@ -1,13 +1,24 @@
 const TOKEN_CODE = "access_token";
 
+function isTokenDebugEnabled() {
+  return (
+    import.meta.env.MODE === "development" &&
+    localStorage.getItem("AUTH_VERBOSE_LOG") === "true"
+  );
+}
+
 export function getToken() {
   const token = localStorage.getItem(TOKEN_CODE);
-  console.log("从localStorage获取token:", token);
+  if (isTokenDebugEnabled()) {
+    console.log("从localStorage获取token:", token);
+  }
   return token;
 }
 
 export function setToken(token) {
-  console.log("存储token到localStorage:", token);
+  if (isTokenDebugEnabled()) {
+    console.log("存储token到localStorage:", token);
+  }
   localStorage.setItem(TOKEN_CODE, token);
 }
 

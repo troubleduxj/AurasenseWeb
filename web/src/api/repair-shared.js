@@ -3,92 +3,147 @@
  * 使用 shared API 层，保持与现有 API 接口兼容
  */
 
-import sharedApi from "./shared";
+import { requestV2 } from "@/utils/http/v2-interceptors";
+
+function toListResult(result) {
+  const payload = result?.data ?? result;
+  const records =
+    payload?.records ??
+    payload?.items ??
+    payload?.data ??
+    (Array.isArray(payload) ? payload : []);
+  const meta = payload?.pagination ?? result?.meta ?? payload?.meta;
+  const total = meta?.total ?? payload?.total ?? records?.length ?? 0;
+  return {
+    success: result?.success ?? true,
+    code: result?.code ?? 200,
+    message: result?.message ?? "操作成功",
+    data: {
+      records: Array.isArray(records) ? records : [],
+      pagination: {
+        page: meta?.page ?? 1,
+        page_size: meta?.page_size ?? meta?.pageSize ?? 20,
+        total,
+      },
+    },
+    meta: {
+      page: meta?.page ?? 1,
+      page_size: meta?.page_size ?? meta?.pageSize ?? 20,
+      total,
+    },
+  };
+}
 
 // ========== 维修记录 API ==========
 
 export const repairApi = {
   // 获取维修记录列表
   list: async (params = {}) => {
-    const result = await sharedApi.repair.getRepairRecords(params);
-    // 保持完整的分页响应格式（包含 data, meta, links）
-    return result;
+    const result = await requestV2.get("/device/maintenance/repair-records", {
+      params,
+    });
+    return toListResult(result);
   },
 
   // 获取维修记录详情
   get: async (id) => {
-    const result = await sharedApi.repair.getRepairRecord(id);
-    return { data: result.data };
+    const result = await requestV2.get(
+      `/device/maintenance/repair-records/${id}`
+    );
+    return { data: result?.data ?? result };
   },
 
   // 创建维修记录
   create: async (data) => {
-    const result = await sharedApi.repair.createRepairRecord(data);
-    return { data: result.data };
+    const result = await requestV2.post(
+      "/device/maintenance/repair-records",
+      data
+    );
+    return { data: result?.data ?? result };
   },
 
   // 更新维修记录
   update: async (id, data) => {
-    const result = await sharedApi.repair.updateRepairRecord(id, data);
-    return { data: result.data };
+    const result = await requestV2.put(
+      `/device/maintenance/repair-records/${id}`,
+      data
+    );
+    return { data: result?.data ?? result };
   },
 
   // 删除维修记录
   delete: async (id) => {
-    const result = await sharedApi.repair.deleteRepairRecord(id);
-    return { data: result.data };
+    const result = await requestV2.delete(
+      `/device/maintenance/repair-records/${id}`
+    );
+    return { data: result?.data ?? result };
   },
 
   // 批量删除维修记录
   batchDelete: async (ids) => {
-    const result = await sharedApi.repair.batchDeleteRepairRecords(ids);
-    return { data: result.data };
+    const result = await requestV2.post(
+      "/device/maintenance/repair-records/batch-delete",
+      { ids }
+    );
+    return { data: result?.data ?? result };
   },
 
   // 分配维修任务
   assign: async (id, assignedTo) => {
-    const result = await sharedApi.repair.assignRepairTask(id, assignedTo);
-    return { data: result.data };
+    const result = await requestV2.post(
+      `/device/maintenance/repair-records/${id}/assign`,
+      { assigned_to: assignedTo }
+    );
+    return { data: result?.data ?? result };
   },
 
   // 开始维修
   start: async (id) => {
-    const result = await sharedApi.repair.startRepair(id);
-    return { data: result.data };
+    const result = await requestV2.post(
+      `/device/maintenance/repair-records/${id}/start`
+    );
+    return { data: result?.data ?? result };
   },
 
   // 完成维修
   complete: async (id, repairDescription, repairResult) => {
-    const result = await sharedApi.repair.completeRepair(
-      id,
-      repairDescription,
-      repairResult
+    const result = await requestV2.post(
+      `/device/maintenance/repair-records/${id}/complete`,
+      {
+        repair_description: repairDescription,
+        repair_result: repairResult,
+      }
     );
-    return { data: result.data };
+    return { data: result?.data ?? result };
   },
 
   // 取消维修
   cancel: async (id, reason) => {
-    const result = await sharedApi.repair.cancelRepair(id, reason);
-    return { data: result.data };
+    const result = await requestV2.post(
+      `/device/maintenance/repair-records/${id}/cancel`,
+      { reason }
+    );
+    return { data: result?.data ?? result };
   },
 
   // 获取设备的维修历史
   getDeviceHistory: async (deviceId, params = {}) => {
-    const result = await sharedApi.repair.getDeviceRepairHistory(
-      deviceId,
-      params
+    const result = await requestV2.get(
+      `/device/maintenance/devices/${deviceId}/repair-history`,
+      { params }
     );
-    return { data: result.data };
+    return { data: result?.data ?? result };
   },
 
   // 搜索维修记录
   search: async (params) => {
-    const result = await sharedApi.repair.getRepairRecords({
-      ...params,
-      keyword: params.keyword || params.search,
+    const result = await requestV2.get("/device/maintenance/repair-records", {
+      params: {
+        ...params,
+        keyword: params.keyword || params.search,
+      },
     });
-    return { data: result.data };
+    return { data: result?.data ?? result };
   },
 };
 

@@ -110,6 +110,27 @@ export const deviceDataApi = {
     // 调用V2版本的实时设备状态API
     return deviceApis.devices.getRealtimeDeviceStatus(params);
   }),
+
+  // 兼容统计页面：在线率统计
+  getOnlineRateStatistics: wrapApiWithErrorHandler(async (params = {}) => {
+    const result = await apiV2Client.get("/statistics/online-rate", params);
+    if (Array.isArray(result)) return result;
+    if (Array.isArray(result?.data)) return result.data;
+    return [];
+  }),
+
+  // 兼容统计页面：焊接时长统计
+  getWeldTimeStatistics: wrapApiWithErrorHandler(async (params = {}) => {
+    const result = await apiV2Client.get("/statistics/welding-time", params);
+    if (Array.isArray(result)) return result;
+    if (Array.isArray(result?.data)) return result.data;
+    return [];
+  }),
+
+  // 兼容统计页面：焊接记录统计
+  getWeldingRecords: wrapApiWithErrorHandler((params = {}) => {
+    return apiV2Client.get("/statistics/welding-records", params);
+  }),
 };
 
 // 设备报警API (V2版本)
@@ -429,14 +450,32 @@ export const compatibilityApi = {
   getDeviceHistoryData: async (params = {}) => {
     // 从参数中提取device_id，如果没有则使用device_code查找
     const { device_id, device_code, ...otherParams } = params;
+    const isMockMode = localStorage.getItem("mock_enabled") === "true";
     if (device_id) {
       return deviceApi.getHistoryData(device_id, otherParams);
     } else if (device_code) {
+      if (isMockMode) {
+        try {
+          return await deviceApi.getHistoryData(device_code, otherParams);
+        } catch (directMockError) {
+          console.warn(
+            `Mock模式直接按device_code查询历史失败，回退设备列表查ID: ${device_code}`,
+            directMockError
+          );
+        }
+      }
       // 如果只有device_code，先通过device_code获取设备信息
       try {
         const deviceList = await deviceApi.list({ device_code });
-        if (deviceList.data && deviceList.data.length > 0) {
-          const device = deviceList.data[0];
+        const deviceItems = Array.isArray(deviceList?.data)
+          ? deviceList.data
+          : Array.isArray(deviceList?.data?.items)
+          ? deviceList.data.items
+          : Array.isArray(deviceList?.items)
+          ? deviceList.items
+          : [];
+        if (deviceItems.length > 0) {
+          const device = deviceItems[0];
           console.log("Device object:", device);
           console.log("Device ID type:", typeof device.id, "Value:", device.id);
           // 确保device.id是字符串或数字，而不是对象
@@ -446,6 +485,8 @@ export const compatibilityApi = {
               : device.id;
           console.log("Final deviceId:", deviceId);
           return deviceApi.getHistoryData(deviceId, otherParams);
+        } else if (localStorage.getItem("mock_enabled") === "true") {
+          return deviceApi.getHistoryData(device_code, otherParams);
         } else {
           throw new Error(`Device not found with code: ${device_code}`);
         }

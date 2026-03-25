@@ -466,8 +466,19 @@ const columns = [
     width: 80,
     align: "center",
     render(row) {
+      const typeCodeIconMap = {
+        welding: "material-symbols:precision-manufacturing",
+        cutting: "material-symbols:content-cut",
+        assembly: "material-symbols:build",
+        cnc_cut: "material-symbols:content-cut",
+        argon_weld: "material-symbols:precision-manufacturing",
+        submerged_arc: "material-symbols:electric-bolt",
+      };
       return h(TheIcon, {
-        icon: row.icon || "material-symbols:precision-manufacturing",
+        icon:
+          typeCodeIconMap[row.type_code] ||
+          row.icon ||
+          "material-symbols:precision-manufacturing",
         size: 24,
         class: "text-primary",
       });

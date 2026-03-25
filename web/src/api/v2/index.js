@@ -26,7 +26,7 @@ export function createApiV2(baseUrl) {
 export const apiV2 = {
   // 认证相关
   login: (data) => requestV2.post("/auth/login", data, { noNeedToken: true }),
-  getUserInfo: () => requestV2.get("/auth/userinfo"),
+  getUserInfo: () => requestV2.get("/base/userinfo"),
   getUserMenu: () => requestV2.get("/base/usermenu"),
   getUserApi: () => requestV2.get("/base/userapi"),
 
@@ -111,6 +111,10 @@ export { chartConfigApi } from "./chart-config";
 export { uiComponentApi } from "./ui-component";
 
 // WebSocket 客户端
-export { websocketClient, WebSocketClient, ConnectionState } from "@/utils/websocket-client";
+export {
+  websocketClient,
+  WebSocketClient,
+  ConnectionState,
+} from "@/utils/websocket-client";
 
 export default apiV2;

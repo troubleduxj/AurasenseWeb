@@ -14,20 +14,47 @@ import {
 import axios from "axios";
 import { mockRequestInterceptor } from "@/utils/mock-interceptor";
 
-// Mock请求拦截器仍然保留，但adapter已移除
-// 这样Mock只在请求拦截器中标记请求，不干扰实际的网络请求
+function isDebugEnabled() {
+  return (
+    import.meta.env.MODE === "development" && window.__API_DEBUG__ === true
+  );
+}
+
+function isPublicRequest(config) {
+  if (config?.noNeedToken) {
+    return true;
+  }
+  const url = `${config?.url || ""}`;
+  const publicPaths = [
+    "/auth/login",
+    "/health",
+    "/docs",
+    "/system-params/cached/",
+    "/logs/frontend",
+  ];
+  return publicPaths.some((path) => url.includes(path));
+}
 
 export function reqResolveV2(config) {
   try {
-    // Mock拦截器 - 在其他处理之前检查
+    // ====== Mock拦截器 - 最先执行 ======
+    // 如果Mock已启用且匹配到规则，标记请求为Mock请求
     config = mockRequestInterceptor(config);
 
-    // 处理不需要token的请求
-    if (config.noNeedToken) {
+    // 如果是Mock请求，直接返回配置，不添加真实请求头
+    if (config._isMockRequest) {
+      if (isDebugEnabled()) {
+        console.log("[API v2] Mock请求已拦截:", {
+          url: config.url,
+          ruleName: config._mockRule?.name,
+        });
+      }
+      // Mock请求不需要添加认证头，直接返回
       return config;
     }
+    // =====================================
 
-    // 检查是否正在登出，如果是则拒绝权限相关的API请求
+    // 请求前的token检查（仅对真实API请求）
     const userStore = useUserStore();
     if (
       userStore.isLoggingOut &&
@@ -48,13 +75,15 @@ export function reqResolveV2(config) {
     const fallbackToken = token || getToken();
     const finalToken = fallbackToken;
 
-    console.log(
-      `[API v2 Interceptor] 获取到的token: ${
-        finalToken ? finalToken.substring(0, 20) + "..." : "null"
-      }`
-    );
-    console.log(`[API v2 Interceptor] 请求URL: ${config.url}`);
-    console.log(`[API v2 Interceptor] 请求方法: ${config.method}`);
+    if (isDebugEnabled()) {
+      console.log(
+        `[API v2 Interceptor] 获取到的token: ${
+          finalToken ? finalToken.substring(0, 20) + "..." : "null"
+        }`
+      );
+      console.log(`[API v2 Interceptor] 请求URL: ${config.url}`);
+      console.log(`[API v2 Interceptor] 请求方法: ${config.method}`);
+    }
 
     // 验证token是否有效（简单检查）
     if (finalToken) {
@@ -79,9 +108,11 @@ export function reqResolveV2(config) {
           throw new Error("Token expired");
         }
 
-        console.log(
-          `[API v2 Interceptor] Token验证通过，用户: ${payload.username}, 过期时间: ${expirationCheck.expiresAt}`
-        );
+        if (isDebugEnabled()) {
+          console.log(
+            `[API v2 Interceptor] Token验证通过，用户: ${payload.username}, 过期时间: ${expirationCheck.expiresAt}`
+          );
+        }
       } catch (tokenError) {
         console.error(`[API v2 Interceptor] Token验证失败:`, tokenError);
         // Token验证失败时，不在拦截器中自动重定向
@@ -100,27 +131,30 @@ export function reqResolveV2(config) {
       // 设置认证头 - 同时设置Authorization和token头以确保兼容性
       config.headers.Authorization = `Bearer ${finalToken}`;
       config.headers.token = finalToken; // 后端期望的token头
-      console.log(
-        `[API v2 Interceptor] 已设置Authorization头: Bearer ${finalToken.substring(
-          0,
-          20
-        )}...`
-      );
-      console.log(
-        `[API v2 Interceptor] 已设置token头: ${finalToken.substring(0, 20)}...`
-      );
-      console.log(
-        `[API v2 Interceptor] 完整请求头:`,
-        JSON.stringify(config.headers, null, 2)
-      );
+      if (isDebugEnabled()) {
+        console.log(
+          `[API v2 Interceptor] 已设置Authorization头: Bearer ${finalToken.substring(
+            0,
+            20
+          )}...`
+        );
+        console.log(
+          `[API v2 Interceptor] 已设置token头: ${finalToken.substring(
+            0,
+            20
+          )}...`
+        );
+        console.log(
+          `[API v2 Interceptor] 完整请求头:`,
+          JSON.stringify(config.headers, null, 2)
+        );
+      }
     } else {
-      console.warn(
-        `[API v2 Interceptor] 警告：没有获取到token，请求可能会失败`
-      );
-      console.warn(
-        `[API v2 Interceptor] localStorage内容:`,
-        localStorage.getItem("access_token")
-      );
+      if (!isPublicRequest(config) && isDebugEnabled()) {
+        console.warn(
+          `[API v2 Interceptor] 警告：没有获取到token，请求可能会失败`
+        );
+      }
     }
 
     // URL路径自动修正逻辑（增强版）
@@ -130,7 +164,11 @@ export function reqResolveV2(config) {
 
       // 记录URL修正日志
       if (originalUrl !== config.url) {
-        console.log(`[API v2] URL路径已修正: ${originalUrl} -> ${config.url}`);
+        if (isDebugEnabled()) {
+          console.log(
+            `[API v2] URL路径已修正: ${originalUrl} -> ${config.url}`
+          );
+        }
       }
     }
 
@@ -220,16 +258,22 @@ function generateRequestId() {
  * @param {Object} config - 请求配置
  */
 function logRequest(config) {
-  if (import.meta.env.MODE === "development") {
-    console.log(
-      `[API v2 Request] ${config.method?.toUpperCase()} ${config.url}`,
-      {
-        requestId: config.metadata?.requestId,
-        headers: config.headers,
-        params: config.params,
-        data: config.data,
-      }
-    );
+  if (isDebugEnabled()) {
+    // 构建完整URL
+    const fullUrl = config.baseURL
+      ? config.url?.startsWith("http")
+        ? config.url
+        : `${config.baseURL}${config.url}`
+      : config.url;
+
+    console.log(`[API v2 Request] ${config.method?.toUpperCase()} ${fullUrl}`, {
+      requestId: config.metadata?.requestId,
+      baseURL: config.baseURL,
+      url: config.url,
+      headers: config.headers,
+      params: config.params,
+      data: config.data,
+    });
   }
 }
 
@@ -239,7 +283,60 @@ export function reqRejectV2(error) {
 
 export function resResolveV2(response) {
   try {
-    const { data, status, statusText, config } = response;
+    const { config } = response;
+
+    // 检查是否是Mock请求，如果是则直接返回Mock数据
+    if (config._isMockRequest && config._mockRule) {
+      const mockRule = config._mockRule;
+      console.log("[API v2] 返回Mock响应:", {
+        url: config.url,
+        ruleName: mockRule.name,
+      });
+
+      // 优先使用adapter返回的response.data，避免丢失动态Mock函数结果
+      let mockData = response.data;
+      if (typeof mockData === "function") {
+        mockData = mockData(config);
+      }
+      if (mockData === undefined) {
+        mockData = mockRule.response_data;
+      }
+      if (typeof mockData === "function") {
+        mockData = mockData(config);
+      }
+      if (typeof mockData === "string") {
+        mockData = JSON.parse(mockData);
+      }
+      if (Array.isArray(mockData)) {
+        mockData = {
+          success: true,
+          code: 200,
+          message: "Mock请求成功",
+          data: mockData,
+          total: mockData.length,
+        };
+      }
+      if (!mockData || typeof mockData !== "object") {
+        mockData = {
+          success: true,
+          code: 200,
+          message: "Mock请求成功",
+          data: [],
+          total: 0,
+        };
+      }
+
+      return Promise.resolve({
+        ...mockData,
+        _metadata: {
+          mock: true,
+          ruleName: mockRule.name,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }
+
+    const { data, status, statusText } = response;
 
     // 记录响应时间
     const responseTime = config.metadata
@@ -304,10 +401,17 @@ export async function resRejectV2(error) {
 
     // 增强错误对象，添加元数据
     const enhancedError = {
-      ...error,
+      code: error?.code,
+      message: error?.message,
+      name: error?.name,
+      response: error?.response,
+      request: error?.request,
+      config: error?.config,
+      isAxiosError: error?.isAxiosError,
+      stack: error?.stack,
+      originalError: error,
       responseTime,
       requestId,
-      config: error.config,
     };
 
     // 使用统一的ErrorHandler处理错误
@@ -341,7 +445,7 @@ export async function resRejectV2(error) {
  * @param {number} responseTime - 响应时间
  */
 function logResponse(response, responseTime) {
-  if (import.meta.env.MODE === "development") {
+  if (isDebugEnabled()) {
     const { config, status, data } = response;
     console.log(
       `[API v2 Response] ${config.method?.toUpperCase()} ${
@@ -381,6 +485,9 @@ function logBusinessError(response, errorInfo) {
  * @param {number} responseTime - 响应时间
  */
 function logHttpError(error, responseTime) {
+  if (error?.code === "ERR_CANCELED" || error?.isSilent) {
+    return;
+  }
   const { config, response } = error;
   const status = response?.status || "Network Error";
   const statusText = response?.statusText || "Connection Failed";
@@ -404,14 +511,80 @@ function logHttpError(error, responseTime) {
 export function createAxiosV2(options = {}) {
   const defaultOptions = {
     timeout: 60000,
-    // 完全禁用Mock适配器，使用axios默认行为
-    // adapter配置被移除，让axios使用内置的xhr/http adapter
   };
 
   const service = axios.create({
     ...defaultOptions,
     ...options,
   });
+
+  service.interceptors.request.use(reqResolveV2, reqRejectV2);
+  service.interceptors.response.use(resResolveV2, resRejectV2);
+
+  return service;
+}
+
+// Mock响应适配器 - 用于直接返回Mock数据
+async function mockResponseAdapter(config) {
+  if (config._isMockRequest && config._mockRule) {
+    const mockRule = config._mockRule;
+    const delay = mockRule.delay || 0;
+
+    // 延迟执行
+    if (delay > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+
+    // 解析响应数据
+    let responseData = mockRule.response_data;
+    if (typeof responseData === "string") {
+      try {
+        responseData = JSON.parse(responseData);
+      } catch (e) {
+        console.error("[Mock] 解析response_data失败:", e);
+        responseData = {};
+      }
+    }
+
+    // 返回Mock响应
+    return {
+      data: responseData,
+      status: mockRule.response_status || 200,
+      statusText: "OK",
+      headers: {
+        "content-type": "application/json",
+        "x-mock-match": "true",
+      },
+      config: config,
+    };
+  }
+
+  // 不是Mock请求，返回null让axios继续正常请求
+  return null;
+}
+
+// 创建带Mock支持的axios实例
+export function createAxiosV2WithMock(options = {}) {
+  const defaultOptions = {
+    timeout: 60000,
+  };
+
+  const service = axios.create({
+    ...defaultOptions,
+    ...options,
+  });
+
+  const originalAdapter = axios.getAdapter(service.defaults.adapter);
+  service.defaults.adapter = async function (config) {
+    // 首先检查是否是Mock请求
+    const mockResponse = await mockResponseAdapter(config);
+    if (mockResponse) {
+      return Promise.resolve(mockResponse);
+    }
+
+    // 不是Mock请求，使用原始adapter
+    return originalAdapter(config);
+  };
 
   service.interceptors.request.use(reqResolveV2, reqRejectV2);
   service.interceptors.response.use(resResolveV2, resRejectV2);
@@ -428,13 +601,15 @@ const baseURL = useProxy
   ? "/api/v2"
   : `${import.meta.env.VITE_BASE_API || "/api"}/v2`;
 
-console.log("[HTTP Config] 代理配置:", {
-  VITE_USE_PROXY: import.meta.env.VITE_USE_PROXY,
-  useProxy: useProxy,
-  baseURL: baseURL,
-  VITE_BASE_API: import.meta.env.VITE_BASE_API,
-});
+if (isDebugEnabled()) {
+  console.log("[HTTP Config] ====================");
+  console.log("[HTTP Config] VITE_USE_PROXY:", import.meta.env.VITE_USE_PROXY);
+  console.log("[HTTP Config] useProxy:", useProxy);
+  console.log("[HTTP Config] VITE_BASE_API:", import.meta.env.VITE_BASE_API);
+  console.log("[HTTP Config] baseURL:", baseURL);
+  console.log("[HTTP Config] ====================");
+}
 
-export const requestV2 = createAxiosV2({
+export const requestV2 = createAxiosV2WithMock({
   baseURL: baseURL,
 });
