@@ -199,66 +199,7 @@ export const PAGE_PERMISSION_MAP_V2 = {
   "/dashboard": "dashboard",
 };
 
-// v1到v2权限迁移映射
-export const PERMISSION_MIGRATION_MAP_V2 = {
-  // 用户管理迁移
-  "GET /api/v1/users": "GET /api/v2/users",
-  "POST /api/v1/users": "POST /api/v2/users",
-  "PUT /api/v1/users/{id}": "PUT /api/v2/users/{id}",
-  "DELETE /api/v1/users/{id}": "DELETE /api/v2/users/{id}",
-  "POST /api/v1/users/{id}/reset-password":
-    "POST /api/v2/users/{id}/actions/reset-password",
-
-  // 角色管理迁移
-  "GET /api/v1/roles": "GET /api/v2/roles",
-  "POST /api/v1/roles": "POST /api/v2/roles",
-  "PUT /api/v1/roles/{id}": "PUT /api/v2/roles/{id}",
-  "DELETE /api/v1/roles/{id}": "DELETE /api/v2/roles/{id}",
-  "GET /api/v1/roles/{id}/permissions": "GET /api/v2/roles/{id}/permissions",
-  "PUT /api/v1/roles/{id}/permissions": "PUT /api/v2/roles/{id}/permissions",
-
-  // 菜单管理迁移
-  "GET /api/v1/menus": "GET /api/v2/menus",
-  "POST /api/v1/menus": "POST /api/v2/menus",
-  "PUT /api/v1/menus/{id}": "PUT /api/v2/menus/{id}",
-  "DELETE /api/v1/menus/{id}": "DELETE /api/v2/menus/{id}",
-
-  // 部门管理迁移
-  "GET /api/v1/departments": "GET /api/v2/departments",
-  "POST /api/v1/departments": "POST /api/v2/departments",
-  "PUT /api/v1/departments/{id}": "PUT /api/v2/departments/{id}",
-  "DELETE /api/v1/departments/{id}": "DELETE /api/v2/departments/{id}",
-
-  // 设备管理迁移
-  "GET /api/v1/devices": "GET /api/v2/devices",
-  "POST /api/v1/devices": "POST /api/v2/devices",
-  "PUT /api/v1/devices/{id}": "PUT /api/v2/devices/{id}",
-  "DELETE /api/v1/devices/{id}": "DELETE /api/v2/devices/{id}",
-  "GET /api/v1/devices/{id}/data": "GET /api/v2/devices/{id}/data",
-
-  // 设备类型迁移
-  "GET /api/v1/devices/types": "GET /api/v2/devices/types",
-  "POST /api/v1/devices/types": "POST /api/v2/devices/types",
-  "PUT /api/v1/devices/types/{id}": "PUT /api/v2/devices/types/{id}",
-  "DELETE /api/v1/devices/types/{id}": "DELETE /api/v2/devices/types/{id}",
-
-  // 报警管理迁移
-  "GET /api/v1/alarms": "GET /api/v2/alarms",
-  "PUT /api/v1/alarms/{id}/handle": "PUT /api/v2/alarms/{id}/handle",
-  "PUT /api/v1/alarms/batch-handle": "PUT /api/v2/alarms/batch-handle",
-
-  // 统计分析迁移
-  "GET /api/v1/statistics/online-rate": "GET /api/v2/statistics/online-rate",
-  "GET /api/v1/statistics/weld-records": "GET /api/v2/statistics/weld-records",
-  "GET /api/v1/statistics/weld-time": "GET /api/v2/statistics/weld-time",
-  "GET /api/v1/statistics/welding-reports":
-    "GET /api/v2/statistics/welding-reports",
-
-  // 仪表板迁移
-  "GET /api/v1/dashboard/overview": "GET /api/v2/dashboard/overview",
-  "GET /api/v1/dashboard/device-stats": "GET /api/v2/dashboard/device-stats",
-  "GET /api/v1/dashboard/alarm-stats": "GET /api/v2/dashboard/alarm-stats",
-};
+export const PERMISSION_MIGRATION_MAP_V2 = {};
 
 /**
  * 权限配置管理器类
@@ -378,10 +319,7 @@ export class PermissionConfigManager {
   isValidPermissionFormat(permission) {
     // v2权限格式: HTTP方法 /api/v2/资源路径
     const v2Pattern = /^(GET|POST|PUT|DELETE|PATCH)\s+\/api\/v2\/[\w/{}-]+$/;
-    // v1权限格式兼容
-    const v1Pattern = /^(GET|POST|PUT|DELETE|PATCH)\s+\/api\/v1\/[\w/{}-]+$/;
-
-    return v2Pattern.test(permission) || v1Pattern.test(permission);
+    return v2Pattern.test(permission);
   }
 
   /**

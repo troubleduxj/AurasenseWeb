@@ -353,6 +353,7 @@ import {
 import { formatDate } from "@/utils";
 import api, { deviceApi } from "@/api";
 import deviceV2Api from "@/api/device-v2";
+import { deviceFieldApi } from "@/api/device-field";
 
 defineOptions({ name: "设备实时监测" });
 
@@ -429,6 +430,10 @@ const realtimeDataCache = ref<Map<string, RealtimeData>>(new Map()); // 实时�
 const realtimeCacheTimestamps = ref<Map<string, number>>(new Map()); // 实时数据缓存时间戳
 const preloadedPages = ref<Set<number>>(new Set()); // 已预加载的页面
 const realtimeDataLoading = ref<boolean>(false); // 实时数据加载状态
+const realtimeHydrating = ref<boolean>(false);
+const lastRealtimeHydrationAt = ref<number>(0);
+const detailHydrating = ref<boolean>(false);
+const lastDetailHydrationAt = ref<number>(0);
 
 // Mock模式检测
 const isMockMode = ref<boolean>(false); // 是否启用Mock模式
@@ -656,6 +661,296 @@ const currentPageDeviceCodes = computed(() => {
 // 缓存WebSocket数据，用于设备列表加载完成后处理
 let cachedWebSocketData = null;
 
+function hasRealtimeMetrics(item: any) {
+  if (!item || typeof item !== "object") return false;
+  const realtimeData = item.realtime_data;
+  if (realtimeData && typeof realtimeData === "object") {
+    const realtimeKeys = Object.keys(realtimeData);
+    if (
+      realtimeKeys.some((key) => {
+        const value = realtimeData[key];
+        return value !== null && value !== undefined && value !== "";
+      })
+    ) {
+      return true;
+    }
+  }
+
+  const baseKeys = new Set([
+    "device_code",
+    "device_name",
+    "type_code",
+    "device_type",
+    "device_type_code",
+    "device_type_name",
+    "ts",
+    "timestamp",
+    "device_status",
+    "status",
+    "id",
+    "name",
+    "location",
+    "install_location",
+    "ip_address",
+    "realtime_data",
+    "created_at",
+    "updated_at",
+    "online",
+    "health_status",
+    "health_score",
+    "alarms",
+    "team_name",
+    "operator",
+    "material",
+    "device_id",
+  ]);
+
+  const metricCandidates = Object.keys(item)
+    .filter((key) => !baseKeys.has(key))
+    .map((key) => {
+      const value = item[key];
+      return { key, value };
+    });
+
+  return metricCandidates.some(({ value }) => {
+    if (value === null || value === undefined || value === "") return false;
+    if (typeof value === "number") return !Number.isNaN(value);
+    if (typeof value === "boolean") return true;
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (!trimmed) return false;
+      if (
+        trimmed.toLowerCase() === "null" ||
+        trimmed.toLowerCase() === "none"
+      ) {
+        return false;
+      }
+      return !Number.isNaN(Number(trimmed));
+    }
+    return false;
+  });
+}
+
+async function hydrateRealtimeDataByHttp(page: number, pageSize: number) {
+  if (realtimeHydrating.value) return;
+  const now = Date.now();
+  if (now - lastRealtimeHydrationAt.value < 8000) return;
+  if (!Array.isArray(allDevices.value) || allDevices.value.length === 0) return;
+
+  const missingCount = allDevices.value.filter(
+    (item) => !hasRealtimeMetrics(item)
+  ).length;
+  if (missingCount === 0) return;
+
+  realtimeHydrating.value = true;
+  lastRealtimeHydrationAt.value = now;
+
+  try {
+    const normalizeRealtimePayload = (item: any) => {
+      const directRealtime = item?.realtime_data || {};
+      const altRealtime =
+        item?.latest_realtime_data || item?.latest_data || item?.data || {};
+      const merged = {
+        ...(altRealtime && typeof altRealtime === "object" ? altRealtime : {}),
+        ...(directRealtime && typeof directRealtime === "object"
+          ? directRealtime
+          : {}),
+      };
+      return merged;
+    };
+
+    let realtimeItems: any[] = [];
+    try {
+      const response = await deviceFieldApi.getPaginatedRealtimeWithConfig({
+        page,
+        page_size: pageSize,
+        device_type: filterType.value || undefined,
+        status: filterStatus.value || undefined,
+      });
+      const payload = response?.data?.data || response?.data || {};
+      realtimeItems = Array.isArray(payload.items) ? payload.items : [];
+    } catch (error) {
+      console.warn("分页实时数据接口不可用，尝试降级补数:", error);
+    }
+
+    const hasEffectiveRealtimeValues = (items: any[]) =>
+      items.some((item) => hasRealtimeMetrics(item));
+
+    if (!hasEffectiveRealtimeValues(realtimeItems)) {
+      const deviceCodes = allDevices.value
+        .map((item) => String(item.device_code || item.id || ""))
+        .filter((code) => Boolean(code));
+      if (deviceCodes.length > 0) {
+        const batchResponse = await deviceFieldApi.batchGetRealtimeWithConfig(
+          deviceCodes
+        );
+        const batchPayload =
+          batchResponse?.data?.data || batchResponse?.data || [];
+        if (Array.isArray(batchPayload) && batchPayload.length > 0) {
+          realtimeItems = batchPayload;
+        }
+
+        if (!hasEffectiveRealtimeValues(realtimeItems)) {
+          const monitorResponse =
+            await deviceV2Api.devices.getRealtimeMonitoring({
+              device_codes: deviceCodes,
+              page,
+              page_size: pageSize,
+              device_type: filterType.value || undefined,
+            });
+          const monitorPayload =
+            monitorResponse?.data?.data || monitorResponse?.data || {};
+          if (Array.isArray(monitorPayload?.items)) {
+            realtimeItems = monitorPayload.items;
+          } else if (Array.isArray(monitorPayload)) {
+            realtimeItems = monitorPayload;
+          }
+        }
+
+        if (!hasEffectiveRealtimeValues(realtimeItems)) {
+          const perDeviceResponses = await Promise.all(
+            deviceCodes.map(async (deviceCode) => {
+              try {
+                const detailResponse =
+                  await deviceV2Api.devices.getRealtimeWithConfig(deviceCode);
+                const detailPayload =
+                  detailResponse?.data?.data || detailResponse?.data || {};
+                return {
+                  device_code: deviceCode,
+                  realtime_data:
+                    detailPayload?.realtime_data ||
+                    detailPayload?.latest_realtime_data ||
+                    detailPayload?.latest_data ||
+                    detailPayload?.data ||
+                    {},
+                  ...detailPayload,
+                };
+              } catch (error) {
+                return {
+                  device_code: deviceCode,
+                  realtime_data: {},
+                };
+              }
+            })
+          );
+          if (
+            Array.isArray(perDeviceResponses) &&
+            perDeviceResponses.length > 0
+          ) {
+            realtimeItems = perDeviceResponses;
+          }
+        }
+      }
+    }
+    if (realtimeItems.length === 0) return;
+
+    allDevices.value = allDevices.value.map((device) => {
+      const code = String(device.device_code || device.id || "");
+      const realtimeItem = realtimeItems.find(
+        (item: any) => String(item.device_code || "") === code
+      );
+      if (!realtimeItem) return device;
+      const realtimeData = normalizeRealtimePayload(realtimeItem);
+      const lastKnownRealtime = deviceRealtimeDataCache.value.get(code) || {};
+      const mergedRealtimeData = {
+        ...lastKnownRealtime,
+        ...realtimeData,
+      };
+      if (Object.keys(mergedRealtimeData).length > 0) {
+        deviceRealtimeDataCache.value.set(code, mergedRealtimeData);
+      }
+      return {
+        ...device,
+        ...mergedRealtimeData,
+        realtime_data: mergedRealtimeData,
+        timestamp:
+          realtimeItem.timestamp ||
+          realtimeItem.ts ||
+          mergedRealtimeData.ts ||
+          device.timestamp,
+      };
+    });
+
+    applyFilters();
+  } catch (error) {
+    console.warn("HTTP补充实时数据失败:", error);
+  } finally {
+    realtimeHydrating.value = false;
+  }
+}
+
+async function hydrateRealtimeDataByDeviceDetails(deviceList: any[]) {
+  if (detailHydrating.value) return;
+  const now = Date.now();
+  if (now - lastDetailHydrationAt.value < 5000) return;
+  if (!Array.isArray(deviceList) || deviceList.length === 0) return;
+
+  const targetCodes = deviceList
+    .filter((item) => !hasRealtimeMetrics(item))
+    .map((item) => String(item.device_code || item.id || ""))
+    .filter((code) => Boolean(code));
+
+  if (targetCodes.length === 0) return;
+
+  detailHydrating.value = true;
+  lastDetailHydrationAt.value = now;
+
+  try {
+    const detailResults = await Promise.all(
+      targetCodes.map(async (deviceCode) => {
+        try {
+          const response = await deviceV2Api.getRealtimeWithConfig(deviceCode);
+          const payload = response?.data?.data || response?.data || {};
+          const realtimeData =
+            payload?.realtime_data ||
+            payload?.latest_realtime_data ||
+            payload?.latest_data ||
+            payload?.data ||
+            {};
+          console.log(
+            `[设备详情补数] ${deviceCode} realtime keys:`,
+            Object.keys(realtimeData || {})
+          );
+          return { deviceCode, realtimeData };
+        } catch (error) {
+          console.warn(`[设备详情补数失败] ${deviceCode}:`, error);
+          return { deviceCode, realtimeData: {} };
+        }
+      })
+    );
+
+    const realtimeMap = new Map(
+      detailResults.map((item) => [item.deviceCode, item.realtimeData || {}])
+    );
+
+    allDevices.value = allDevices.value.map((device) => {
+      const code = String(device.device_code || device.id || "");
+      const detailRealtime = realtimeMap.get(code);
+      if (!detailRealtime || Object.keys(detailRealtime).length === 0) {
+        return device;
+      }
+      const lastKnownRealtime = deviceRealtimeDataCache.value.get(code) || {};
+      const mergedRealtimeData = {
+        ...lastKnownRealtime,
+        ...detailRealtime,
+      };
+      deviceRealtimeDataCache.value.set(code, mergedRealtimeData);
+      return {
+        ...device,
+        ...mergedRealtimeData,
+        realtime_data: mergedRealtimeData,
+        timestamp: mergedRealtimeData.ts || device.timestamp,
+      };
+    });
+
+    applyFilters();
+  } catch (error) {
+    console.warn("设备详情补充实时数据失败:", error);
+  } finally {
+    detailHydrating.value = false;
+  }
+}
+
 // 处理WebSocket数据的核心逻辑 - 重构版本：直接从实时数据构建设备对象
 function processWebSocketData(data) {
   // 调试：检查WebSocket数据的字段结构
@@ -698,12 +993,19 @@ function processWebSocketData(data) {
       // 注意：后端返回的字段是 type_code，不是 device_type
       // 优先使用后端返回的type_code，不要使用filterType作为默认值
       const deviceType = item.type_code || item.device_type || "unknown";
+      const cachedRealtimeData =
+        deviceRealtimeDataCache.value.get(String(item.device_code || "")) || {};
+      const mergedRealtimeData = {
+        ...cachedRealtimeData,
+        ...(item.realtime_data || {}),
+      };
 
       const device = {
         // 保留所有原始字段（包括动态字段）
         ...item,
+        ...cachedRealtimeData,
         // 展平realtime_data中的字段，以便GroupedMonitoringData可以直接访问
-        ...(item.realtime_data || {}),
+        ...mergedRealtimeData,
 
         // 基础标识信息
         id: item.device_code, // 使用设备编码作为主要标识符
@@ -721,6 +1023,7 @@ function processWebSocketData(data) {
         timestamp: item.ts,
         created_at: item.ts || new Date().toISOString(),
         updated_at: item.ts || new Date().toISOString(),
+        realtime_data: mergedRealtimeData,
       };
 
       // 调试：输出设备类型信息（只输出前3个）
@@ -902,6 +1205,8 @@ const {
     // 处理设备数据
     if (Array.isArray(items) && items.length > 0) {
       processWebSocketData(items);
+      hydrateRealtimeDataByHttp(page, pageSize);
+      hydrateRealtimeDataByDeviceDetails(items);
     } else {
       console.warn("WebSocket数据格式不正确或为空:", data);
       // 如果没有数据，也要停止加载状态
@@ -1945,6 +2250,25 @@ async function showDeviceDetails(device) {
 
   detailModalVisible.value = true;
 }
+
+watch(
+  allDevices,
+  (latestDevices) => {
+    if (!detailModalVisible.value || !selectedDevice.value) return;
+    const currentId = String(
+      selectedDevice.value.id || selectedDevice.value.device_code || ""
+    );
+    if (!currentId) return;
+
+    const latestDevice = latestDevices.find(
+      (item) => String(item.id || item.device_code || "") === currentId
+    );
+    if (latestDevice) {
+      selectedDevice.value = latestDevice;
+    }
+  },
+  { deep: true }
+);
 
 /**
  * 刷新设备详情数据

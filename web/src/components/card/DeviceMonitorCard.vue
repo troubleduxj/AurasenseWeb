@@ -282,38 +282,76 @@ const displayFields = computed(() => {
 
 // 格式化监测指标值
 function formatMetricValue(field) {
-  // 尝试从设备数据中获取字段值
-  let value = displayData.value[field.field_code];
+  const isEmptyValue = (val) =>
+    val === null ||
+    val === undefined ||
+    val === "" ||
+    val === "null" ||
+    val === "undefined" ||
+    val === "None" ||
+    (typeof val === "number" && Number.isNaN(val));
+
+  const toSnakeCase = (text) =>
+    String(text || "")
+      .replace(/([A-Z])/g, "_$1")
+      .replace(/[-\s]+/g, "_")
+      .toLowerCase();
+
+  const pickFromSources = (sources, keys) => {
+    for (const source of sources) {
+      if (!source || typeof source !== "object") continue;
+      for (const key of keys) {
+        if (!key) continue;
+        const val = source[key];
+        if (!isEmptyValue(val)) return val;
+      }
+    }
+    return undefined;
+  };
+
+  const fieldCode = String(field.field_code || "");
+  const snakeFieldCode = toSnakeCase(fieldCode);
+  const camelFieldCode = snakeFieldCode.replace(/_([a-z])/g, (_, c) =>
+    c.toUpperCase()
+  );
+
+  const possibleKeys = Array.from(
+    new Set([
+      fieldCode,
+      snakeFieldCode,
+      camelFieldCode,
+      fieldCode.replace("weld_", "welding_"),
+      fieldCode.replace("welding_", "weld_"),
+      fieldCode.replace("gas_pressure", "gasPressure"),
+      fieldCode.replace("cutting_speed", "cuttingSpeed"),
+      fieldCode.replace("arc_voltage", "arcVoltage"),
+    ])
+  );
+
+  const dataSources = [
+    displayData.value,
+    displayData.value?.realtime_data,
+    displayData.value?.latest_data,
+    displayData.value?.latest_realtime_data,
+    displayData.value?.data,
+  ];
+
+  let value = pickFromSources(dataSources, possibleKeys);
 
   console.log(
     `formatMetricValue: 字段=${field.field_name}(${field.field_code}), 初始值=${value}`
   );
 
   // 如果找不到，尝试从原始数据中查找（可能字段名不完全匹配）
-  if (value === null || value === undefined || value === "") {
-    // 尝试其他可能的字段名
-    const possibleKeys = [
-      field.field_code,
-      field.field_code.replace("weld_", "welding_"),
-      field.field_code.replace("welding_", "weld_"),
-    ];
-
+  if (isEmptyValue(value)) {
     console.log(`formatMetricValue: 尝试其他字段名:`, possibleKeys);
-
-    for (const key of possibleKeys) {
-      if (
-        displayData.value[key] !== null &&
-        displayData.value[key] !== undefined &&
-        displayData.value[key] !== ""
-      ) {
-        value = displayData.value[key];
-        console.log(`formatMetricValue: 找到值 ${key}=${value}`);
-        break;
-      }
+    value = pickFromSources(dataSources, possibleKeys);
+    if (!isEmptyValue(value)) {
+      console.log(`formatMetricValue: 找到值=${value}`);
     }
   }
 
-  if (value === null || value === undefined || value === "") {
+  if (isEmptyValue(value)) {
     console.log(`formatMetricValue: 最终未找到值，返回"--"`);
     return "--";
   }

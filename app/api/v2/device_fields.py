@@ -6,13 +6,12 @@
 """
 
 import logging
-from typing import List
+from typing import Any, Dict, List
 
-from fastapi import APIRouter, Path, Request, Depends, HTTPException
+from fastapi import APIRouter, Path, Request
 
 from app.core.dependency import DependAuth
 from app.core.response_formatter_v2 import create_formatter
-from app.schemas.device_field import DeviceFieldMonitoringResponse
 from app.models.device import DeviceField, DeviceType
 from app.models.admin import User
 
@@ -41,6 +40,61 @@ def get_shared_connector():
             database=creds.database
         )
     return _shared_connector
+
+
+async def fetch_realtime_data_by_field_mapping(
+    device_type_code: str,
+    device_codes: List[str],
+    selected_fields: List[Dict[str, Any]],
+) -> Dict[str, Dict[str, Any]]:
+    if not device_codes or not selected_fields:
+        return {}
+
+    from app.controllers.device_data import DeviceDataController
+    from app.services.transform_engine import transform_engine
+    from app.models.device import DeviceType
+
+    controller = DeviceDataController()
+    connector = get_shared_connector()
+    from app.services.sql_builder import SQLBuilder
+
+    sql_builder = SQLBuilder()
+    field_mappings = await sql_builder._get_field_mappings(
+        device_type_code, selected_fields
+    )
+    if not field_mappings:
+        return {}
+
+    table_info = await sql_builder._get_table_info(device_type_code)
+    device_type_obj = await DeviceType.filter(
+        type_code=device_type_code, is_active=True
+    ).first()
+    preferred_tag_col = controller._resolve_tdengine_tag_col(device_type_obj)
+    fetched_map, _ = await controller._fetch_tdengine_last_rows(
+        tdengine_connector=connector,
+        super_table_name=table_info["stable"],
+        td_database=table_info["database"],
+        device_codes=device_codes,
+        preferred_tag_col=preferred_tag_col,
+    )
+
+    def normalize_row_keys(row_dict: Dict[str, Any]) -> Dict[str, Any]:
+        normalized = {}
+        for key, value in row_dict.items():
+            normalized_key = str(key)
+            if normalized_key.startswith("last_row(") and normalized_key.endswith(")"):
+                normalized_key = normalized_key[9:-1]
+            normalized[normalized_key] = value
+        return normalized
+
+    transformed_map: Dict[str, Dict[str, Any]] = {}
+    for device_code, row_dict in fetched_map.items():
+        normalized_row = normalize_row_keys(row_dict)
+        transformed = transform_engine.batch_transform(normalized_row, field_mappings)
+        transformed["ts"] = normalized_row.get("ts")
+        transformed_map[str(device_code)] = transformed
+
+    return transformed_map
 
 router = APIRouter()
 
@@ -246,7 +300,7 @@ async def get_realtime_with_config(
         # 2. 查询设备类型的监测字段配置（包含监测字段和AI特征字段）
         from tortoise.expressions import Q
         monitoring_fields = await DeviceField.filter(
-            Q(is_monitoring_key=True) | Q(is_ai_feature=True),
+            Q(is_monitoring_key=True) | Q(is_ai_feature=True) | Q(is_card_visible=True),
             device_type_code=device.device_type,
             is_active=True
         ).order_by('sort_order').all()
@@ -275,40 +329,23 @@ async def get_realtime_with_config(
             field_list.append(field_data)
             field_codes.append(field.field_code)
         
-        # 3. 从 TDengine 查询实时数据（最新一条记录）
+        # 3. 从统一实时查询控制器获取实时数据
         realtime_data = {}
         
         try:
-            # 使用全局共享连接器
-            connector = get_shared_connector()
-            
-            # 构建查询语句 - 使用反引号包裹表名以支持 UUID 格式（包含连字符）
-            table_name = f"`device_{device.device_code}`"
-            sql = f"SELECT last_row(*) FROM {table_name}"
-            
-            # logger.info(f"查询设备 {device_code} 实时数据: {sql}")
-            res = await connector.query_data(sql)
-            
-            if res and res.get('code') == 0 and res.get('data') and len(res['data']) > 0:
-                row = res['data'][0]
-                cols = [c[0] for c in res['column_meta']]
-                
-                # 解析数据
-                for i, col_full in enumerate(cols):
-                    # 提取字段名: last_row(field) -> field
-                    field_key = col_full
-                    if field_key.startswith('last_row(') and field_key.endswith(')'):
-                        field_key = field_key[9:-1]
-                        
-                    realtime_data[field_key] = row[i]
-            else:
-                # logger.warning(f"TDengine 查询无数据或失败: {res}")
-                # 降级方案：如果没有查到数据，尝试从 PostgreSQL 获取（仅作为备用）
+            mapped_realtime = await fetch_realtime_data_by_field_mapping(
+                device_type_code=device.device_type,
+                device_codes=[device.device_code],
+                selected_fields=field_list,
+            )
+            realtime_data = mapped_realtime.get(device.device_code, {})
+
+            if not realtime_data:
                 from app.models.device import DeviceRealTimeData
                 latest_data = await DeviceRealTimeData.filter(
                     device_id=device.id
                 ).order_by('-data_timestamp').first()
-                
+
                 if latest_data:
                     metrics = latest_data.metrics or {}
                     for field_code in field_codes:
@@ -327,7 +364,7 @@ async def get_realtime_with_config(
                 ).order_by('-data_timestamp').first()
                 if latest_data and latest_data.metrics:
                     realtime_data.update(latest_data.metrics)
-            except:
+            except Exception:
                 pass
         
         # 确保所有字段都有值（至少为None）
@@ -418,7 +455,7 @@ async def batch_get_realtime_with_config(
         field_config_cache = {}
         for device_type in device_type_map.keys():
             fields = await DeviceField.filter(
-                Q(is_monitoring_key=True) | Q(is_ai_feature=True),
+                Q(is_monitoring_key=True) | Q(is_ai_feature=True) | Q(is_card_visible=True),
                 device_type_code=device_type,
                 is_active=True
             ).order_by('sort_order').all()
@@ -446,38 +483,22 @@ async def batch_get_realtime_with_config(
             
             field_config_cache[device_type] = field_list
         
-        # 4. 批量查询实时数据
-        # TODO: 实际实现时需要从 TDengine 批量查询
-        # 这里先使用 PostgreSQL 的 DeviceRealTimeData 作为临时方案
-        device_ids = [device.id for device in devices]
+        # 4. 批量查询实时数据（复用统一实时查询控制器）
         realtime_data_map = {}
         
         try:
-            from app.models.device import DeviceRealTimeData
-            from tortoise.functions import Max
-            
-            # 查询每个设备的最新数据
+            for device_type, grouped_devices in device_type_map.items():
+                grouped_codes = [device.device_code for device in grouped_devices]
+                grouped_fields = field_config_cache.get(device_type, [])
+                mapped_realtime = await fetch_realtime_data_by_field_mapping(
+                    device_type_code=device_type,
+                    device_codes=grouped_codes,
+                    selected_fields=grouped_fields,
+                )
+                realtime_data_map.update(mapped_realtime)
+
             for device in devices:
-                latest_data = await DeviceRealTimeData.filter(
-                    device_id=device.id
-                ).order_by('-data_timestamp').first()
-                
-                if latest_data:
-                    # 提取所有字段的数据
-                    data_dict = {}
-                    field_list = field_config_cache.get(device.device_type, [])
-                    for field in field_list:
-                        field_code = field['field_code']
-                        if hasattr(latest_data, field_code):
-                            data_dict[field_code] = getattr(latest_data, field_code)
-                        elif latest_data.metrics and isinstance(latest_data.metrics, dict) and field_code in latest_data.metrics:
-                            data_dict[field_code] = latest_data.metrics[field_code]
-                        else:
-                            data_dict[field_code] = None
-                    realtime_data_map[device.device_code] = data_dict
-                else:
-                    # 如果没有数据，返回空字典
-                    realtime_data_map[device.device_code] = {}
+                realtime_data_map.setdefault(device.device_code, {})
                     
         except Exception as e:
             logger.warning(f"批量查询实时数据失败: {str(e)}")
@@ -506,7 +527,7 @@ async def batch_get_realtime_with_config(
         
         return formatter.success(
             data=result,
-            message=f"批量获取设备实时数据及配置成功"
+            message="批量获取设备实时数据及配置成功"
         )
         
     except Exception as e:

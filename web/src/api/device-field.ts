@@ -145,9 +145,9 @@ export const deviceFieldApi = {
     params: PaginatedRealtimeDataRequest
   ): Promise<{ data: PaginatedRealtimeDataResponse }> {
     return request({
-      url: '/v2/devices/realtime-paginated',
-      method: 'POST',
-      data: params
+      url: '/v2/devices/monitoring/realtime',
+      method: 'GET',
+      params
     })
   },
 

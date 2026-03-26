@@ -67,9 +67,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         
         # 不同路径的特殊限制
         self.path_limits = {
-            '/api/v1/auth/login': {'limit': 5, 'window': 300},  # 登录接口：5分钟内最多5次
             '/api/v2/auth/login': {'limit': 5, 'window': 300},
-            '/api/v1/users': {'limit': 50, 'window': 60},       # 用户接口：每分钟50次
             '/api/v2/users': {'limit': 50, 'window': 60},
         }
         

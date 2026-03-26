@@ -162,27 +162,18 @@ def create_app() -> FastAPI:
 
 ## API版本控制
 
-本API支持多版本控制，当前支持的版本：
-• v1: 传统响应格式，保持向后兼容
+本API当前提供 v2 版本：
 • v2: 标准化响应格式，增强错误处理
 
 ### 版本指定方式
 
 1. URL路径方式 (推荐):
-   - GET /api/v1/users - 使用v1版本
    - GET /api/v2/users - 使用v2版本
 
 2. 请求头方式:
    - 添加请求头 API-Version: v2
 
 ## 响应格式
-
-### v1版本响应格式
-{{
-  "code": 200,
-  "msg": "OK",
-  "data": {{...}}
-}}
 
 ### v2版本响应格式
 {{
@@ -277,7 +268,7 @@ token: <your-token>""",
 
     # 添加中间件（注意顺序：安全中间件应该在最前面）
     app.add_middleware(SecurityMiddleware, **security_config.get_middleware_config())
-    app.add_middleware(APIVersionMiddleware, default_version="v1")
+    app.add_middleware(APIVersionMiddleware, default_version="v2")
     app.add_middleware(BackGroundTaskMiddleware)
 
     # 添加权限审计中间件
@@ -290,7 +281,6 @@ token: <your-token>""",
             "/favicon.ico",
             "/health",
             "/metrics",
-            "/api/v1/base/access_token",
             "/api/v2/base/access_token",
         ],
     )
@@ -299,7 +289,6 @@ token: <your-token>""",
         HttpAuditLogMiddleware,
         methods=["GET", "POST", "PUT", "DELETE"],
         exclude_paths=[
-            "/api/v1/base/access_token",
             "/api/v2/base/access_token",
             "/docs",
             "/openapi.json",
@@ -317,7 +306,7 @@ token: <your-token>""",
     # 添加根路径处理
     @app.get("/")
     async def root():
-        return {"message": "Device Monitor API", "version": settings.VERSION, "docs": "/docs", "api_base": "/api/v1"}
+        return {"message": "Device Monitor API", "version": settings.VERSION, "docs": "/docs", "api_base": "/api/v2"}
 
     return app
 

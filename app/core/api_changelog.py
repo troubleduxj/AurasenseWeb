@@ -269,14 +269,14 @@ def initialize_sample_changelog():
             migration_guide="更新客户端代码以处理新的响应格式，检查success字段而不是code字段来判断请求是否成功"
         ),
         APIChange(
-            version="v1",
-            change_type=ChangeType.DEPRECATED,
+            version="v2",
+            change_type=ChangeType.REMOVED,
             endpoint="/api/v1/*",
             method="ALL",
-            description="v1版本接口已弃用，建议迁移到v2版本",
-            date="2025-01-06T00:00:00",
-            breaking_change=False,
-            migration_guide="逐步迁移到v2版本接口，v1版本将在下个主要版本中移除"
+            description="v1版本接口已下线",
+            date="2026-03-25T00:00:00",
+            breaking_change=True,
+            migration_guide="请使用/api/v2/* 接口访问系统能力"
         )
     ]
     

@@ -181,10 +181,16 @@ export function useDeviceData() {
         page: eventPagination.value.page,
         page_size: eventPagination.value.pageSize,
       });
-      eventList.value = res.data || [];
-      eventPagination.value.itemCount = res.total || 0;
+      const dataItems = Array.isArray(res?.data)
+        ? res.data
+        : res?.data?.items || [];
+      eventList.value = Array.isArray(dataItems) ? dataItems : [];
+      eventPagination.value.itemCount =
+        res?.total || res?.meta?.total || res?.data?.total || eventList.value.length || 0;
     } catch (error) {
       console.error("获取报警历史失败:", error);
+      eventList.value = [];
+      eventPagination.value.itemCount = 0;
     } finally {
       eventLoading.value = false;
     }

@@ -218,20 +218,12 @@ function normalizeApiUrl(url) {
 
   // 移除重复的API路径前缀（更全面的处理）
   const duplicatePatterns = [
-    { pattern: /^\/api\/v1\/api\/v2\//, replacement: "/api/v2/" },
-    { pattern: /^\/api\/v2\/api\/v1\//, replacement: "/api/v2/" },
     { pattern: /^\/api\/v2\/api\/v2\//, replacement: "/api/v2/" },
-    { pattern: /^\/api\/v1\/api\/v1\//, replacement: "/api/v1/" },
   ];
 
   duplicatePatterns.forEach(({ pattern, replacement }) => {
     normalizedUrl = normalizedUrl.replace(pattern, replacement);
   });
-
-  // 自动转换v1路径到v2
-  if (normalizedUrl.startsWith("/api/v1/")) {
-    normalizedUrl = normalizedUrl.replace(/^\/api\/v1\//, "/api/v2/");
-  }
 
   // 不需要自动添加/api/v2前缀，因为requestV2的baseURL已经是/api/v2
   // 只需要确保路径格式正确即可

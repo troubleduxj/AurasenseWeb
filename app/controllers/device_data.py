@@ -8,7 +8,7 @@ from loguru import logger
 from tortoise.expressions import Q
 
 from app.core.crud import CRUDBase
-from app.models.device import DeviceInfo, DeviceType, DeviceRealTimeData
+from app.models.device import DeviceInfo, DeviceType, DeviceRealTimeData, DeviceFieldMapping
 from app.models.system import SysDictData
 from app.schemas.devices import DeviceRealTimeDataCreate, DeviceRealtimeQuery
 from app.core.tdengine_connector import TDengineConnector
@@ -36,6 +36,138 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         if isinstance(val, Decimal):
             return round(float(val), 3)
         return val
+
+    @staticmethod
+    def _resolve_tdengine_tag_col(device_type_obj: Optional[DeviceType]) -> str:
+        if not device_type_obj:
+            return "device_code"
+        extended = device_type_obj.extended_info or {}
+        if isinstance(extended, dict):
+            for key in ("tag_col", "tag_field", "device_tag_col"):
+                value = extended.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value.strip()
+        return "device_code"
+
+    @staticmethod
+    def _has_valid_metric_fields(row_data: Optional[dict]) -> bool:
+        if not isinstance(row_data, dict):
+            return False
+        excluded_keys = {
+            "device_code",
+            "device_name",
+            "name",
+            "install_location",
+            "ts",
+            "last_row(ts)",
+            "last_row(device_code)",
+            "last_row(device_name)",
+            "last_row(name)",
+            "last_row(install_location)",
+        }
+        for key, value in row_data.items():
+            if key in excluded_keys:
+                continue
+            if isinstance(key, str) and key.startswith("last_row("):
+                raw_key = key[9:-1]
+                if raw_key in {"device_code", "device_name", "name", "install_location", "ts"}:
+                    continue
+            if value is None:
+                continue
+            if isinstance(value, str):
+                stripped = value.strip()
+                if not stripped or stripped.lower() in {"null", "none", "nan"}:
+                    continue
+            return True
+        return False
+
+    @staticmethod
+    def _build_tag_candidates(preferred_tag_col: Optional[str]) -> List[str]:
+        candidates = []
+        if preferred_tag_col and preferred_tag_col.strip():
+            candidates.append(preferred_tag_col.strip())
+        for candidate in ("device_code", "device_id", "prod_code", "code"):
+            if candidate not in candidates:
+                candidates.append(candidate)
+        return candidates
+
+    async def _fetch_tdengine_last_rows(
+        self,
+        tdengine_connector: TDengineConnector,
+        super_table_name: str,
+        td_database: str,
+        device_codes: Optional[List[str]] = None,
+        preferred_tag_col: Optional[str] = None,
+    ) -> tuple[dict, str]:
+        tag_candidates = self._build_tag_candidates(preferred_tag_col)
+        last_error = None
+        for tag_col in tag_candidates:
+            try:
+                where_clause = ""
+                if device_codes:
+                    codes_str = ", ".join([f"'{code}'" for code in device_codes])
+                    where_clause = f"WHERE {tag_col} IN ({codes_str})"
+
+                batch_sql = (
+                    f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` "
+                    f"{where_clause} GROUP BY {tag_col}"
+                )
+                logger.debug(f"TDengine实时查询SQL[{tag_col}]: {batch_sql}")
+                raw_result = await tdengine_connector.execute_sql(
+                    batch_sql, target_db=td_database
+                )
+                if not (
+                    isinstance(raw_result, dict)
+                    and "data" in raw_result
+                    and "column_meta" in raw_result
+                ):
+                    continue
+
+                columns = [col[0] for col in raw_result["column_meta"]]
+                rows = raw_result["data"]
+                if not rows:
+                    continue
+
+                data_map = {}
+                for row in rows:
+                    row_dict = dict(zip(columns, row))
+                    code_val = row_dict.get(tag_col)
+                    if code_val:
+                        data_map[str(code_val)] = row_dict
+                if data_map:
+                    return data_map, tag_col
+            except Exception as e:
+                last_error = e
+                logger.warning(
+                    f"TDengine按标签 {tag_col} 查询失败: {str(e)}"
+                )
+                continue
+        if last_error:
+            logger.warning(f"TDengine标签候选查询均失败: {str(last_error)}")
+        return {}, tag_candidates[0] if tag_candidates else "device_code"
+
+    @staticmethod
+    def _normalize_td_column_name(column_name: Optional[str]) -> str:
+        if not column_name:
+            return ""
+        normalized = str(column_name).strip()
+        if normalized.startswith("last_row(") and normalized.endswith(")"):
+            normalized = normalized[9:-1]
+        return normalized.strip("`\" ").lower()
+
+    @staticmethod
+    async def _get_field_mapping_dict(device_type_code: str) -> dict:
+        mappings = await DeviceFieldMapping.filter(
+            device_type_code=device_type_code,
+            is_active=True,
+        ).prefetch_related("device_field")
+        mapping_dict = {}
+        for mapping in mappings:
+            field_code = getattr(mapping.device_field, "field_code", None)
+            td_column = mapping.tdengine_column
+            if field_code and td_column:
+                mapping_dict[DeviceDataController._normalize_td_column_name(td_column)] = field_code
+        return mapping_dict
 
     async def create_realtime_data(self, obj_in: DeviceRealTimeDataCreate) -> DeviceInfo:
         """创建设备实时数据
@@ -556,44 +688,32 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
 
             # 查询 TDengine 数据
             device_data_map = {}
+            field_mapping_cache = {}
+            field_mapping_cache = {}
             
             if current_page_devices:
                 try:
                     if super_table_name:
-                        # 统一使用 device_code 作为 tag 列名
-                        tag_col = "device_code"
-                        # 移除对 plasma_cutter_2025 的特殊处理，统一规范
-                        # if super_table_name == "plasma_cutter_2025":
-                        #     tag_col = "device_id"
-
-                        # 单一设备类型查询
-                        where_clause = ""
+                        tag_col = self._resolve_tdengine_tag_col(device_type_obj)
+                        query_codes = None
                         if query.device_codes:
-                            codes_str = ", ".join([f"'{code}'" for code in query.device_codes])
-                            where_clause = f"WHERE {tag_col} IN ({codes_str})"
+                            query_codes = query.device_codes
                         elif query.device_code:
-                            where_clause = f"WHERE {tag_col} = '{query.device_code}'"
-
-                        if where_clause:
-                            batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
-                        else:
-                            batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` GROUP BY {tag_col}"
-
-                        logger.info(f"准备执行TDengine超级表查询")
-                        logger.debug(f"超级表查询SQL: {batch_sql}")
-                        
-                        raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=tdengine_creds.database)
-                        if isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result:
-                            columns = [col[0] for col in raw_result["column_meta"]]
-                            rows = raw_result["data"]
-                            for row in rows:
-                                row_dict = dict(zip(columns, row))
-                                # Map tag_col back to device_code for internal logic
-                                device_code_val = row_dict.get(tag_col)
-                                if device_code_val:
-                                    device_data_map[device_code_val] = row_dict
-                                else:
-                                    logger.warning(f"Row data missing {tag_col}: {row_dict}. This row will be skipped.")
+                            query_codes = [query.device_code]
+                        fetched_map, used_tag_col = await self._fetch_tdengine_last_rows(
+                            tdengine_connector=tdengine_connector,
+                            super_table_name=super_table_name,
+                            td_database=tdengine_creds.database,
+                            device_codes=query_codes,
+                            preferred_tag_col=tag_col,
+                        )
+                        device_data_map.update(fetched_map)
+                        logger.info(
+                            f"TDengine单类型查询完成: table={super_table_name}, tag_col={used_tag_col}, rows={len(fetched_map)}"
+                        )
+                        field_mapping_cache[query.type_code] = await self._get_field_mapping_dict(
+                            query.type_code
+                        )
                     else:
                         # 多设备类型查询：按设备类型分组
                         logger.info("按设备类型分组查询TDengine数据")
@@ -615,28 +735,22 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                             
                             type_super_table = device_type_obj.tdengine_stable_name
                             
-                            # 统一使用 device_code 作为 tag 列名
-                            tag_col = "device_code"
-                            # 移除对 plasma_cutter_2025 的特殊处理
-                            # if type_super_table == "plasma_cutter_2025":
-                            #     tag_col = "device_id"
-                            
                             device_codes_for_type = [d.device_code for d in type_devices]
-                            codes_str = ", ".join([f"'{code}'" for code in device_codes_for_type])
-                            
-                            type_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{type_super_table}` WHERE {tag_col} IN ({codes_str}) GROUP BY {tag_col}"
-                            logger.debug(f"查询设备类型 {device_type} 的SQL: {type_sql}")
-                            
-                            type_result = await tdengine_connector.execute_sql(type_sql, target_db=tdengine_creds.database)
-                            if isinstance(type_result, dict) and "data" in type_result and "column_meta" in type_result:
-                                columns = [col[0] for col in type_result["column_meta"]]
-                                rows = type_result["data"]
-                                for row in rows:
-                                    row_dict = dict(zip(columns, row))
-                                    # Map tag_col back to device_code for internal logic
-                                    device_code_val = row_dict.get(tag_col)
-                                    if device_code_val:
-                                        device_data_map[device_code_val] = row_dict
+                            tag_col = self._resolve_tdengine_tag_col(device_type_obj)
+                            fetched_map, used_tag_col = await self._fetch_tdengine_last_rows(
+                                tdengine_connector=tdengine_connector,
+                                super_table_name=type_super_table,
+                                td_database=tdengine_creds.database,
+                                device_codes=device_codes_for_type,
+                                preferred_tag_col=tag_col,
+                            )
+                            device_data_map.update(fetched_map)
+                            logger.info(
+                                f"TDengine多类型查询完成: type={device_type}, table={type_super_table}, tag_col={used_tag_col}, rows={len(fetched_map)}"
+                            )
+                            field_mapping_cache[device_type] = await self._get_field_mapping_dict(
+                                device_type
+                            )
 
                     # 辅助函数：从 TDengine 结果中提取字段值
                     def get_field_value(row_data, field_name):
@@ -653,6 +767,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         if row_data:
                             # 动态提取所有字段（除了特殊字段）
                             data_fields = {}
+                            field_mapping_dict = field_mapping_cache.get(
+                                device.device_type, {}
+                            )
                             # 特殊字段：不需要作为监测数据的字段
                             special_fields = {'device_code', 'device_name', 'name', 'install_location', 'ts'}
                             
@@ -664,14 +781,22 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                                     if actual_field_name not in special_fields:
                                         val = row_data[field_name]
                                         val = self._round_value(val)
-                                        data_fields[actual_field_name] = val
-                                        logger.debug(f"提取字段: {field_name} -> {actual_field_name} = {val}")
+                                        mapped_field_name = field_mapping_dict.get(
+                                            self._normalize_td_column_name(actual_field_name),
+                                            actual_field_name,
+                                        )
+                                        data_fields[mapped_field_name] = val
+                                        logger.debug(f"提取字段: {field_name} -> {mapped_field_name} = {val}")
                                 # 处理普通字段
                                 elif field_name not in special_fields:
                                     val = row_data[field_name]
                                     val = self._round_value(val)
-                                    data_fields[field_name] = val
-                                    logger.debug(f"提取字段: {field_name} = {val}")
+                                    mapped_field_name = field_mapping_dict.get(
+                                        self._normalize_td_column_name(field_name),
+                                        field_name,
+                                    )
+                                    data_fields[mapped_field_name] = val
+                                    logger.debug(f"提取字段: {field_name} -> {mapped_field_name} = {val}")
                             
                             # 提取时间戳
                             ts_value = get_field_value(row_data, "ts")
@@ -828,10 +953,10 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             )
 
             # 根据设备类型获取对应的TDengine超级表名
-            # 统一使用 device_code 作为 tag 列名
             tag_col = "device_code"
             
             device_data_map = {}
+            field_mapping_cache = {}
             
             # 如果query.type_code为None，需要按设备类型分组查询
             if query.type_code:
@@ -841,23 +966,22 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     raise HTTPException(status_code=404, detail=f"设备类型 {query.type_code} 不存在或未激活")
                 
                 super_table_name = device_type_obj.tdengine_stable_name
+                tag_col = self._resolve_tdengine_tag_col(device_type_obj)
                 logger.info(f"使用TDengine超级表: {super_table_name} (设备类型: {query.type_code})")
-                
-                codes_str = ", ".join([f"'{code}'" for code in device_codes_for_tdengine])
-                where_clause = f"WHERE {tag_col} IN ({codes_str})"
-
-                batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
-                logger.debug(f"PAGED - TDengine SQL: {batch_sql}")
-
-                raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=tdengine_creds.database)
-
-                if isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result:
-                    columns = [col[0] for col in raw_result["column_meta"]]
-                    for row in raw_result["data"]:
-                        row_dict = dict(zip(columns, row))
-                        device_code_val = row_dict.get(tag_col)
-                        if device_code_val:
-                            device_data_map[device_code_val] = row_dict
+                fetched_map, used_tag_col = await self._fetch_tdengine_last_rows(
+                    tdengine_connector=tdengine_connector,
+                    super_table_name=super_table_name,
+                    td_database=tdengine_creds.database,
+                    device_codes=device_codes_for_tdengine,
+                    preferred_tag_col=tag_col,
+                )
+                device_data_map.update(fetched_map)
+                logger.info(
+                    f"PAGED单类型查询完成: table={super_table_name}, tag_col={used_tag_col}, rows={len(fetched_map)}"
+                )
+                field_mapping_cache[query.type_code] = await self._get_field_mapping_dict(
+                    query.type_code
+                )
             else:
                 # 多设备类型查询：按设备类型分组
                 logger.info("查询所有设备类型的实时数据")
@@ -880,23 +1004,22 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     super_table_name = device_type_obj.tdengine_stable_name
                     logger.info(f"查询TDengine超级表: {super_table_name} (设备类型: {device_type_code})")
                     
-                    tag_col = "device_code"
-                    codes_str = ", ".join([f"'{code}'" for code in device_codes_list])
-                    where_clause = f"WHERE {tag_col} IN ({codes_str})"
-
-                    batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
-                    logger.debug(f"PAGED - TDengine SQL: {batch_sql}")
-
+                    tag_col = self._resolve_tdengine_tag_col(device_type_obj)
                     try:
-                        raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=tdengine_creds.database)
-
-                        if isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result:
-                            columns = [col[0] for col in raw_result["column_meta"]]
-                            for row in raw_result["data"]:
-                                row_dict = dict(zip(columns, row))
-                                device_code_val = row_dict.get(tag_col)
-                                if device_code_val:
-                                    device_data_map[device_code_val] = row_dict
+                        fetched_map, used_tag_col = await self._fetch_tdengine_last_rows(
+                            tdengine_connector=tdengine_connector,
+                            super_table_name=super_table_name,
+                            td_database=tdengine_creds.database,
+                            device_codes=device_codes_list,
+                            preferred_tag_col=tag_col,
+                        )
+                        device_data_map.update(fetched_map)
+                        logger.info(
+                            f"PAGED多类型查询完成: type={device_type_code}, table={super_table_name}, tag_col={used_tag_col}, rows={len(fetched_map)}"
+                        )
+                        field_mapping_cache[device_type_code] = await self._get_field_mapping_dict(
+                            device_type_code
+                        )
                     except Exception as e:
                         logger.error(f"查询设备类型 {device_type_code} 的TDengine数据失败: {e}")
                         continue
@@ -905,14 +1028,8 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             for device in current_page_devices:
                 row_data = device_data_map.get(device.device_code)
                 
-                # 检查TDengine数据有效性：必须有时间戳
-                is_valid_td_data = False
-                if row_data:
-                    ts_check = row_data.get("ts") or row_data.get("last_row(ts)")
-                    if ts_check:
-                        is_valid_td_data = True
-                    else:
-                        logger.warning(f"TDengine返回了无效数据(无时间戳): device={device.device_code}")
+                # 检查TDengine数据有效性：有任一监测指标即可
+                is_valid_td_data = self._has_valid_metric_fields(row_data)
 
                 if is_valid_td_data:
 
@@ -921,6 +1038,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
 
                     # 动态提取所有字段（除了特殊字段）
                     data_fields = {}
+                    field_mapping_dict = field_mapping_cache.get(
+                        device.device_type, {}
+                    )
                     special_fields = {'device_code', 'device_name', 'name', 'install_location', 'ts'}
                     
                     for field_name in row_data.keys():
@@ -931,12 +1051,20 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                             if actual_field_name not in special_fields:
                                 val = row_data[field_name]
                                 val = self._round_value(val)
-                                data_fields[actual_field_name] = val
+                                mapped_field_name = field_mapping_dict.get(
+                                    self._normalize_td_column_name(actual_field_name),
+                                    actual_field_name,
+                                )
+                                data_fields[mapped_field_name] = val
                         # 处理普通字段
                         elif field_name not in special_fields:
                             val = row_data[field_name]
                             val = self._round_value(val)
-                            data_fields[field_name] = val
+                            mapped_field_name = field_mapping_dict.get(
+                                self._normalize_td_column_name(field_name),
+                                field_name,
+                            )
+                            data_fields[mapped_field_name] = val
                     
                     ts_value = get_field_value(row_data, "ts")
                     # 从TDengine的device_name标签获取设备名称，如果没有则使用PostgreSQL中的设备名称

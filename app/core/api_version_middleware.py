@@ -48,18 +48,16 @@ class APIVersionMiddleware(BaseHTTPMiddleware):
         # 从路径中检测版本
         if path.startswith('/api/v2/'):
             return 'v2'
-        elif path.startswith('/api/v1/'):
-            return 'v1'
         
         # 从请求头中检测版本
         api_version_header = request.headers.get('X-API-Version', '').lower()
-        if api_version_header in ['v1', 'v2']:
+        if api_version_header in ['v2']:
             return api_version_header
         
         # 从查询参数中检测版本
         version_param = request.query_params.get('version', '').lower()
-        if version_param in ['v1', 'v2']:
+        if version_param in ['v2']:
             return version_param
         
         # 默认版本
-        return 'v1'
+        return 'v2'

@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { NSpin, NEmpty, NButton, NSpace } from "naive-ui";
 import { usePermission } from "@/composables/usePermission";
 import { useUserStore } from "@/store";
@@ -170,11 +170,52 @@ const userStore = useUserStore();
 
 // 响应式数据
 const refreshing = ref(false);
+const initializingPermission = ref(false);
+
+const isSuperUserLike = computed(() => {
+  if (userStore.isSuperUser) return true;
+  const userInfo = userStore.userInfo || {};
+  if (
+    userInfo.is_superuser ||
+    userInfo.isSuperuser ||
+    userInfo.is_super_user ||
+    userInfo.isSuperUser
+  ) {
+    return true;
+  }
+  const token = userStore.token;
+  if (!token || typeof token !== "string" || !token.includes(".")) return false;
+  try {
+    const payloadBase64 = token.split(".")[1];
+    const normalizedBase64 = payloadBase64
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
+    const payloadText = decodeURIComponent(
+      atob(normalizedBase64)
+        .split("")
+        .map((c) => `%${("00" + c.charCodeAt(0).toString(16)).slice(-2)}`)
+        .join("")
+    );
+    const payload = JSON.parse(payloadText);
+    return Boolean(
+      payload?.is_superuser ||
+        payload?.isSuperuser ||
+        payload?.is_super_user ||
+        payload?.isSuperUser
+    );
+  } catch (error) {
+    return false;
+  }
+});
 
 // 立即同步权限检查 - 这是关键改进
 const hasPermissionSync = computed(() => {
   // 超级用户拥有所有权限
-  if (userStore.isSuperUser) {
+  if (isSuperUserLike.value) {
+    return true;
+  }
+
+  if (initializingPermission.value) {
     return true;
   }
 
@@ -189,6 +230,31 @@ const hasPermissionSync = computed(() => {
   } catch (error) {
     console.warn("FastPermissionWrapper: 权限检查失败:", error);
     return false;
+  }
+});
+
+onMounted(async () => {
+  if (!userStore.token || userStore.isLoggingOut) return;
+  try {
+    initializingPermission.value = true;
+    const permissionModule = await import(
+      "@/store/modules/permission/enhanced-permission-store"
+    );
+    const permissionStore = permissionModule.useEnhancedPermissionStore();
+    if (
+      permissionStore.accessApis.length === 0 &&
+      permissionStore.menuPermissions.length === 0
+    ) {
+      await permissionStore.refreshPermissions({
+        clearCache: false,
+        notifyUI: true,
+        source: "fast-permission-wrapper-init",
+      });
+    }
+  } catch (error) {
+    console.warn("FastPermissionWrapper: 初始化权限失败", error);
+  } finally {
+    initializingPermission.value = false;
   }
 });
 

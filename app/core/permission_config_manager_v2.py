@@ -88,35 +88,7 @@ class PermissionConfigManager:
             }
         }
         
-        # 旧版本权限迁移映射
-        self.legacy_permission_map = {
-            # v1到v2的映射
-            "GET /api/v1/users": "GET /api/v2/users",
-            "POST /api/v1/users": "POST /api/v2/users",
-            "PUT /api/v1/users/{id}": "PUT /api/v2/users/{id}",
-            "DELETE /api/v1/users/{id}": "DELETE /api/v2/users/{id}",
-            
-            "GET /api/v1/roles": "GET /api/v2/roles",
-            "POST /api/v1/roles": "POST /api/v2/roles",
-            "PUT /api/v1/roles/{id}": "PUT /api/v2/roles/{id}",
-            "DELETE /api/v1/roles/{id}": "DELETE /api/v2/roles/{id}",
-            
-            # 旧路径格式到v2的映射
-            "GET /user/list": "GET /api/v2/users",
-            "POST /user/create": "POST /api/v2/users",
-            "PUT /user/update": "PUT /api/v2/users/{id}",
-            "DELETE /user/delete": "DELETE /api/v2/users/{id}",
-            
-            "GET /role/list": "GET /api/v2/roles",
-            "POST /role/create": "POST /api/v2/roles",
-            "PUT /role/update": "PUT /api/v2/roles/{id}",
-            "DELETE /role/delete": "DELETE /api/v2/roles/{id}",
-            
-            "GET /device/list": "GET /api/v2/devices",
-            "POST /device/create": "POST /api/v2/devices",
-            "PUT /device/update": "PUT /api/v2/devices/{id}",
-            "DELETE /device/delete": "DELETE /api/v2/devices/{id}",
-        }
+        self.legacy_permission_map = {}
         
         # 页面路径到权限资源的映射
         self.page_permission_map = {
@@ -205,24 +177,6 @@ class PermissionConfigManager:
             新权限标识
         """
         try:
-            # 直接映射查找
-            new_permission = self.legacy_permission_map.get(old_permission)
-            if new_permission:
-                return new_permission
-            
-            # 如果已经是v2格式，直接返回
-            if old_permission.startswith("GET /api/v2/") or \
-               old_permission.startswith("POST /api/v2/") or \
-               old_permission.startswith("PUT /api/v2/") or \
-               old_permission.startswith("DELETE /api/v2/"):
-                return old_permission
-            
-            # 尝试模式匹配转换
-            new_permission = self._pattern_migrate(old_permission)
-            if new_permission:
-                return new_permission
-            
-            logger.warning(f"无法迁移权限: {old_permission}")
             return old_permission
         except Exception as e:
             logger.error(f"权限迁移失败: {old_permission}, 错误: {str(e)}")
@@ -238,66 +192,7 @@ class PermissionConfigManager:
         Returns:
             新权限标识或None
         """
-        try:
-            # 解析HTTP方法和路径
-            parts = old_permission.split(" ", 1)
-            if len(parts) != 2:
-                return None
-            
-            method, path = parts
-            
-            # 处理 V1 API 路径转换为 V2
-            if path.startswith("/api/v1/"):
-                # 移除 /api/v1/ 前缀
-                v1_path = path[8:]  # 去掉 "/api/v1/"
-                
-                # 根据 V1 路径模式转换为 V2
-                if v1_path.startswith("user/"):
-                    new_path = "/api/v2/users/" + v1_path[5:]
-                elif v1_path.startswith("role/"):
-                    new_path = "/api/v2/roles/" + v1_path[5:]
-                elif v1_path.startswith("device/"):
-                    new_path = "/api/v2/devices/" + v1_path[7:]
-                elif v1_path.startswith("menu/"):
-                    new_path = "/api/v2/menus/" + v1_path[5:]
-                elif v1_path.startswith("dept/"):
-                    new_path = "/api/v2/departments/" + v1_path[5:]
-                elif v1_path.startswith("base/"):
-                    new_path = "/api/v2/" + v1_path[5:]
-                elif v1_path.startswith("api/"):
-                    new_path = "/api/v2/apis/" + v1_path[4:]
-                else:
-                    new_path = "/api/v2/" + v1_path
-            # 处理旧格式路径（不带 /api/v1/ 前缀）
-            elif path.startswith("/user/"):
-                new_path = path.replace("/user/", "/api/v2/users/")
-            elif path.startswith("/role/"):
-                new_path = path.replace("/role/", "/api/v2/roles/")
-            elif path.startswith("/device/"):
-                new_path = path.replace("/device/", "/api/v2/devices/")
-            elif path.startswith("/menu/"):
-                new_path = path.replace("/menu/", "/api/v2/menus/")
-            elif path.startswith("/dept/"):
-                new_path = path.replace("/dept/", "/api/v2/departments/")
-            else:
-                return None
-            
-            # 处理特殊路径
-            new_path = new_path.replace("/list", "")
-            new_path = new_path.replace("/create", "")
-            new_path = new_path.replace("/update", "/{id}")
-            new_path = new_path.replace("/delete", "/{id}")
-            new_path = new_path.replace("/authorized", "/{id}/permissions")
-            
-            # 清理多余的斜杠
-            new_path = new_path.rstrip("/")
-            if new_path.endswith("/api/v2"):
-                new_path += "/"
-            
-            return f"{method} {new_path}"
-        except Exception as e:
-            logger.error(f"模式匹配迁移失败: {old_permission}, 错误: {str(e)}")
-            return None
+        return None
     
     async def has_permission(self, user_permissions: List[str], required_permission: str) -> bool:
         """
@@ -354,10 +249,6 @@ class PermissionConfigManager:
                     permission = f"{api.http_method} {api.api_path}"
                     permissions.add(permission)
                     
-                    # 同时添加迁移后的权限
-                    migrated = self.migrate_permission(permission)
-                    if migrated != permission:
-                        permissions.add(migrated)
             
             # 缓存权限
             await permission_cache_manager.set_user_apis(user_id, permissions)
@@ -391,10 +282,6 @@ class PermissionConfigManager:
                 permission = f"{api.http_method} {api.api_path}"
                 permissions.add(permission)
                 
-                # 同时添加迁移后的权限
-                migrated = self.migrate_permission(permission)
-                if migrated != permission:
-                    permissions.add(migrated)
             
             # 缓存权限
             cache_data = {"apis": list(permissions)}

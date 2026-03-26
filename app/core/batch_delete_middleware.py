@@ -96,7 +96,6 @@ class BatchDeletePermissionMiddleware(BaseHTTPMiddleware):
         
         # 白名单路径（不需要权限检查）
         self.whitelist_paths = kwargs.get('whitelist_paths', [
-            "/api/v1/",  # V1 API不检查
             "/docs",
             "/redoc",
             "/openapi.json",

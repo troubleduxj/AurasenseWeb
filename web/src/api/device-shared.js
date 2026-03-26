@@ -182,10 +182,20 @@ export const deviceApi = {
 
   // 获取设备字段配置
   getFieldConfig: async (typeCode) => {
-    const result = await requestV2.get(
-      `/devices/types/${typeCode}/field-config`
-    );
-    return toDataResult(result);
+    try {
+      const result = await requestV2.get(
+        `/device/config/device-fields/${typeCode}`
+      );
+      return toDataResult(result);
+    } catch (error) {
+      if (error?.response?.status === 404) {
+        const fallbackResult = await requestV2.get(
+          `/devices/types/${typeCode}/field-config`
+        );
+        return toDataResult(fallbackResult);
+      }
+      throw error;
+    }
   },
 };
 

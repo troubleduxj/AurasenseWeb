@@ -243,8 +243,7 @@ celery -A app.celery_app worker --loglevel=info -P solo
 
 项目采用现代化的API版本管理策略：
 
-- **API v2（推荐）**: `/api/v2` - 现代化架构，标准化响应格式
-- **API v1（已废弃）**: `/api/v1` - 仅保留兼容性支持
+- **API v2**: `/api/v2` - 现代化架构，标准化响应格式
 
 **重要更新**：前端已全面升级至v2 API架构，享受以下优势：
 - ✅ 标准化响应格式
@@ -503,8 +502,7 @@ const devices = await deviceApi.getList({ page: 1, pageSize: 20 })
 
 ### API版本
 
-- **v1**: `/api/v1/*` - 向后兼容的API接口
-- **v2**: `/api/v2/*` - 最新版本API接口（推荐使用）
+- **v2**: `/api/v2/*` - 当前版本API接口
 
 ### 主要API模块
 

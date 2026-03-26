@@ -78,13 +78,6 @@ async def get_api_versions():
     返回当前支持的所有API版本及其特性
     """
     versions_info = {
-        "v1": {
-            "status": "deprecated",
-            "description": "传统API版本，保持向后兼容",
-            "features": ["基础功能", "传统响应格式", "兼容旧客户端"],
-            "deprecation_date": "2025-01-06",
-            "sunset_date": "2025-12-31",
-        },
         "v2": {
             "status": "current",
             "description": "当前推荐使用的API版本",
@@ -96,7 +89,7 @@ async def get_api_versions():
     return success_response(
         data={
             "current_version": "v2",
-            "default_version": "v1",
+            "default_version": "v2",
             "supported_versions": list(versions_info.keys()),
             "versions": versions_info,
             "version_selection": {

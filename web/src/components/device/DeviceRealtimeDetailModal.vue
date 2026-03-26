@@ -2,13 +2,16 @@
   <NModal
     v-model:show="visible"
     preset="card"
-    :title="modalTitle"
     :mask-closable="true"
     class="device-realtime-detail-modal"
     :style="{ width: '95vw', maxWidth: '95vw' }"
     :segmented="{ content: true, footer: 'soft' }"
+    :closable="false"
   >
     <div v-if="device" class="realtime-detail-container">
+      <button class="modal-close-btn" @click="visible = false">
+        <TheIcon icon="mdi:close" :size="18" />
+      </button>
       <!-- 设备头部信息 -->
       <div
         class="device-header-section"
@@ -215,13 +218,6 @@ watch(
   { immediate: true, deep: true }
 );
 
-const modalTitle = computed(() => {
-  if (!props.device) return "设备实时数据";
-  return `${
-    props.device.device_name || props.device.name || "设备"
-  } - 实时监测`;
-});
-
 // 获取头部渐变色（根据设备类型主题色）
 const headerGradient = computed(() => {
   const gradients = {
@@ -322,23 +318,51 @@ function toggleFieldVisibility(fieldCode: string) {
 }
 
 // 格式化监测指标值
+function getFieldRawValue(fieldCode: string) {
+  if (!props.device) return null;
+
+  const topLevelValue = props.device[fieldCode];
+  if (
+    topLevelValue !== null &&
+    topLevelValue !== undefined &&
+    topLevelValue !== ""
+  ) {
+    return topLevelValue;
+  }
+
+  const realtimeDataValue = props.device?.realtime_data?.[fieldCode];
+  if (
+    realtimeDataValue !== null &&
+    realtimeDataValue !== undefined &&
+    realtimeDataValue !== ""
+  ) {
+    return realtimeDataValue;
+  }
+
+  if (fieldCode === "weld_current") {
+    return (
+      props.device.welding_current ??
+      props.device.current ??
+      props.device?.realtime_data?.welding_current ??
+      props.device?.realtime_data?.current
+    );
+  }
+  if (fieldCode === "weld_voltage") {
+    return (
+      props.device.welding_voltage ??
+      props.device.voltage ??
+      props.device?.realtime_data?.welding_voltage ??
+      props.device?.realtime_data?.voltage
+    );
+  }
+
+  return null;
+}
+
 function formatMetricValue(field: any) {
   if (!props.device) return "--";
 
-  let value = props.device[field.field_code];
-
-  if (
-    (value === null || value === undefined || value === "") &&
-    field.field_code === "weld_current"
-  ) {
-    value = props.device.welding_current ?? props.device.current;
-  }
-  if (
-    (value === null || value === undefined || value === "") &&
-    field.field_code === "weld_voltage"
-  ) {
-    value = props.device.welding_voltage ?? props.device.voltage;
-  }
+  const value = getFieldRawValue(field.field_code);
 
   if (value === null || value === undefined || value === "") {
     return "--";
@@ -423,7 +447,7 @@ const generateMockHistoryData = () => {
     };
 
     displayFields.value.forEach((field, fieldIndex) => {
-      const currentValue = props.device?.[field.field_code];
+      const currentValue = getFieldRawValue(field.field_code);
       if (currentValue !== null && currentValue !== undefined) {
         const baseValue = Number(currentValue);
         const phase = ((now / 1000 + i) % 120) / (7 + fieldIndex * 0.9);
@@ -724,12 +748,35 @@ onMounted(() => {
 }
 
 .realtime-detail-container {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 20px;
   padding: 20px;
   height: 100%;
   overflow: hidden;
+}
+
+.modal-close-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.08);
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+.modal-close-btn:hover {
+  background: rgba(15, 23, 42, 0.14);
+  color: #334155;
 }
 
 /* 设备头部 */

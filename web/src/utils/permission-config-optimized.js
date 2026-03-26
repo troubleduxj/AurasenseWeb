@@ -97,61 +97,7 @@ export const PERMISSION_CONFIG = {
   },
 };
 
-// 旧权限到新权限的映射表 (用于兼容性)
-export const LEGACY_PERMISSION_MAP = {
-  // 用户管理
-  "get/api/v1/user/list": "GET /api/v2/users",
-  "get/api/v1/user/get": "GET /api/v2/users/{id}",
-  "post/api/v1/user/create": "POST /api/v2/users",
-  "post/api/v1/user/update": "PUT /api/v2/users/{id}",
-  "delete/api/v1/user/delete": "DELETE /api/v2/users/{id}",
-  "post/api/v1/user/reset_password":
-    "POST /api/v2/users/{id}/actions/reset-password",
-
-  // 角色管理
-  "get/api/v1/role/list": "GET /api/v2/roles",
-  "get/api/v1/role/get": "GET /api/v2/roles/{id}",
-  "post/api/v1/role/create": "POST /api/v2/roles",
-  "post/api/v1/role/update": "PUT /api/v2/roles/{id}",
-  "delete/api/v1/role/delete": "DELETE /api/v2/roles/{id}",
-  "get/api/v1/role/authorized": "GET /api/v2/roles/{id}/permissions",
-  "post/api/v1/role/authorized": "PUT /api/v2/roles/{id}/permissions",
-
-  // 菜单管理
-  "get/api/v1/menu/list": "GET /api/v2/menus",
-  "post/api/v1/menu/create": "POST /api/v2/menus",
-  "post/api/v1/menu/update": "PUT /api/v2/menus/{id}",
-  "delete/api/v1/menu/delete": "DELETE /api/v2/menus/{id}",
-
-  // 部门管理
-  "get/api/v1/dept/list": "GET /api/v2/departments",
-  "post/api/v1/dept/create": "POST /api/v2/departments",
-  "post/api/v1/dept/update": "PUT /api/v2/departments/{id}",
-  "delete/api/v1/dept/delete": "DELETE /api/v2/departments/{id}",
-
-  // API管理
-  "get/api/v1/api/list": "GET /api/v2/apis",
-  "post/api/v1/api/create": "POST /api/v2/apis",
-  "post/api/v1/api/update": "PUT /api/v2/apis/{id}",
-  "delete/api/v1/api/delete": "DELETE /api/v2/apis/{id}",
-  "post/api/v1/api/refresh": "POST /api/v2/apis/refresh",
-
-  // 设备管理
-  "get/api/v1/device/list": "GET /api/v2/devices",
-  "post/api/v1/device/create": "POST /api/v2/devices",
-  "put/api/v1/device/update": "PUT /api/v2/devices/{id}",
-  "delete/api/v1/device/delete": "DELETE /api/v2/devices/{id}",
-  "get/api/v1/device/data": "GET /api/v2/devices/{id}/data",
-
-  // 设备类型
-  "get/api/v1/device/types": "GET /api/v2/devices/types",
-  "post/api/v1/device/types": "POST /api/v2/devices/types",
-  "put/api/v1/device/types": "PUT /api/v2/devices/types/{id}",
-  "delete/api/v1/device/types": "DELETE /api/v2/devices/types/{id}",
-
-  // 报警管理
-  "get/api/v1/alarm/list": "GET /api/v2/alarms",
-};
+export const LEGACY_PERMISSION_MAP = {};
 
 /**
  * 获取资源的权限配置

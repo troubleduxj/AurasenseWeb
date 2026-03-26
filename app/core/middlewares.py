@@ -67,7 +67,7 @@ class HttpAuditLogMiddleware(BaseHTTPMiddleware):
         self.methods = methods
         self.exclude_paths = exclude_paths
         # 更新：添加V2审计日志路径
-        self.audit_log_paths = ["/api/v1/auditlog/list", "/api/v2/audit-logs"]
+        self.audit_log_paths = ["/api/v2/audit-logs"]
         # 更新：增加响应体大小限制到5MB
         self.max_body_size = 5 * 1024 * 1024  # 5MB 响应体大小限制
 

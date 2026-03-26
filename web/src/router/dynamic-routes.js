@@ -112,15 +112,24 @@ class DynamicRouteManager {
    * 添加权限路由
    */
   addAccessRoutes(routes) {
-    console.log("📋 开始添加权限路由，共", routes.length, "个");
-    routes.forEach((route, index) => {
+    const routeList = Array.isArray(routes) ? routes : [];
+    console.log("📋 开始添加权限路由，共", routeList.length, "个");
+    routeList.forEach((route, index) => {
       try {
+        if (!route || typeof route !== "object") {
+          console.warn(`📋 [${index + 1}/${routeList.length}] 跳过无效路由项`, route);
+          return;
+        }
         console.log(
-          `📋 [${index + 1}/${routes.length}] 处理路由:`,
+          `📋 [${index + 1}/${routeList.length}] 处理路由:`,
           route.name,
           route.path
         );
-        this.validateAndFixRoute(route);
+        const valid = this.validateAndFixRoute(route, `access_${index}`);
+        if (!valid) {
+          console.warn(`📋 [${index + 1}/${routeList.length}] 跳过无效路由`, route);
+          return;
+        }
 
         if (!this.router.hasRoute(route.name)) {
           this.router.addRoute(route);
@@ -130,7 +139,7 @@ class DynamicRouteManager {
           console.log("⚠️ 路由已存在，跳过:", route.name, route.path);
         }
       } catch (error) {
-        console.error(`❌ 添加权限路由失败 ${route.name}:`, error);
+        console.error(`❌ 添加权限路由失败 ${route?.name || `access_${index}`}:`, error);
       }
     });
     console.log("📋 权限路由添加完成");
@@ -140,9 +149,17 @@ class DynamicRouteManager {
    * 添加静态异步路由
    */
   addAsyncRoutes() {
-    asyncRoutes.forEach((route) => {
+    asyncRoutes.forEach((route, index) => {
       try {
-        this.validateAndFixRoute(route);
+        if (!route || typeof route !== "object") {
+          console.warn("跳过无效异步路由项:", route);
+          return;
+        }
+        const valid = this.validateAndFixRoute(route, `async_${index}`);
+        if (!valid) {
+          console.warn("跳过无效异步路由:", route);
+          return;
+        }
 
         if (!this.router.hasRoute(route.name)) {
           this.router.addRoute(route);
@@ -150,7 +167,7 @@ class DynamicRouteManager {
           console.log("添加异步路由:", route.name, route.path);
         }
       } catch (error) {
-        console.error(`添加异步路由失败 ${route.name}:`, error);
+        console.error(`添加异步路由失败 ${route?.name || `async_${index}`}:`, error);
       }
     });
   }
@@ -158,7 +175,15 @@ class DynamicRouteManager {
   /**
    * 验证和修复路由配置
    */
-  validateAndFixRoute(route) {
+  validateAndFixRoute(route, fallbackName = "UnnamedRoute") {
+    if (!route || typeof route !== "object") {
+      return false;
+    }
+
+    if (typeof route.path !== "string") {
+      route.path = "";
+    }
+
     // 验证父路由路径格式
     if (route.path && !route.path.startsWith("/")) {
       console.warn(
@@ -168,8 +193,12 @@ class DynamicRouteManager {
     }
 
     // 验证子路由路径格式
-    if (route.children && route.children.length > 0) {
+    if (Array.isArray(route.children) && route.children.length > 0) {
+      route.children = route.children.filter((child) => child && typeof child === "object");
       route.children.forEach((child) => {
+        if (typeof child.path !== "string") {
+          child.path = "";
+        }
         if (child.path && child.path.startsWith("/") && child.path !== "/") {
           console.warn(
             `子路由路径应为相对路径: "${child.path}" -> "${child.path.substring(
@@ -184,9 +213,13 @@ class DynamicRouteManager {
     // 确保路由有名称
     if (!route.name) {
       console.warn("路由缺少名称:", route.path);
+      if (!route.path) {
+        route.path = `/${fallbackName}`;
+      }
       route.name =
-        route.path.replace(/\//g, "_").replace(/^_/, "") || "UnnamedRoute";
+        route.path.replace(/\//g, "_").replace(/^_/, "") || fallbackName;
     }
+    return true;
   }
 
   /**

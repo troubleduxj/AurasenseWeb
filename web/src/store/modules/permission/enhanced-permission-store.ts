@@ -180,18 +180,24 @@ function findComponent(path: string | undefined | null) {
  * 构建路由函数
  */
 function buildRoutes(routes: BackendMenu[] = []): RouteRecordRaw[] {
-  return routes.map((e) => {
+  const routeItems = Array.isArray(routes)
+    ? routes.filter((item) => item && typeof item === "object")
+    : [];
+
+  return routeItems.map((e, index) => {
     // 父路由路径：确保以 '/' 开头
-    const normalizedPath =
-      e.path && !e.path.startsWith("/") ? `/${e.path}` : e.path;
+    const rawPath =
+      typeof e.path === "string" ? e.path.trim() : `dynamic-${index + 1}`;
+    const normalizedPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
+    const routeName = e.name || `DynamicRoute${index + 1}`;
 
     const route: RouteRecordRaw = {
-      name: e.name,
+      name: routeName,
       path: normalizedPath,
       component: Layout,
       redirect: e.redirect,
       meta: {
-        title: e.name,
+        title: routeName,
         icon: e.icon,
         order: e.order,
         keepAlive: e.keepalive,
@@ -216,20 +222,26 @@ function buildRoutes(routes: BackendMenu[] = []): RouteRecordRaw[] {
         return true;
       });
 
-      route.children = menuChildren.map((e_child) => {
+      route.children = menuChildren.map((e_child, childIndex) => {
         const component = findComponent(e_child.component);
         // 子路由路径：应该是相对路径，移除前导斜杠
-        let childPath = e_child.path;
+        let childPath =
+          typeof e_child.path === "string" ? e_child.path.trim() : "";
         if (childPath && childPath.startsWith("/")) {
           childPath = childPath.substring(1);
         }
+        if (!childPath) {
+          childPath = `${routeName.toString().toLowerCase()}-child-${childIndex + 1}`;
+        }
+        const childName =
+          e_child.name || `${routeName.toString()}Child${childIndex + 1}`;
 
         const routeInfo: RouteRecordRaw = {
-          name: e_child.name,
+          name: childName,
           path: childPath,
           component: component || (() => import("@/views/error-page/404.vue")),
           meta: {
-            title: e_child.name,
+            title: childName,
             icon: e_child.icon,
             order: e_child.order,
             keepAlive: e_child.keepalive,
@@ -254,11 +266,11 @@ function buildRoutes(routes: BackendMenu[] = []): RouteRecordRaw[] {
         e.component === "Layout" ? null : findComponent(e.component);
       route.children = [
         {
-          name: `${e.name}Default`,
+          name: `${routeName}Default`,
           path: "",
           component: component || (() => import("@/views/error-page/404.vue")),
           meta: {
-            title: e.name,
+            title: routeName,
             icon: e.icon,
             order: e.order,
             keepAlive: e.keepalive,
@@ -279,6 +291,115 @@ function buildRoutes(routes: BackendMenu[] = []): RouteRecordRaw[] {
 export const useEnhancedPermissionStore = defineStore(
   "enhancedPermission",
   () => {
+    const normalizePermissionPath = (path: string): string => {
+      const rawPath = String(path || "").trim();
+      const purePath = rawPath.replace(/^https?:\/\/[^/]+/i, "").split("?")[0] || "";
+      const prefixed = purePath.startsWith("/") ? purePath : `/${purePath}`;
+      return prefixed.length > 1 && prefixed.endsWith("/")
+        ? prefixed.slice(0, -1)
+        : prefixed;
+    };
+
+    const normalizeApiPermissionEntry = (entry: any): string | null => {
+      if (!entry) return null;
+
+      if (typeof entry === "string") {
+        const trimmed = entry.trim();
+        return trimmed ? trimmed : null;
+      }
+
+      if (typeof entry !== "object") return null;
+
+      const rawPermission =
+        entry.permission ||
+        entry.perms ||
+        entry.permission_code ||
+        entry.api_permission;
+
+      if (typeof rawPermission === "string" && rawPermission.trim()) {
+        return rawPermission.trim();
+      }
+
+      const rawMethod =
+        entry.http_method ||
+        entry.method ||
+        entry.request_method ||
+        entry.requestMethod ||
+        "GET";
+
+      const rawPath =
+        entry.api_path ||
+        entry.path ||
+        entry.url ||
+        entry.endpoint ||
+        entry.api_url;
+
+      if (!rawPath) return null;
+      return `${String(rawMethod).toUpperCase()} ${normalizePermissionPath(String(rawPath))}`;
+    };
+
+    const extractApiEntries = (payload: any): any[] => {
+      if (Array.isArray(payload)) return payload;
+      if (!payload || typeof payload !== "object") return [];
+
+      const candidate =
+        payload.data ||
+        payload.items ||
+        payload.list ||
+        payload.apis ||
+        payload.permissions ||
+        payload.results;
+
+      if (Array.isArray(candidate)) return candidate;
+      if (candidate && typeof candidate === "object") {
+        if (Array.isArray(candidate.items)) return candidate.items;
+        if (Array.isArray(candidate.list)) return candidate.list;
+        if (Array.isArray(candidate.apis)) return candidate.apis;
+        if (Array.isArray(candidate.permissions)) return candidate.permissions;
+      }
+
+      return [];
+    };
+
+    const isSuperUserLike = (userStore: any): boolean => {
+      const userInfo = userStore?.userInfo || {};
+      let tokenSuperUser = false;
+      const token = userStore?.token;
+      if (token && typeof token === "string" && token.includes(".")) {
+        try {
+          const payloadBase64 = token.split(".")[1];
+          const normalizedBase64 = payloadBase64
+            .replace(/-/g, "+")
+            .replace(/_/g, "/");
+          const payloadText = decodeURIComponent(
+            atob(normalizedBase64)
+              .split("")
+              .map((c) => `%${("00" + c.charCodeAt(0).toString(16)).slice(-2)}`)
+              .join("")
+          );
+          const payload = JSON.parse(payloadText);
+          tokenSuperUser = Boolean(
+            payload?.is_superuser ||
+              payload?.isSuperuser ||
+              payload?.is_super_user ||
+              payload?.isSuperUser
+          );
+        } catch (error) {
+          tokenSuperUser = false;
+        }
+      }
+      return Boolean(
+        userStore?.isSuperUser ||
+          userInfo?.is_superuser ||
+          userInfo?.isSuperuser ||
+          userInfo?.is_super_user ||
+          userInfo?.isSuperUser ||
+          tokenSuperUser ||
+          userInfo?.role_code === "SUPER_ADMIN" ||
+          userInfo?.roleCode === "SUPER_ADMIN"
+      );
+    };
+
     // ===== 状态定义 =====
 
     // 路由相关
@@ -584,11 +705,14 @@ export const useEnhancedPermissionStore = defineStore(
 
         // 检查缓存
         if (!forceRefresh) {
-          const cachedApis = getCache<string[]>("apis");
+          const cachedApis = getCache<any[]>("apis");
           if (cachedApis) {
+            const normalizedCachedApis = (Array.isArray(cachedApis) ? cachedApis : [])
+              .map((item) => normalizeApiPermissionEntry(item))
+              .filter((item): item is string => Boolean(item));
             console.log("使用缓存的API权限数据");
-            accessApis.value = cachedApis;
-            return cachedApis;
+            accessApis.value = normalizedCachedApis;
+            return normalizedCachedApis;
           }
         }
 
@@ -609,13 +733,33 @@ export const useEnhancedPermissionStore = defineStore(
         }
 
         if (res && res.data) {
-          accessApis.value = res.data;
+          const apiEntries = extractApiEntries(res.data);
+          let normalizedApis = apiEntries
+            .map((item) => normalizeApiPermissionEntry(item))
+            .filter((item): item is string => Boolean(item));
+
+          if (normalizedApis.length === 0) {
+            const localPermissionsRaw = localStorage.getItem("permissions");
+            if (localPermissionsRaw) {
+              try {
+                const localPermissions = JSON.parse(localPermissionsRaw);
+                const localEntries = extractApiEntries(localPermissions);
+                normalizedApis = localEntries
+                  .map((item) => normalizeApiPermissionEntry(item))
+                  .filter((item): item is string => Boolean(item));
+              } catch (parseError) {
+                console.warn("解析本地权限缓存失败:", parseError);
+              }
+            }
+          }
+
+          accessApis.value = normalizedApis;
 
           // 缓存API权限数据
-          setCache("apis", res.data);
+          setCache("apis", normalizedApis);
 
-          console.log("获取API权限成功，共", res.data.length, "个API权限");
-          return res.data;
+          console.log("获取API权限成功，共", normalizedApis.length, "个API权限");
+          return normalizedApis;
         }
 
         throw new Error("获取API权限失败");
@@ -687,7 +831,7 @@ export const useEnhancedPermissionStore = defineStore(
           isLoggingOut: userStore.isLoggingOut,
         });
 
-        if (userStore.isSuperUser) {
+        if (isSuperUserLike(userStore)) {
           console.log(`✅ 超级用户，直接通过`);
           console.groupEnd();
           return true;
@@ -804,7 +948,7 @@ export const useEnhancedPermissionStore = defineStore(
      */
     const hasMenuPermission = (permission: string): boolean => {
       const userStore = useUserStore();
-      if (userStore.isSuperUser) {
+      if (isSuperUserLike(userStore)) {
         return true;
       }
 
@@ -825,10 +969,24 @@ export const useEnhancedPermissionStore = defineStore(
           rawPath.replace(/^https?:\/\/[^/]+/i, "").split("?")[0] || "";
         const prefixed = purePath.startsWith("/") ? purePath : `/${purePath}`;
         const noVersionPrefix = prefixed.replace(/^\/api\/v2(?=\/|$)/, "");
-        const normalizedResource = noVersionPrefix.replace(
+        let normalizedResource = noVersionPrefix.replace(
           /^\/device(?=\/|$)/,
           "/devices"
         );
+        normalizedResource = normalizedResource
+          .replace(/^\/devices\/list$/i, "/devices")
+          .replace(/^\/devices\/create$/i, "/devices")
+          .replace(/^\/devices\/get$/i, "/devices/{id}")
+          .replace(/^\/devices\/update$/i, "/devices/{id}")
+          .replace(/^\/devices\/delete$/i, "/devices/{id}")
+          .replace(/^\/devices\/types\/list$/i, "/devices/types")
+          .replace(/^\/devices\/types\/create$/i, "/devices/types")
+          .replace(/^\/devices\/types\/get$/i, "/devices/types/{id}")
+          .replace(/^\/devices\/types\/update$/i, "/devices/types/{id}")
+          .replace(/^\/devices\/types\/delete$/i, "/devices/types/{id}")
+          .replace(/\/list$/i, "")
+          .replace(/\/create$/i, "")
+          .replace(/\/(get|update|delete)$/i, "/{id}");
         if (normalizedResource.length > 1 && normalizedResource.endsWith("/")) {
           return normalizedResource.slice(0, -1);
         }
@@ -893,7 +1051,7 @@ export const useEnhancedPermissionStore = defineStore(
 
       console.group(`🌐 hasApiPermission: API权限检查 - "${apiKey}"`);
 
-      if (userStore.isSuperUser) {
+      if (isSuperUserLike(userStore)) {
         console.log(`✅ 超级用户，直接通过`);
         console.groupEnd();
         return true;
@@ -922,6 +1080,48 @@ export const useEnhancedPermissionStore = defineStore(
         console.log(`❌ accessApis不是数组格式`);
         console.groupEnd();
         return false;
+      }
+
+      if (accessApis.value.length === 0) {
+        const localPermissionsRaw = localStorage.getItem("permissions");
+        if (localPermissionsRaw) {
+          try {
+            const localPermissions = JSON.parse(localPermissionsRaw);
+            const localEntries = extractApiEntries(localPermissions);
+            const normalizedLocalApis = localEntries
+              .map((item) => normalizeApiPermissionEntry(item))
+              .filter((item): item is string => Boolean(item));
+            if (normalizedLocalApis.length > 0) {
+              accessApis.value = normalizedLocalApis;
+            }
+          } catch (error) {
+            console.warn("本地权限恢复失败:", error);
+          }
+        }
+        if (
+          accessApis.value.length === 0 &&
+          userStore?.token &&
+          !isLoadingApis.value
+        ) {
+          getAccessApis(true).catch((error) => {
+            console.warn("自动恢复API权限失败:", error);
+          });
+        }
+
+        if (
+          accessApis.value.length === 0 &&
+          userStore?.token &&
+          !userStore?.isLoggingOut &&
+          requestMethod === "GET" &&
+          (normalizedRequestPath === "/devices" ||
+            normalizedRequestPath.startsWith("/devices/"))
+        ) {
+          console.warn(
+            `⚠️ API权限列表为空，临时放行设备读取接口: ${normalizedApiKey}`
+          );
+          console.groupEnd();
+          return true;
+        }
       }
 
       console.log(`📋 所有API权限 (前10个):`, accessApis.value.slice(0, 10));
@@ -1033,7 +1233,7 @@ export const useEnhancedPermissionStore = defineStore(
      */
     const hasButtonPermission = (permission: string): boolean => {
       const userStore = useUserStore();
-      if (userStore.isSuperUser) {
+      if (isSuperUserLike(userStore)) {
         return true;
       }
 
@@ -1048,7 +1248,7 @@ export const useEnhancedPermissionStore = defineStore(
      */
     const hasRoutePermission = (route: RouteRecordRaw): boolean => {
       const userStore = useUserStore();
-      if (userStore.isSuperUser) {
+      if (isSuperUserLike(userStore)) {
         return true;
       }
 

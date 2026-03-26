@@ -98,17 +98,9 @@ class SecurityConfigManager:
             'window_size': self.settings.RATE_LIMIT_WINDOW,
             'whitelist_ips': self.settings.RATE_LIMIT_WHITELIST_IPS,
             'path_limits': {
-                '/api/v1/auth/login': {
-                    'limit': self.settings.LOGIN_RATE_LIMIT,
-                    'window': self.settings.LOGIN_RATE_LIMIT_WINDOW
-                },
                 '/api/v2/auth/login': {
                     'limit': self.settings.LOGIN_RATE_LIMIT,
                     'window': self.settings.LOGIN_RATE_LIMIT_WINDOW
-                },
-                '/api/v1/users': {
-                    'limit': self.settings.USER_API_RATE_LIMIT,
-                    'window': self.settings.USER_API_RATE_LIMIT_WINDOW
                 },
                 '/api/v2/users': {
                     'limit': self.settings.USER_API_RATE_LIMIT,

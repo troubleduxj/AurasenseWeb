@@ -13,8 +13,8 @@ from starlette.responses import JSONResponse
 class APIVersioning:
     """API版本控制工具类"""
     
-    DEFAULT_VERSION = "v1"
-    SUPPORTED_VERSIONS = ["v1", "v2"]
+    DEFAULT_VERSION = "v2"
+    SUPPORTED_VERSIONS = ["v2"]
     
     @staticmethod
     def get_version_from_header(request: Request) -> str:
@@ -25,7 +25,7 @@ class APIVersioning:
     @staticmethod
     def get_version_from_path(path: str) -> str:
         """从URL路径获取API版本"""
-        # 匹配 /api/v1/ 或 /api/v2/ 格式
+        # 匹配 /api/v2/ 格式
         match = re.match(r'^/api/(v\d+)/', path)
         if match:
             version = match.group(1)
@@ -58,7 +58,7 @@ class APIVersioning:
 class APIVersionMiddleware(BaseHTTPMiddleware):
     """API版本控制中间件"""
     
-    def __init__(self, app, default_version: str = "v1"):
+    def __init__(self, app, default_version: str = "v2"):
         super().__init__(app)
         self.default_version = default_version
     
@@ -95,7 +95,7 @@ class APIVersionMiddleware(BaseHTTPMiddleware):
 # 移除复杂的路由类定制，版本控制通过中间件和URL路径实现
 
 
-def create_versioned_router(version: str = "v1"):
+def create_versioned_router(version: str = "v2"):
     """创建支持版本控制的路由器"""
     from fastapi import APIRouter
     
@@ -107,11 +107,11 @@ def create_versioned_router(version: str = "v1"):
 
 
 # 版本兼容性检查装饰器
-def version_required(min_version: str = "v1", max_version: str = None):
+def version_required(min_version: str = "v2", max_version: str = None):
     """装饰器：检查API版本要求"""
     def decorator(func):
         async def wrapper(request: Request, *args, **kwargs):
-            current_version = getattr(request.state, 'api_version', 'v1')
+            current_version = getattr(request.state, 'api_version', 'v2')
             
             # 简单的版本比较（假设版本格式为v1, v2等）
             current_num = int(current_version.lstrip('v'))
@@ -151,7 +151,7 @@ def deprecated_version(deprecated_in: str, remove_in: str = None):
     """装饰器：标记API版本弃用"""
     def decorator(func):
         async def wrapper(request: Request, *args, **kwargs):
-            current_version = getattr(request.state, 'api_version', 'v1')
+            current_version = getattr(request.state, 'api_version', 'v2')
             
             response = await func(request, *args, **kwargs)
             

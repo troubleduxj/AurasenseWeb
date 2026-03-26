@@ -94,12 +94,6 @@ class APIPathNormalizer:
             '/alarm/acknowledge': '/api/v2/alarms/{id}/acknowledge',
             '/alarm/statistics': '/api/v2/alarms/statistics',
             
-            # 保持v1兼容性映射
-            '/api/v1/users': '/api/v2/users',
-            '/api/v1/roles': '/api/v2/roles',
-            '/api/v1/menus': '/api/v2/menus',
-            '/api/v1/departments': '/api/v2/departments',
-            '/api/v1/devices': '/api/v2/devices',
         }
         
         # HTTP方法映射规则
@@ -253,7 +247,7 @@ class APIPathNormalizer:
         try:
             # 移除常见前缀
             clean_path = path
-            prefixes_to_remove = ['/api/v1', '/api', '/v1']
+            prefixes_to_remove = ['/api']
             for prefix in prefixes_to_remove:
                 if clean_path.startswith(prefix):
                     clean_path = clean_path[len(prefix):]
