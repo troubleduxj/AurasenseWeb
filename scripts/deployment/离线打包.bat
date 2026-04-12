@@ -44,7 +44,7 @@ for /f "delims=" %%i in ('git tag --list "v*" --sort=-v:refname 2^>nul') do (
 if "%LATEST_TAG%"=="" (
     set AUTO_VERSION=v0.01
 ) else (
-    for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "$tag='%LATEST_TAG%'; if ($tag -notmatch '^v?(\\d+)(\\.\\d+)?$') { throw 'Unsupported tag format: ' + $tag }; $numeric = [decimal]($tag.TrimStart('v')); $next = $numeric + [decimal]'0.01'; 'v' + $next.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)"`) do set AUTO_VERSION=%%i
+    for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "$tag='%LATEST_TAG%'; if (-not [regex]::IsMatch($tag, '^v?\d+(\.\d+)?$')) { throw 'Unsupported tag format: ' + $tag }; $numeric = [decimal]($tag.TrimStart('v')); $next = $numeric + [decimal]'0.01'; 'v' + $next.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)"`) do set AUTO_VERSION=%%i
 )
 if not defined AUTO_VERSION (
     echo [ERROR] Failed to calculate next git tag from latest tag: %LATEST_TAG%
