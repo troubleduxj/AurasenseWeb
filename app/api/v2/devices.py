@@ -17,7 +17,7 @@ from tortoise.expressions import Q
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.controllers.device import device_controller
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission as DependAuth
 from app.core.response_formatter_v2 import create_formatter
 from app.schemas.devices import (
     DeviceCreate,
@@ -1437,6 +1437,94 @@ async def get_online_welding_rate_statistics(
         return err_formatter.internal_error(message="获取在线率和焊接率统计数据失败: 系统错误，请稍后重试")
 
 
+@router.get("/statistics/online-rate", summary="获取在线率统计数据", response_model=None)
+async def get_online_rate_statistics(
+    request: Request,
+    device_type: Optional[str] = Query("welding", description="设备类型"),
+    device_group: Optional[str] = Query(None, description="设备组"),
+    start_date: Optional[str] = Query(None, description="开始日期 YYYY-MM-DD"),
+    end_date: Optional[str] = Query(None, description="结束日期 YYYY-MM-DD"),
+    current_user: User = DependAuth,
+):
+    try:
+        formatter = create_formatter(request)
+
+        from app.controllers.device_data import DeviceDataController
+
+        controller = DeviceDataController()
+        result = await controller.get_online_rate_statistics(
+            device_type=device_type,
+            device_group=device_group,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        return formatter.success(data=result, message="获取在线率统计数据成功", resource_type="statistics/online-rate")
+
+    except DoesNotExist:
+        logger.warning("获取在线率统计数据失败: 资源不存在")
+        err_formatter = create_formatter(request)
+        return err_formatter.not_found(message="获取在线率统计数据失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取在线率统计数据失败: 数据完整性错误 - {str(e)}")
+        err_formatter = create_formatter(request)
+        return err_formatter.bad_request(message="获取在线率统计数据失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取在线率统计数据失败: 输入验证错误 - {str(e)}")
+        err_formatter = create_formatter(request)
+        return err_formatter.bad_request(message=f"获取在线率统计数据失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取在线率统计数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        err_formatter = create_formatter(request)
+        return err_formatter.internal_error(message="获取在线率统计数据失败: 系统错误，请稍后重试")
+
+
+@router.get("/statistics/weld-time", summary="获取焊接时长统计数据", response_model=None)
+async def get_weld_time_statistics(
+    request: Request,
+    device_type: Optional[str] = Query("welding", description="设备类型"),
+    device_group: Optional[str] = Query(None, description="设备组"),
+    start_date: Optional[str] = Query(None, description="开始日期 YYYY-MM-DD"),
+    end_date: Optional[str] = Query(None, description="结束日期 YYYY-MM-DD"),
+    current_user: User = DependAuth,
+):
+    try:
+        formatter = create_formatter(request)
+
+        from app.controllers.device_data import DeviceDataController
+
+        controller = DeviceDataController()
+        result = await controller.get_weld_time_statistics(
+            device_type=device_type,
+            device_group=device_group,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        return formatter.success(data=result, message="获取焊接时长统计数据成功", resource_type="statistics/weld-time")
+
+    except DoesNotExist:
+        logger.warning("获取焊接时长统计数据失败: 资源不存在")
+        err_formatter = create_formatter(request)
+        return err_formatter.not_found(message="获取焊接时长统计数据失败: 请求的资源不存在")
+    except IntegrityError as e:
+        logger.warning(f"获取焊接时长统计数据失败: 数据完整性错误 - {str(e)}")
+        err_formatter = create_formatter(request)
+        return err_formatter.bad_request(message="获取焊接时长统计数据失败: 数据完整性约束冲突")
+    except HTTPException:
+        raise
+    except (ValueError, TypeError) as e:
+        logger.warning(f"获取焊接时长统计数据失败: 输入验证错误 - {str(e)}")
+        err_formatter = create_formatter(request)
+        return err_formatter.bad_request(message=f"获取焊接时长统计数据失败: {str(e)}")
+    except RuntimeError as e:
+        logger.error(f"获取焊接时长统计数据失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
+        err_formatter = create_formatter(request)
+        return err_formatter.internal_error(message="获取焊接时长统计数据失败: 系统错误，请稍后重试")
+
+
 @router.get("/statistics/dashboard/alarm-category-summary", summary="获取报警类型分布统计")
 async def get_alarm_category_summary(
     request: Request,
@@ -2711,6 +2799,7 @@ async def get_monitoring_overview(
         return err_formatter.internal_error(message="获取设备监控概览失败: 系统错误，请稍后重试")
 
 
+@router.get("/statistics/weld-records", summary="获取设备使用记录列表", response_model=None)
 @router.get("/statistics/use-record/list", summary="获取设备使用记录列表", response_model=None)
 async def get_device_use_records(
     request: Request,
@@ -2737,10 +2826,12 @@ async def get_device_use_records(
 
         # 导入TDengine连接器
         from app.core.dependency import get_tdengine_connector
+        from app.settings import settings
         from datetime import datetime
 
         # 获取TDengine连接器
         td_connector = await get_tdengine_connector()
+        td_database = settings.TDENGINE_DATABASE
 
         # 添加调试日志
         logger.info(
@@ -2768,12 +2859,12 @@ async def get_device_use_records(
         logger.info(f"时间范围转换: {start_time} -> {start_time_str}, {end_time} -> {end_time_str}")
 
         # 步骤1：先查询总数（优化：只查COUNT，不获取数据）
-        count_sql = f"SELECT COUNT(*) as total FROM hlzg_db.{sub_table_name} WHERE ts >= '{start_time_str}' AND ts <= '{end_time_str}'"
+        count_sql = f"SELECT COUNT(*) as total FROM {td_database}.{sub_table_name} WHERE ts >= '{start_time_str}' AND ts <= '{end_time_str}'"
         if device_code:
             count_sql += f" AND device_code = '{device_code}'"
 
         logger.info(f"执行COUNT查询: {count_sql}")
-        count_result = await td_connector.query_data(count_sql, db_name="hlzg_db")
+        count_result = await td_connector.query_data(count_sql, db_name=td_database)
 
         # 获取总数
         total = 0
@@ -2784,7 +2875,7 @@ async def get_device_use_records(
 
         # 步骤2：使用数据库级分页查询（LIMIT + OFFSET）
         offset = (page - 1) * page_size
-        sql = f"SELECT device_code, ts, weld_end_time, team_name, shift_name, spec_match_rate, avg_current, avg_voltage, operator_name, workpiece_code, wire_consumption, duration_sec, operator_card_id, operator_code FROM hlzg_db.{sub_table_name} WHERE ts >= '{start_time_str}' AND ts <= '{end_time_str}'"
+        sql = f"SELECT device_code, ts, weld_end_time, team_name, shift_name, spec_match_rate, avg_current, avg_voltage, operator_name, workpiece_code, wire_consumption, duration_sec, operator_card_id, operator_code FROM {td_database}.{sub_table_name} WHERE ts >= '{start_time_str}' AND ts <= '{end_time_str}'"
         if device_code:
             sql += f" AND device_code = '{device_code}'"
         sql += f" ORDER BY ts DESC LIMIT {page_size} OFFSET {offset}"
@@ -2793,7 +2884,7 @@ async def get_device_use_records(
         logger.info(f"执行分页查询SQL: {sql}")
 
         # 执行查询（只查询当前页的数据）
-        result = await td_connector.query_data(sql, db_name="hlzg_db")
+        result = await td_connector.query_data(sql, db_name=td_database)
         logger.info(f"TDengine返回数据行数: {len(result.get('data', [])) if isinstance(result, dict) else 0}")
 
         # 提取数据

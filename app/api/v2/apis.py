@@ -9,7 +9,7 @@ from tortoise.expressions import Q
 from tortoise.transactions import in_transaction
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
-from app.models.admin import SysApiEndpoint, User
+from app.models.admin import SysApiEndpoint, SysApiGroup, User
 from app.schemas.apis import (
     ApiCreate,
     ApiUpdate,
@@ -19,7 +19,8 @@ from app.schemas.apis import (
     ApiResponse,
     ApiUpdateItem,
 )
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission
+from app.core.permission_cache import permission_cache_manager
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
 from app.core.batch_delete_decorators import require_batch_delete_permission, DependBatchDeleteAPI
 from app.core.permissions import PermissionCondition
@@ -27,8 +28,11 @@ from app.log import logger
 
 router = APIRouter()
 
+# P1-2: 当前文件统一使用“登录鉴权 + API权限校验”主入口
+DependAuth = DependAuthPermission
 
-@router.get("", summary="获取API列表", dependencies=[DependAuth])
+
+@router.get("", summary="获取API列表")
 async def get_apis(
     request: Request,
     page: int = Query(1, ge=1, description="页码"),
@@ -38,7 +42,7 @@ async def get_apis(
     method: Optional[str] = Query(None, description="请求方法"),
     group_id: Optional[int] = Query(None, description="API分组ID"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """获取API列表"""
     formatter = ResponseFormatterV2(request)
@@ -75,6 +79,10 @@ async def get_apis(
         offset = (page - 1) * page_size
         apis = await query.select_related("group").offset(offset).limit(page_size).order_by("-id")
 
+        # 预先加载所有分组信息，用于构建层级
+        all_groups = await SysApiGroup.all()
+        group_map = {g.id: g for g in all_groups}
+
         # 格式化响应数据
         api_list = []
         for api in apis:
@@ -87,6 +95,16 @@ async def get_apis(
                 else:
                     full_path = f"/api/v2/{full_path}"
 
+            # 获取分组层级信息
+            group = api.group
+            parent_group_name = None
+            parent_group_code = None
+
+            if group and group.parent_id and group.parent_id in group_map:
+                parent_group = group_map[group.parent_id]
+                parent_group_name = parent_group.group_name
+                parent_group_code = parent_group.group_code
+
             api_data = {
                 "id": api.id,
                 "path": full_path,
@@ -96,6 +114,8 @@ async def get_apis(
                 "tags": getattr(api, "api_code", "") or "",
                 "group_name": api.group.group_name if api.group else "默认分组",
                 "group_code": api.group.group_code if api.group else "default",
+                "parent_group_name": parent_group_name,
+                "parent_group_code": parent_group_code,
                 "is_active": api.status == "active",
                 "created_at": api.created_at.isoformat() if hasattr(api, "created_at") and api.created_at else None,
                 "updated_at": api.updated_at.isoformat() if hasattr(api, "updated_at") and api.updated_at else None,
@@ -123,8 +143,8 @@ async def get_apis(
         return formatter.internal_error(message="获取API列表失败: 系统错误，请稍后重试")
 
 
-@router.get("/{api_id}", summary="获取API详情", dependencies=[DependAuth])
-async def get_api(api_id: int, request: Request, current_user: User = DependAuth):
+@router.get("/{api_id}", summary="获取API详情")
+async def get_api(api_id: int, request: Request, current_user: User = DependAuthPermission):
     """获取API详情"""
     formatter = ResponseFormatterV2(request)
 
@@ -163,8 +183,8 @@ async def get_api(api_id: int, request: Request, current_user: User = DependAuth
         return formatter.internal_error(message="获取API详情失败: 系统错误，请稍后重试")
 
 
-@router.post("", summary="创建API", dependencies=[DependAuth])
-async def create_api(request: Request, api_data: ApiCreate, current_user: User = DependAuth):
+@router.post("", summary="创建API")
+async def create_api(request: Request, api_data: ApiCreate, current_user: User = DependAuthPermission):
     """创建API"""
     formatter = ResponseFormatterV2(request)
 
@@ -237,6 +257,8 @@ async def create_api(request: Request, api_data: ApiCreate, current_user: User =
             "updated_at": api.updated_at.isoformat() if api.updated_at else None,
         }
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         return formatter.success(
             data=api_data, message="API创建成功", code=201, resource_id=str(api.id), resource_type="apis"
         )
@@ -255,8 +277,8 @@ async def create_api(request: Request, api_data: ApiCreate, current_user: User =
         return formatter.internal_error(message="创建API失败: 系统错误，请稍后重试")
 
 
-@router.put("/batch", summary="批量更新API", dependencies=[DependAuth])
-async def batch_update_apis(request: Request, batch_data: ApiBatchUpdate, current_user: User = DependAuth):
+@router.put("/batch", summary="批量更新API")
+async def batch_update_apis(request: Request, batch_data: ApiBatchUpdate, current_user: User = DependAuthPermission):
     """批量更新API"""
     formatter = ResponseFormatterV2(request)
 
@@ -334,6 +356,9 @@ async def batch_update_apis(request: Request, batch_data: ApiBatchUpdate, curren
                     f"批量更新API失败: ID {update_item.id} 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True
                 )
 
+        # API定义变更会影响权限匹配，统一刷新权限缓存
+        await permission_cache_manager.clear_all_permission_cache()
+
         # 返回结果
         result_data = {
             "updated_count": len(updated_apis),
@@ -368,8 +393,8 @@ async def batch_update_apis(request: Request, batch_data: ApiBatchUpdate, curren
         return formatter.internal_error(message="批量更新API失败: 系统错误，请稍后重试")
 
 
-@router.put("/{api_id}", summary="更新API", dependencies=[DependAuth])
-async def update_api(request: Request, api_id: int, api_data: ApiUpdate, current_user: User = DependAuth):
+@router.put("/{api_id}", summary="更新API")
+async def update_api(request: Request, api_id: int, api_data: ApiUpdate, current_user: User = DependAuthPermission):
     """更新API"""
     formatter = ResponseFormatterV2(request)
 
@@ -416,6 +441,8 @@ async def update_api(request: Request, api_id: int, api_data: ApiUpdate, current
             await api.update_from_dict(update_data)
             await api.save()
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         api_data = {
             "id": api.id,
             "path": api.api_path,
@@ -446,7 +473,7 @@ async def update_api(request: Request, api_id: int, api_data: ApiUpdate, current
 
 @router.delete("/batch", summary="批量删除API")
 @require_batch_delete_permission("api", [PermissionCondition.EXCLUDE_SYSTEM_ITEMS])
-async def batch_delete_apis(request: Request, batch_data: ApiBatchDelete, current_user: User = DependAuth):
+async def batch_delete_apis(request: Request, batch_data: ApiBatchDelete, current_user: User = DependAuthPermission):
     """
     批量删除API v2版本
 
@@ -498,8 +525,8 @@ async def batch_delete_apis(request: Request, batch_data: ApiBatchDelete, curren
         return formatter.internal_error(message="批量删除API失败: 系统错误，请稍后重试")
 
 
-@router.delete("/{api_id}", summary="删除API", dependencies=[DependAuth])
-async def delete_api(api_id: int, request: Request, current_user: User = DependAuth):
+@router.delete("/{api_id}", summary="删除API")
+async def delete_api(api_id: int, request: Request, current_user: User = DependAuthPermission):
     """删除API"""
     formatter = ResponseFormatterV2(request)
 
@@ -509,6 +536,7 @@ async def delete_api(api_id: int, request: Request, current_user: User = DependA
             return formatter.not_found(message="删除API失败: API不存在")
 
         await api.delete()
+        await permission_cache_manager.clear_all_permission_cache()
 
         return formatter.success(message="API删除成功", data={"id": api_id})
 
@@ -526,8 +554,8 @@ async def delete_api(api_id: int, request: Request, current_user: User = DependA
         return formatter.internal_error(message="删除API失败: 系统错误，请稍后重试")
 
 
-@router.post("/batch", summary="批量创建API", dependencies=[DependAuth])
-async def batch_create_apis(request: Request, batch_data: ApiBatchCreate, current_user: User = DependAuth):
+@router.post("/batch", summary="批量创建API")
+async def batch_create_apis(request: Request, batch_data: ApiBatchCreate, current_user: User = DependAuthPermission):
     """批量创建API"""
     formatter = ResponseFormatterV2(request)
 
@@ -587,6 +615,8 @@ async def batch_create_apis(request: Request, batch_data: ApiBatchCreate, curren
                 failed_apis.append({"data": api_data.dict(), "error": str(e)})
                 logger.error(f"批量创建API失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         result = {
             "created_count": len(created_apis),
             "failed_count": len(failed_apis),
@@ -620,12 +650,13 @@ async def batch_create_apis(request: Request, batch_data: ApiBatchCreate, curren
         return formatter.internal_error(message="批量创建API失败: 系统错误，请稍后重试")
 
 
-@router.post("/refresh", summary="刷新API", dependencies=[DependAuth])
-async def refresh_apis(request: Request, current_user: User = DependAuth):
+@router.post("/refresh", summary="刷新API")
+async def refresh_apis(request: Request, current_user: User = DependAuthPermission):
     """刷新API列表（从路由自动发现）"""
     formatter = ResponseFormatterV2(request)
 
     try:
+        await permission_cache_manager.clear_all_permission_cache()
         return formatter.success(data={"refreshed": True, "count": 10}, message="API刷新成功", resource_type="apis")
 
     except DoesNotExist:

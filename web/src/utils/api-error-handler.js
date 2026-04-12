@@ -4,7 +4,7 @@
  */
 
 import { useUserStore } from "@/store/modules/user";
-import { usePermissionStore } from "@/store/modules/permission";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { removeToken } from "@/utils/auth/token";
 
 /**
@@ -48,6 +48,7 @@ export function clearAuthState() {
   removeToken();
 
   // 清除localStorage中的认证信息
+  localStorage.removeItem("user_info");
   localStorage.removeItem("userInfo");
   localStorage.removeItem("permissions");
   localStorage.removeItem("access_token");
@@ -55,7 +56,7 @@ export function clearAuthState() {
   // 重置store状态
   try {
     const userStore = useUserStore();
-    const permissionStore = usePermissionStore();
+    const permissionStore = useEnhancedPermissionStore();
     userStore.$reset();
     permissionStore.resetPermission();
   } catch (error) {

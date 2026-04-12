@@ -12,7 +12,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, Request, Query, Path, Body
 
 from app.models.admin import User
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuth, DependAuthPermission
 from app.core.response_formatter_v2 import create_formatter
 from app.services.data_view import data_view_query_engine
 from app.log import logger
@@ -364,7 +364,7 @@ async def clear_view_cache(
     request: Request,
     view_code: str = Path(..., description="视图编码"),
     device_code: Optional[str] = Query(None, description="设备编码（不传则清除该视图所有缓存）"),
-    current_user: User = DependAuth
+    current_user: User = DependAuthPermission
 ):
     """
     清除数据视图缓存
@@ -399,7 +399,7 @@ async def clear_view_cache(
 async def get_cache_stats(
     request: Request,
     view_code: str = Path(..., description="视图编码"),
-    current_user: User = DependAuth
+    current_user: User = DependAuthPermission
 ):
     """
     获取数据视图缓存统计信息

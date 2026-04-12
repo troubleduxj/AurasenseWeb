@@ -5,6 +5,25 @@
 
 import sharedApi from "./shared";
 
+const USER_INFO_KEY = "user_info";
+const LEGACY_USER_INFO_KEY = "userInfo";
+const TOKEN_KEY = "access_token";
+const LEGACY_TOKEN_KEY = "token";
+const REFRESH_TOKEN_KEY = "refresh_token";
+const LEGACY_REFRESH_TOKEN_KEY = "refreshToken";
+
+function getStoredUserInfo() {
+  return localStorage.getItem(USER_INFO_KEY) || localStorage.getItem(LEGACY_USER_INFO_KEY);
+}
+
+function getStoredToken() {
+  return localStorage.getItem(TOKEN_KEY) || localStorage.getItem(LEGACY_TOKEN_KEY);
+}
+
+function getStoredRefreshToken() {
+  return localStorage.getItem(REFRESH_TOKEN_KEY) || localStorage.getItem(LEGACY_REFRESH_TOKEN_KEY);
+}
+
 // ========== 认证 API ==========
 
 export const authApi = {
@@ -14,15 +33,18 @@ export const authApi = {
 
     // 登录成功后保存 token
     if (result.data.access_token) {
-      localStorage.setItem("token", result.data.access_token);
+      localStorage.setItem(TOKEN_KEY, result.data.access_token);
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
 
       if (result.data.refresh_token) {
-        localStorage.setItem("refreshToken", result.data.refresh_token);
+        localStorage.setItem(REFRESH_TOKEN_KEY, result.data.refresh_token);
+        localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
       }
 
       // 保存用户信息
       if (result.data.user) {
-        localStorage.setItem("userInfo", JSON.stringify(result.data.user));
+        localStorage.setItem(USER_INFO_KEY, JSON.stringify(result.data.user));
+        localStorage.removeItem(LEGACY_USER_INFO_KEY);
       }
 
       // 保存权限信息
@@ -55,7 +77,7 @@ export const authApi = {
 
   // 刷新 Token
   refreshToken: async (refreshToken) => {
-    const token = refreshToken || localStorage.getItem("refreshToken");
+    const token = refreshToken || getStoredRefreshToken();
 
     if (!token) {
       throw new Error("No refresh token available");
@@ -65,11 +87,13 @@ export const authApi = {
 
     // 更新 token
     if (result.data.access_token) {
-      localStorage.setItem("token", result.data.access_token);
+      localStorage.setItem(TOKEN_KEY, result.data.access_token);
+      localStorage.removeItem(LEGACY_TOKEN_KEY);
     }
 
     if (result.data.refresh_token) {
-      localStorage.setItem("refreshToken", result.data.refresh_token);
+      localStorage.setItem(REFRESH_TOKEN_KEY, result.data.refresh_token);
+      localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
     }
 
     return { data: result.data };
@@ -81,7 +105,8 @@ export const authApi = {
 
     // 更新本地存储的用户信息
     if (result.data) {
-      localStorage.setItem("userInfo", JSON.stringify(result.data));
+      localStorage.setItem(USER_INFO_KEY, JSON.stringify(result.data));
+      localStorage.removeItem(LEGACY_USER_INFO_KEY);
     }
 
     return { data: result.data };
@@ -110,12 +135,12 @@ export const authApi = {
 
   // 检查是否已登录
   isAuthenticated: () => {
-    return !!localStorage.getItem("token");
+    return !!getStoredToken();
   },
 
   // 获取本地存储的用户信息
   getLocalUser: () => {
-    const userInfo = localStorage.getItem("userInfo");
+    const userInfo = getStoredUserInfo();
     return userInfo ? JSON.parse(userInfo) : null;
   },
 
@@ -138,9 +163,12 @@ export const authApi = {
  * 清除认证数据
  */
 export function clearAuthData() {
-  localStorage.removeItem("token");
-  localStorage.removeItem("refreshToken");
-  localStorage.removeItem("userInfo");
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
+  localStorage.removeItem(USER_INFO_KEY);
+  localStorage.removeItem(LEGACY_USER_INFO_KEY);
   localStorage.removeItem("permissions");
   localStorage.removeItem("menus");
 }
@@ -181,7 +209,7 @@ export function isSuperAdmin() {
  * 获取 Token（用于 HTTP 请求）
  */
 export function getToken() {
-  return localStorage.getItem("token") || "";
+  return getStoredToken() || "";
 }
 
 /**
@@ -189,9 +217,11 @@ export function getToken() {
  */
 export function setToken(token) {
   if (token) {
-    localStorage.setItem("token", token);
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
   } else {
-    localStorage.removeItem("token");
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
   }
 }
 

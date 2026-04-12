@@ -27,6 +27,7 @@ const emit = defineEmits<{
   create: [];
   edit: [device: any];
   delete: [device: any];
+  viewData: [device: any];
   viewRepair: [device: any];
 }>();
 
@@ -69,6 +70,7 @@ const localQueryItems = computed({
             @click="emit('edit', device)"
             @edit="(d) => emit('edit', d)"
             @delete="(d) => emit('delete', d)"
+            @view-data="(d) => emit('viewData', d)"
             @view-repair="(d) => emit('viewRepair', d)"
           />
         </div>

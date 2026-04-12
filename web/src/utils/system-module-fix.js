@@ -173,7 +173,8 @@ export class SystemModuleFixer {
   async checkPermissionConfig() {
     // 检查权限相关的配置
     const token = localStorage.getItem("access_token");
-    const userInfo = localStorage.getItem("userInfo");
+    const userInfo =
+      localStorage.getItem("user_info") || localStorage.getItem("userInfo");
 
     return {
       success: true,

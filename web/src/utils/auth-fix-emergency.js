@@ -50,6 +50,7 @@ function clearAuthData() {
 
   const keysToRemove = [
     "access_token",
+    "user_info",
     "userInfo",
     "permissions",
     "refresh_token",

@@ -1,13 +1,13 @@
 <template>
   <CommonPage
-    v-permission="{ action: 'read', resource: 'weld_record' }"
+    v-permission="{ action: 'read', resource: 'statistics' }"
     show-footer
     title="焊接记录"
   >
     <template #action>
       <!-- 导出按钮 -->
       <PermissionButton
-        permission="GET /api/v2/statistics/weld-records/export"
+        permission="GET /api/v2/devices/statistics"
         type="primary"
         @click="handleExport"
       >

@@ -19,14 +19,14 @@ import { useUserStore } from "@/store/modules/user";
  * 批量删除权限枚举
  */
 export const BatchDeletePermissions = {
-  API_BATCH_DELETE: "api:batch_delete",
-  DICT_TYPE_BATCH_DELETE: "dict_type:batch_delete",
-  DICT_DATA_BATCH_DELETE: "dict_data:batch_delete",
-  SYSTEM_PARAM_BATCH_DELETE: "system_param:batch_delete",
-  DEPT_BATCH_DELETE: "dept:batch_delete",
-  USER_BATCH_DELETE: "user:batch_delete",
-  ROLE_BATCH_DELETE: "role:batch_delete",
-  MENU_BATCH_DELETE: "menu:batch_delete",
+  API_BATCH_DELETE: "DELETE /api/v2/apis/batch",
+  DICT_TYPE_BATCH_DELETE: "DELETE /api/v2/dict-types/batch",
+  DICT_DATA_BATCH_DELETE: "DELETE /api/v2/dict-data/batch",
+  SYSTEM_PARAM_BATCH_DELETE: "DELETE /api/v2/system-params/batch",
+  DEPT_BATCH_DELETE: "DELETE /api/v2/departments/batch",
+  USER_BATCH_DELETE: "DELETE /api/v2/users/batch",
+  ROLE_BATCH_DELETE: "DELETE /api/v2/roles/batch",
+  MENU_BATCH_DELETE: "DELETE /api/v2/menus/batch",
 };
 
 /**
@@ -156,14 +156,16 @@ export function useBatchDeletePermission(resourceType, conditions = []) {
    */
   const getRequiredApiPaths = (resourceType) => {
     const apiPathMapping = {
-      api: ["delete/batch"],
-      dict_type: ["delete/batch"],
-      dict_data: ["delete/batch"],
-      system_param: ["delete/batch"],
-      dept: ["delete/batch"],
-      user: ["delete/batch"],
-      role: ["delete/batch"],
-      menu: ["delete/batch"],
+      api: ["/api/v2/apis/batch", "/apis/batch"],
+      api_group: ["/api/v2/api-groups/batch", "/api-groups/batch"],
+      dict_type: ["/api/v2/dict-types/batch", "/dict-types/batch"],
+      dict_data: ["/api/v2/dict-data/batch", "/dict-data/batch"],
+      system_param: ["/api/v2/system-params/batch", "/system-params/batch"],
+      dept: ["/api/v2/departments/batch", "/departments/batch"],
+      department: ["/api/v2/departments/batch", "/departments/batch"],
+      user: ["/api/v2/users/batch", "/users/batch"],
+      role: ["/api/v2/roles/batch", "/roles/batch"],
+      menu: ["/api/v2/menus/batch", "/menus/batch"],
     };
 
     return apiPathMapping[resourceType] || [];

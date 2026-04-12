@@ -181,7 +181,7 @@
     <div v-else-if="viewMode === 'table'">
       <NCard title="在线率统计数据">
         <NDataTable
-          v-permission="{ action: 'read', resource: 'online_rate_statistics' }"
+          v-permission="{ action: 'read', resource: 'statistics' }"
           :columns="tableColumns"
           :data="statisticsData"
           :pagination="pagination"

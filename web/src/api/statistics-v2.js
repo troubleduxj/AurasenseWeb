@@ -24,7 +24,7 @@ const statisticsV2Api = {
   // 在线率统计API
   getOnlineRateStatistics: (params) => {
     return requestV2({
-      url: "/statistics/online-rate",
+      url: "/devices/statistics/online-rate",
       method: "GET",
       params,
     });
@@ -33,7 +33,7 @@ const statisticsV2Api = {
   // 焊接记录API
   getWeldingRecords: (params) => {
     return requestV2({
-      url: "/statistics/welding-records",
+      url: "/devices/statistics/use-record/list",
       method: "GET",
       params,
     });
@@ -42,7 +42,7 @@ const statisticsV2Api = {
   // 焊接时长统计API
   getWeldingTimeStatistics: (params) => {
     return requestV2({
-      url: "/statistics/welding-time",
+      url: "/devices/statistics/weld-time",
       method: "GET",
       params,
     });

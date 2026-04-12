@@ -13,11 +13,12 @@ from pydantic import BaseModel, Field
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.notification import Notification, UserNotification
+from app.core.dependency import DependAuthPermission
 from app.core.response_formatter_v2 import create_formatter
 from app.core.pagination import get_pagination_params, create_pagination_response
 from app.log import logger
 
-router = APIRouter(tags=["通知管理"])
+router = APIRouter(tags=["通知管理"], dependencies=[DependAuthPermission])
 
 
 # =====================================================

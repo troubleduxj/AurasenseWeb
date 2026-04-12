@@ -1,41 +1,11 @@
-import { useUserStore, usePermissionStore } from "@/store";
+import { useUserStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { getCurrentInstance } from "vue";
 import {
   getPermission,
   getPermissionByPage,
-  migratePermission,
   isValidPermissionFormat,
 } from "@/utils/permission-config-v2";
-
-/**
- * 标准化权限格式
- * 将权限统一为 'METHOD /path' 格式（大写方法名 + 空格 + 路径）
- * @param {string} permission - 原始权限字符串
- * @returns {string} 标准化后的权限字符串
- */
-function normalizePermission(permission) {
-  if (!permission || typeof permission !== "string") {
-    return permission;
-  }
-
-  // 如果已经是标准格式（METHOD /path），直接返回
-  if (/^[A-Z]+\s\//.test(permission)) {
-    return permission;
-  }
-
-  // 处理 'method/path' 格式（V1 API 返回格式）
-  const methodPathMatch = permission.match(
-    /^(get|post|put|delete|patch)(\/.*)/i
-  );
-  if (methodPathMatch) {
-    const method = methodPathMatch[1].toUpperCase();
-    const path = methodPathMatch[2];
-    return `${method} ${path}`;
-  }
-
-  // 处理其他可能的格式
-  return permission;
-}
 
 /**
  * 检查用户是否具有指定权限 (支持v2格式)
@@ -43,18 +13,15 @@ function normalizePermission(permission) {
  * @param {string} mode - 检查模式: 'any' (任一权限) 或 'all' (所有权限)
  * @returns {boolean} 是否具有权限
  */
-function hasPermission(permission, mode = "any") {
+export function hasPermission(permission, mode = "any") {
   const userStore = useUserStore();
-  const userPermissionStore = usePermissionStore();
-
+  const userPermissionStore = useEnhancedPermissionStore();
   const accessApis = userPermissionStore.apis;
+
   const isMockMode = localStorage.getItem("mock_enabled") === "true";
   const isMockStatisticsPermission = (perm) => {
     if (!perm || typeof perm !== "string") return false;
-    const normalized = normalizePermission(perm);
-    return /^GET\s\/api\/v2\/(statistics|devices\/statistics)(\/|$)/.test(
-      normalized
-    );
+    return /^GET\s\/api\/v2\/(statistics|devices\/statistics)(\/|$)/.test(perm);
   };
 
   console.log("=== 权限检查开始 ===");
@@ -62,7 +29,7 @@ function hasPermission(permission, mode = "any") {
   console.log("检查模式:", mode);
   console.log("用户信息:", userStore.userInfo);
   console.log("是否超级管理员:", userStore.isSuperUser);
-  console.log("用户权限列表:", accessApis);
+  console.log("用户权限列表:", userPermissionStore.apis);
   console.log("权限加载状态:", userPermissionStore.isLoadingApis);
   console.log("Token值:", userStore.token);
   console.log("Token类型:", typeof userStore.token);
@@ -86,9 +53,9 @@ function hasPermission(permission, mode = "any") {
     return true;
   }
 
-  // 如果权限数据为空且不在加载中，尝试重新加载权限
+  // 如果权限数据为空且不在加载中，不在指令内部主动拉起权限主链路
   if (!accessApis || accessApis.length === 0) {
-    console.log("权限数据为空，尝试重新加载权限数据");
+    console.log("权限数据为空，等待统一权限初始化链路完成");
 
     // 检查是否正在登出，如果是则跳过权限重新加载
     if (userStore.isLoggingOut) {
@@ -102,95 +69,9 @@ function hasPermission(permission, mode = "any") {
       return false;
     }
 
-    // 检测到token存在，异步重新加载权限数据（只执行一次）
-    if (!userPermissionStore._isReloading) {
-      console.log("检测到token存在，异步重新加载权限数据");
-      userPermissionStore._isReloading = true;
-      userPermissionStore
-        .getAccessApis()
-        .catch((error) => {
-          console.error("重新加载权限数据失败:", error);
-          // 如果是401错误且不在登出状态，可能需要重新登录
-          if (error.response?.status === 401 && !userStore.isLoggingOut) {
-            console.log("权限加载401错误，可能需要重新登录");
-          }
-        })
-        .finally(() => {
-          userPermissionStore._isReloading = false;
-        });
-    }
-
-    // 有token但权限数据为空，暂时允许访问，避免界面卡死
+    // 有token但权限数据为空，暂时允许访问，避免初始化阶段闪烁或误隐藏
     console.log("有token但权限数据为空，暂时允许访问");
     return true;
-  }
-
-  // 标准化用户权限列表
-  const normalizedAccessApis = accessApis.map((api) =>
-    normalizePermission(api)
-  );
-  console.log("标准化后的用户权限列表:", normalizedAccessApis);
-
-  // 处理单个权限
-  if (typeof permission === "string") {
-    if (isMockMode && isMockStatisticsPermission(permission)) {
-      console.log("Mock模式统计权限放行:", permission);
-      return true;
-    }
-    const normalizedPermission = normalizePermission(permission);
-    // 尝试迁移旧权限格式
-    const migratedPermission = normalizePermission(
-      migratePermission(permission)
-    );
-    console.log("标准化后的权限:", normalizedPermission);
-    console.log("迁移后的权限:", migratedPermission);
-
-    const hasAccess =
-      normalizedAccessApis.includes(normalizedPermission) ||
-      normalizedAccessApis.includes(migratedPermission);
-    console.log("单个权限检查结果:", hasAccess);
-    return hasAccess;
-  }
-
-  // 处理权限数组
-  if (Array.isArray(permission)) {
-    console.log("处理权限数组，模式:", mode);
-    if (isMockMode) {
-      const hasMockStatPerm = permission.some((perm) =>
-        isMockStatisticsPermission(perm)
-      );
-      if (hasMockStatPerm) {
-        console.log("Mock模式统计权限数组放行:", permission);
-        return true;
-      }
-    }
-    let hasAccess;
-    if (mode === "all") {
-      // 需要拥有所有权限
-      hasAccess = permission.every((perm) => {
-        const normalizedPerm = normalizePermission(perm);
-        const migratedPerm = normalizePermission(migratePermission(perm));
-        const result =
-          normalizedAccessApis.includes(normalizedPerm) ||
-          normalizedAccessApis.includes(migratedPerm);
-        console.log(`权限 ${perm} 检查结果:`, result);
-        return result;
-      });
-      console.log("权限数组检查结果(all模式):", hasAccess);
-    } else {
-      // 只需要拥有任一权限
-      hasAccess = permission.some((perm) => {
-        const normalizedPerm = normalizePermission(perm);
-        const migratedPerm = normalizePermission(migratePermission(perm));
-        const result =
-          normalizedAccessApis.includes(normalizedPerm) ||
-          normalizedAccessApis.includes(migratedPerm);
-        console.log(`权限 ${perm} 检查结果:`, result);
-        return result;
-      });
-      console.log("权限数组检查结果(any模式):", hasAccess);
-    }
-    return hasAccess;
   }
 
   // 处理对象格式权限 { action: 'create', resource: 'api' }
@@ -201,18 +82,33 @@ function hasPermission(permission, mode = "any") {
   ) {
     if (permission.resource && permission.action) {
       console.log("处理对象格式权限:", permission);
-      // 使用 hasButtonPermission 处理对象格式
-      const result = hasButtonPermission(
-        permission.resource,
-        permission.action
-      );
+      const result = hasButtonPermission(permission.resource, permission.action);
       console.log("对象权限检查结果:", result);
       return result;
     }
   }
 
-  console.log("权限检查失败，未知权限格式");
-  return false;
+  if (typeof permission === "string" && isMockMode && isMockStatisticsPermission(permission)) {
+    console.log("Mock模式统计权限放行:", permission);
+    return true;
+  }
+
+  if (
+    Array.isArray(permission) &&
+    isMockMode &&
+    permission.some((perm) => isMockStatisticsPermission(perm))
+  ) {
+    console.log("Mock模式统计权限数组放行:", permission);
+    return true;
+  }
+
+  const checkMode = mode === "all" ? "all" : "any";
+  const hasAccess = userPermissionStore.hasPermission(
+    permission,
+    checkMode
+  );
+  console.log("Store权限检查结果:", hasAccess, permission);
+  return hasAccess;
 }
 
 /**
@@ -221,9 +117,9 @@ function hasPermission(permission, mode = "any") {
  * @param {string} action - 操作类型 (create, read, update, delete)
  * @returns {boolean} 是否具有权限
  */
-function hasButtonPermission(resource, action) {
+export function hasButtonPermission(resource, action) {
   const userStore = useUserStore();
-  const userPermissionStore = usePermissionStore();
+  const userPermissionStore = useEnhancedPermissionStore();
 
   // 超级管理员拥有所有权限
   if (userStore.isSuperUser) {
@@ -241,35 +137,18 @@ function hasButtonPermission(resource, action) {
     return hasPermission(v2Permission);
   }
 
-  // 回退到旧的权限检查逻辑
-  const accessApis = userPermissionStore.apis;
+  // 兼容旧按钮权限标识，但不再回退到扫描整份API字符串集合做模糊猜测
+  const legacyPermissionKeys = [
+    `${resource}:${action}`,
+    `${resource}.${action}`,
+    `${resource}-${action}`,
+  ];
 
-  // 检查精确匹配的权限
-  const hasExactPermission = accessApis.some((api) => {
-    return api.includes(resource) && api.includes(action);
-  });
-
-  if (hasExactPermission) {
-    return true;
-  }
-
-  // 检查通用权限模式
-  const methodMap = {
-    create: "POST",
-    read: "GET",
-    update: "PUT",
-    delete: "DELETE",
-  };
-
-  const method = methodMap[action];
-  if (method) {
-    return accessApis.some((api) => {
-      const [apiMethod, apiPath] = api.split(" ");
-      return apiMethod === method && apiPath.includes(resource);
-    });
-  }
-
-  return false;
+  return legacyPermissionKeys.some(
+    (permissionKey) =>
+      userPermissionStore.hasButtonPermission(permissionKey) ||
+      userPermissionStore.hasMenuPermission(permissionKey)
+  );
 }
 
 /**
@@ -278,7 +157,7 @@ function hasButtonPermission(resource, action) {
  * @param {string} action - 操作类型
  * @returns {boolean} 是否具有权限
  */
-function hasPagePermission(pagePath, action) {
+export function hasPagePermission(pagePath, action) {
   const v2Permission = getPermissionByPage(pagePath, action);
   return v2Permission ? hasPermission(v2Permission) : false;
 }
@@ -289,7 +168,7 @@ function hasPagePermission(pagePath, action) {
  * @param {string} mode - 检查模式: 'any' (任一角色) 或 'all' (所有角色)
  * @returns {boolean} 是否具有角色
  */
-function hasRole(roles, mode = "any") {
+export function hasRole(roles, mode = "any") {
   const userStore = useUserStore();
 
   // 超级管理员拥有所有角色
@@ -454,11 +333,9 @@ export default function setupPermissionDirective(app) {
         // v-permission.invisible - 设置为不可见但保留空间
         el.style.visibility = "hidden";
       } else {
-        // 默认行为 - 从DOM中移除
-        if (el.parentElement) {
-          el.parentElement.removeChild(el);
-          el.setAttribute("data-permission-removed", "true");
-        }
+        // 默认行为改为隐藏，避免与Vue虚拟DOM更新冲突
+        el.style.display = "none";
+        el.setAttribute("data-permission-removed", "true");
       }
     } else {
       console.log("权限检查成功，显示元素:", el.textContent?.trim());
@@ -479,19 +356,8 @@ export default function setupPermissionDirective(app) {
         el.style.visibility = "";
         console.log("恢复元素可见 (invisible模式)");
       } else {
-        // 如果元素被移除了，需要重新插入
-        const state = elementStates.get(el);
-        if (state && !el.parentNode && state.parentNode) {
-          if (state.nextSibling) {
-            state.parentNode.insertBefore(el, state.nextSibling);
-          } else {
-            state.parentNode.appendChild(el);
-          }
-          el.removeAttribute("data-permission-removed");
-          console.log("重新插入被移除的元素");
-        } else {
-          console.log("元素已在DOM中，无需操作");
-        }
+        el.style.display = "";
+        el.removeAttribute("data-permission-removed");
       }
     }
 
@@ -540,7 +406,7 @@ export default function setupPermissionDirective(app) {
         }
 
         // 获取权限store实例
-        const permissionStore = usePermissionStore();
+        const permissionStore = useEnhancedPermissionStore();
 
         // 如果权限正在加载，等待加载完成
         if (permissionStore.isLoadingApis) {
@@ -560,14 +426,9 @@ export default function setupPermissionDirective(app) {
           }
         }
 
-        // 如果权限数据为空，尝试重新加载
+        // 如果权限数据为空，等待统一权限初始化链路而不是在指令层重复拉取
         if (!permissionStore.apis || permissionStore.apis.length === 0) {
-          console.log("权限指令: 权限数据为空，尝试重新加载...");
-          try {
-            await permissionStore.getAccessApis();
-          } catch (error) {
-            console.error("权限指令: 重新加载权限数据失败:", error);
-          }
+          console.log("权限指令: 权限数据为空，等待统一权限初始化完成...");
         }
 
         // 延迟执行权限检查，确保DOM和数据都已准备好
@@ -647,6 +508,3 @@ export default function setupPermissionDirective(app) {
 
   app.directive("permission", permissionDirective);
 }
-
-// 导出权限检查函数供组合式API使用
-export { hasPermission, hasButtonPermission, hasPagePermission, hasRole };

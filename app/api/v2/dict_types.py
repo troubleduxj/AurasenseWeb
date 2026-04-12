@@ -1,40 +1,30 @@
 """
-字典类型管理 v2接口 - 修复路由顺序
+字典类型管理 v2接口
 提供字典类型管理的RESTful接口
 """
 
 from typing import List, Optional, Dict, Any
 from datetime import datetime
-from fastapi import APIRouter, Request, Depends, Query, Body, Path
+from fastapi import APIRouter, Request, Query, Body
 from tortoise.expressions import Q
 from tortoise.transactions import in_transaction
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
+from app.log import logger
 from app.models.system import SysDictType as DictType
 from app.models.admin import User
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission, DependAuthPermission as DependAuth
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
-from app.log import logger
 from app.core.batch_delete_decorators import require_batch_delete_permission
 from app.schemas.system import (
     SysDictTypeCreate,
     SysDictTypeUpdate,
     SysDictTypePatch,
     SysDictTypeBatchCreate,
-    SysDictTypeBatchUpdate,
     SysDictTypeBatchDelete,
-    SysDictTypeBatchResponse,
-    SysDictTypeInDB,
-    BatchDeleteResult,
-    BatchDeleteFailedItem,
-    BatchDeleteSkippedItem,
 )
 
 router = APIRouter()
-
-# ============================================================================
-# 集合操作路由 (Collection Routes) - 必须在单个资源路由之前定义
-# ============================================================================
 
 
 @router.get("", summary="获取字典类型列表")
@@ -45,13 +35,11 @@ async def get_dict_types(
     search: Optional[str] = Query(None, description="搜索关键词"),
     type_name: Optional[str] = Query(None, description="字典类型名称"),
     type_code: Optional[str] = Query(None, description="字典类型编码"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
-    """获取字典类型列表"""
     formatter = ResponseFormatterV2(request)
 
     try:
-        # 构建查询条件
         query = DictType.all()
         query_params = {}
 
@@ -69,27 +57,24 @@ async def get_dict_types(
             query = query.filter(type_code__icontains=type_code)
             query_params["type_code"] = type_code
 
-        # 分页查询
         total = await query.count()
         offset = (page - 1) * page_size
         dict_types = await query.offset(offset).limit(page_size).order_by("-created_at")
 
-        # 格式化响应数据
-        dict_type_list = []
-        for dt in dict_types:
-            dict_type_list.append(
-                {
-                    "id": dt.id,
-                    "type_name": dt.type_name,
-                    "type_code": dt.type_code,
-                    "description": dt.description,
-                    "created_at": dt.created_at.isoformat() if dt.created_at else None,
-                    "updated_at": dt.updated_at.isoformat() if dt.updated_at else None,
-                }
-            )
+        data = [
+            {
+                "id": dt.id,
+                "type_name": dt.type_name,
+                "type_code": dt.type_code,
+                "description": dt.description,
+                "created_at": dt.created_at.isoformat() if dt.created_at else None,
+                "updated_at": dt.updated_at.isoformat() if dt.updated_at else None,
+            }
+            for dt in dict_types
+        ]
 
         return formatter.paginated_success(
-            data=dict_type_list,
+            data=data,
             total=total,
             page=page,
             page_size=page_size,
@@ -97,31 +82,21 @@ async def get_dict_types(
             resource_type="dict_types",
             query_params=query_params,
         )
-
-    except DoesNotExist:
-        logger.warning("获取字典类型列表失败: 资源不存在")
-        return formatter.not_found(message="获取字典类型列表失败: 请求的资源不存在")
-    except IntegrityError as e:
-        logger.warning(f"获取字典类型列表失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"获取字典类型列表失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"获取字典类型列表失败: 输入验证错误 - {str(e)}")
-        return formatter.bad_request(message=f"获取字典类型列表失败: {str(e)}")
     except Exception as e:
         logger.error(f"获取字典类型列表失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="获取字典类型列表失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="获取字典类型列表时发生系统错误")
 
 
 @router.post("", summary="创建字典类型")
-async def create_dict_type(request: Request, dict_type_data: SysDictTypeCreate, current_user: User = DependAuth):
-    """创建字典类型"""
+async def create_dict_type(
+    request: Request, dict_type_data: SysDictTypeCreate, current_user: User = DependAuthPermission
+):
     formatter = ResponseFormatterV2(request)
 
     try:
         async with in_transaction("default"):
-            # 检查字典类型编码是否已存在
-            existing_dict_type = await DictType.get_or_none(type_code=dict_type_data.type_code)
-            if existing_dict_type:
+            existing = await DictType.get_or_none(type_code=dict_type_data.type_code)
+            if existing:
                 return formatter.validation_error(
                     message="字典类型编码已存在",
                     details=[
@@ -134,57 +109,41 @@ async def create_dict_type(request: Request, dict_type_data: SysDictTypeCreate, 
                     ],
                 )
 
-            # 创建字典类型
-            new_dict_type = await DictType.create(
+            created = await DictType.create(
                 type_name=dict_type_data.type_name,
                 type_code=dict_type_data.type_code,
                 description=dict_type_data.description,
             )
 
-            dict_type_data = {
-                "id": new_dict_type.id,
-                "type_name": new_dict_type.type_name,
-                "type_code": new_dict_type.type_code,
-                "description": new_dict_type.description,
-                "created_at": new_dict_type.created_at.isoformat() if new_dict_type.created_at else None,
-                "updated_at": new_dict_type.updated_at.isoformat() if new_dict_type.updated_at else None,
-            }
-
             return formatter.success(
-                data=dict_type_data,
+                data={
+                    "id": created.id,
+                    "type_name": created.type_name,
+                    "type_code": created.type_code,
+                    "description": created.description,
+                    "created_at": created.created_at.isoformat() if created.created_at else None,
+                    "updated_at": created.updated_at.isoformat() if created.updated_at else None,
+                },
                 message="字典类型创建成功",
                 code=201,
-                resource_id=str(new_dict_type.id),
+                resource_id=str(created.id),
                 resource_type="dict_types",
             )
-
-    except DoesNotExist:
-        logger.warning("创建字典类型失败: 资源不存在")
-        return formatter.not_found(message="创建字典类型失败: 请求的资源不存在")
     except IntegrityError as e:
         logger.warning(f"创建字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"创建字典类型失败: 数据冲突 - {str(e)}")
+        return formatter.bad_request(message=f"创建字典类型失败: {str(e)}")
     except (ValueError, TypeError) as e:
         logger.warning(f"创建字典类型失败: 输入验证错误 - {str(e)}")
         return formatter.bad_request(message=f"创建字典类型失败: {str(e)}")
     except Exception as e:
         logger.error(f"创建字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="创建字典类型失败: 系统错误，请稍后重试")
-
-
-# ============================================================================
-# 批量操作路由 (Batch Routes) - 必须在单个资源路由之前定义
-# ============================================================================
+        return formatter.internal_error(message="创建字典类型时发生系统错误")
 
 
 @router.post("/batch", summary="批量创建字典类型")
 async def batch_create_dict_types(
-    request: Request, batch_data: SysDictTypeBatchCreate, current_user: User = DependAuth
+    request: Request, batch_data: SysDictTypeBatchCreate, current_user: User = DependAuthPermission
 ):
-    """批量创建字典类型
-
-    支持一次性创建多个字典类型。
-    """
     formatter = ResponseFormatterV2(request)
 
     try:
@@ -192,16 +151,13 @@ async def batch_create_dict_types(
             created_data = []
             errors = []
 
-            for index, dict_type_info in enumerate(batch_data.dict_types):
+            for index, item in enumerate(batch_data.dict_types):
                 try:
-                    # 将Pydantic模型转换为字典
-                    dict_type_dict = dict_type_info.model_dump()
-
-                    # 验证必需字段
+                    payload = item.model_dump()
                     required_fields = ["type_name", "type_code"]
                     current_errors = []
                     for field in required_fields:
-                        if field not in dict_type_dict or dict_type_dict[field] is None:
+                        if field not in payload or payload[field] is None:
                             current_errors.append(
                                 {
                                     "index": index,
@@ -210,81 +166,50 @@ async def batch_create_dict_types(
                                     "message": f"缺少必需字段: {field}",
                                 }
                             )
-
                     if current_errors:
                         errors.extend(current_errors)
                         continue
 
-                    # 检查字典类型编码是否重复
-                    existing_dict_type = await DictType.get_or_none(type_code=dict_type_dict["type_code"])
-                    if existing_dict_type:
+                    existing = await DictType.get_or_none(type_code=payload["type_code"])
+                    if existing:
                         errors.append(
                             {
                                 "index": index,
                                 "field": "type_code",
                                 "code": "DUPLICATE_CODE",
                                 "message": "字典类型编码已存在",
-                                "value": dict_type_dict["type_code"],
+                                "value": payload["type_code"],
                             }
                         )
                         continue
 
-                    # 创建字典类型
-                    current_time = datetime.now()
-                    dict_type = await DictType.create(
-                        type_name=dict_type_dict["type_name"],
-                        type_code=dict_type_dict["type_code"],
-                        description=dict_type_dict.get("description", ""),
-                        created_at=current_time,
-                        updated_at=current_time,
+                    created = await DictType.create(
+                        type_name=payload["type_name"],
+                        type_code=payload["type_code"],
+                        description=payload.get("description", ""),
+                        created_at=datetime.now(),
+                        updated_at=datetime.now(),
                     )
-
                     created_data.append(
                         {
                             "index": index,
-                            "id": dict_type.id,
-                            "type_name": dict_type.type_name,
-                            "type_code": dict_type.type_code,
-                            "description": dict_type.description,
+                            "id": created.id,
+                            "type_name": created.type_name,
+                            "type_code": created.type_code,
+                            "description": created.description,
                         }
                     )
-
-                except DoesNotExist:
-                    errors.append(
-                        {
-                            "index": index,
-                            "field": "general",
-                            "code": "CREATION_ERROR",
-                            "message": "创建失败: 资源不存在",
-                        }
-                    )
-                    logger.warning(f"批量创建字典类型失败: 索引 {index} 资源不存在")
                 except IntegrityError as e:
-                    errors.append(
-                        {
-                            "index": index,
-                            "field": "general",
-                            "code": "CREATION_ERROR",
-                            "message": f"创建失败: 数据完整性错误 - {str(e)}",
-                        }
-                    )
-                    logger.warning(f"批量创建字典类型失败: 索引 {index} 数据完整性错误 - {str(e)}")
-                except (ValueError, TypeError) as e:
-                    errors.append(
-                        {
-                            "index": index,
-                            "field": "general",
-                            "code": "CREATION_ERROR",
-                            "message": f"创建失败: 输入验证错误 - {str(e)}",
-                        }
-                    )
-                    logger.warning(f"批量创建字典类型失败: 索引 {index} 输入验证错误 - {str(e)}")
-                except Exception as e:
                     errors.append(
                         {"index": index, "field": "general", "code": "CREATION_ERROR", "message": f"创建失败: {str(e)}"}
                     )
-                    logger.error(
-                        f"批量创建字典类型失败: 索引 {index} 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True
+                except (ValueError, TypeError) as e:
+                    errors.append(
+                        {"index": index, "field": "general", "code": "CREATION_ERROR", "message": f"创建失败: {str(e)}"}
+                    )
+                except Exception as e:
+                    errors.append(
+                        {"index": index, "field": "general", "code": "CREATION_ERROR", "message": f"创建失败: {str(e)}"}
                     )
 
             result = {
@@ -293,48 +218,34 @@ async def batch_create_dict_types(
                 "created_data": created_data,
                 "errors": errors,
             }
-
             if errors:
                 return formatter.validation_error(
-                    message=f"批量创建完成，成功: {len(created_data)}，失败: {len(errors)}", details=result
+                    message=f"批量创建完成，成功: {len(created_data)}，失败: {len(errors)}",
+                    details=[
+                        APIv2ErrorDetail(
+                            field="batch", code="PARTIAL_SUCCESS", message="批量创建存在失败项", value=result
+                        )
+                    ],
                 )
-            else:
-                return formatter.success(data=result, message=f"批量创建成功，共创建 {len(created_data)} 个字典类型")
-
-    except DoesNotExist:
-        logger.warning("批量创建字典类型失败: 资源不存在")
-        return formatter.not_found(message="批量创建字典类型失败: 请求的资源不存在")
-    except IntegrityError as e:
-        logger.warning(f"批量创建字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"批量创建字典类型失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"批量创建字典类型失败: 输入验证错误 - {str(e)}")
-        return formatter.bad_request(message=f"批量创建字典类型失败: {str(e)}")
+            return formatter.success(data=result, message=f"批量创建成功，共创建 {len(created_data)} 个字典类型")
     except Exception as e:
         logger.error(f"批量创建字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="批量创建字典类型失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="批量创建字典类型时发生系统错误")
 
 
 @router.put("/batch", summary="批量更新字典类型")
 async def batch_update_dict_types(
     request: Request,
     updates: List[Dict[str, Any]] = Body(..., description="更新数据列表，每项必须包含id字段"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
-    """批量更新字典类型
-
-    支持一次性更新多个字典类型。
-    """
     formatter = ResponseFormatterV2(request)
-
     try:
         async with in_transaction("default"):
             updated_data = []
             errors = []
-
             for index, update_info in enumerate(updates):
                 try:
-                    # 验证必需的id字段
                     if "id" not in update_info or update_info["id"] is None:
                         errors.append(
                             {
@@ -345,9 +256,7 @@ async def batch_update_dict_types(
                             }
                         )
                         continue
-
-                    dict_type_id = update_info["id"]
-                    dict_type = await DictType.get_or_none(id=dict_type_id)
+                    dict_type = await DictType.get_or_none(id=update_info["id"])
                     if not dict_type:
                         errors.append(
                             {
@@ -355,15 +264,13 @@ async def batch_update_dict_types(
                                 "field": "id",
                                 "code": "NOT_FOUND",
                                 "message": "字典类型不存在",
-                                "value": dict_type_id,
+                                "value": update_info["id"],
                             }
                         )
                         continue
-
-                    # 如果更新字典类型编码，检查是否与其他类型冲突
                     if "type_code" in update_info and update_info["type_code"] != dict_type.type_code:
-                        existing_dict_type = await DictType.get_or_none(type_code=update_info["type_code"])
-                        if existing_dict_type and existing_dict_type.id != dict_type_id:
+                        existing = await DictType.get_or_none(type_code=update_info["type_code"])
+                        if existing and existing.id != dict_type.id:
                             errors.append(
                                 {
                                     "index": index,
@@ -374,8 +281,6 @@ async def batch_update_dict_types(
                                 }
                             )
                             continue
-
-                    # 构建更新数据
                     update_data = {}
                     if "type_name" in update_info:
                         update_data["type_name"] = update_info["type_name"]
@@ -383,12 +288,9 @@ async def batch_update_dict_types(
                         update_data["type_code"] = update_info["type_code"]
                     if "description" in update_info:
                         update_data["description"] = update_info["description"]
-
-                    # 执行更新
                     if update_data:
                         await dict_type.update_from_dict(update_data)
                         await dict_type.save()
-
                     updated_data.append(
                         {
                             "index": index,
@@ -398,258 +300,101 @@ async def batch_update_dict_types(
                             "description": dict_type.description,
                         }
                     )
-
-                except DoesNotExist:
-                    errors.append(
-                        {"index": index, "field": "general", "code": "UPDATE_ERROR", "message": "更新失败: 资源不存在"}
-                    )
-                    logger.warning(f"批量更新字典类型失败: 索引 {index} 资源不存在")
-                except IntegrityError as e:
-                    errors.append(
-                        {
-                            "index": index,
-                            "field": "general",
-                            "code": "UPDATE_ERROR",
-                            "message": f"更新失败: 数据完整性错误 - {str(e)}",
-                        }
-                    )
-                    logger.warning(f"批量更新字典类型失败: 索引 {index} 数据完整性错误 - {str(e)}")
-                except (ValueError, TypeError) as e:
-                    errors.append(
-                        {
-                            "index": index,
-                            "field": "general",
-                            "code": "UPDATE_ERROR",
-                            "message": f"更新失败: 输入验证错误 - {str(e)}",
-                        }
-                    )
-                    logger.warning(f"批量更新字典类型失败: 索引 {index} 输入验证错误 - {str(e)}")
                 except Exception as e:
                     errors.append(
                         {"index": index, "field": "general", "code": "UPDATE_ERROR", "message": f"更新失败: {str(e)}"}
                     )
-                    logger.error(
-                        f"批量更新字典类型失败: 索引 {index} 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True
-                    )
-
             result = {
                 "updated_count": len(updated_data),
                 "error_count": len(errors),
                 "updated_data": updated_data,
                 "errors": errors,
             }
-
             if errors:
                 return formatter.validation_error(
-                    message=f"批量更新完成，成功: {len(updated_data)}，失败: {len(errors)}", details=result
+                    message=f"批量更新完成，成功: {len(updated_data)}，失败: {len(errors)}",
+                    details=[
+                        APIv2ErrorDetail(
+                            field="batch", code="PARTIAL_SUCCESS", message="批量更新存在失败项", value=result
+                        )
+                    ],
                 )
-            else:
-                return formatter.success(data=result, message=f"批量更新成功，共更新 {len(updated_data)} 个字典类型")
-
-    except DoesNotExist:
-        logger.warning("批量更新字典类型失败: 资源不存在")
-        return formatter.not_found(message="批量更新字典类型失败: 请求的资源不存在")
-    except IntegrityError as e:
-        logger.warning(f"批量更新字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"批量更新字典类型失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"批量更新字典类型失败: 输入验证错误 - {str(e)}")
-        return formatter.bad_request(message=f"批量更新字典类型失败: {str(e)}")
+            return formatter.success(data=result, message=f"批量更新成功，共更新 {len(updated_data)} 个字典类型")
     except Exception as e:
         logger.error(f"批量更新字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="批量更新字典类型失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="批量更新字典类型时发生系统错误")
 
 
 @router.delete("/batch", summary="批量删除字典类型")
 @require_batch_delete_permission("dict_type")
 async def batch_delete_dict_types(
-    request: Request, batch_request: SysDictTypeBatchDelete, current_user: User = DependAuth
+    request: Request, batch_request: SysDictTypeBatchDelete, current_user: User = DependAuthPermission
 ):
-    """批量删除字典类型
-
-    支持一次性删除多个字典类型，会检查关联的字典数据。
-
-    请求格式:
-    {
-        "ids": [1, 2, 3, 4, 5]
-    }
-
-    响应格式符合V2 API规范，包含详细的删除结果和失败信息。
-    """
     formatter = ResponseFormatterV2(request)
-
     try:
-        # Pydantic已经处理了基本验证，直接获取ID列表
-        ids = batch_request.ids
+        from app.services.batch_delete_service import dict_type_batch_delete_service
 
-        # 额外的业务验证
+        ids = batch_request.ids
         if len(ids) == 0:
             return formatter.validation_error(
                 message="ID列表不能为空",
-                details=[APIv2ErrorDetail(field="ids", code="EMPTY_ID_LIST", message="ID列表不能为空", value=ids)],
+                details=[APIv2ErrorDetail(field="ids", code="EMPTY_LIST", message="ID列表不能为空", value=ids)],
             )
 
         async with in_transaction("default"):
-            deleted_count = 0
-            failed_items = []
-            skipped_items = []
-
-            for dict_type_id in ids:
-                try:
-                    dict_type = await DictType.get_or_none(id=dict_type_id)
-                    if not dict_type:
-                        failed_items.append({"id": dict_type_id, "reason": "字典类型不存在"})
-                        continue
-
-                    # 检查是否有关联的字典数据
-                    from app.models.system import SysDictData as DictData
-
-                    data_count = await DictData.filter(dict_type_id=dict_type_id).count()
-                    if data_count > 0:
-                        skipped_items.append(
-                            {"id": dict_type_id, "reason": f"该字典类型下有 {data_count} 条字典数据，无法删除"}
-                        )
-                        continue
-
-                    # 执行删除
-                    await dict_type.delete()
-                    deleted_count += 1
-
-                except DoesNotExist:
-                    failed_items.append({"id": dict_type_id, "reason": "删除失败: 资源不存在"})
-                    logger.warning(f"批量删除字典类型失败: ID {dict_type_id} 资源不存在")
-                except IntegrityError as e:
-                    failed_items.append({"id": dict_type_id, "reason": f"删除失败: 数据完整性错误 - {str(e)}"})
-                    logger.warning(f"批量删除字典类型失败: ID {dict_type_id} 数据完整性错误 - {str(e)}")
-                except (ValueError, TypeError) as e:
-                    failed_items.append({"id": dict_type_id, "reason": f"删除失败: 输入验证错误 - {str(e)}"})
-                    logger.warning(f"批量删除字典类型失败: ID {dict_type_id} 输入验证错误 - {str(e)}")
-                except Exception as e:
-                    failed_items.append({"id": dict_type_id, "reason": f"删除失败: {str(e)}"})
-                    logger.error(
-                        f"批量删除字典类型失败: ID {dict_type_id} 未预期的错误 - {type(e).__name__}: {str(e)}",
-                        exc_info=True,
-                    )
-
-            # 构建响应数据，符合V2 API规范
-            failed_item_objects = [BatchDeleteFailedItem(id=item["id"], reason=item["reason"]) for item in failed_items]
-            skipped_item_objects = [
-                BatchDeleteSkippedItem(id=item["id"], reason=item["reason"]) for item in skipped_items
-            ]
-
-            result_data = BatchDeleteResult(
-                deleted_count=deleted_count, failed_items=failed_item_objects, skipped_items=skipped_item_objects
-            )
-
-            # 根据结果确定响应类型
-            total_requested = len(ids)
-            total_processed = deleted_count + len(failed_items) + len(skipped_items)
-
-            if deleted_count == total_requested:
-                # 全部成功
-                return formatter.success(
-                    data=result_data.model_dump(),
-                    message=f"批量删除成功，共删除 {deleted_count} 个字典类型",
-                    resource_type="dict_types",
-                )
-            elif deleted_count > 0:
-                # 部分成功
-                return formatter.success(
-                    data=result_data.model_dump(),
-                    message=f"批量删除部分成功，成功删除 {deleted_count} 个，失败 {len(failed_items)} 个，跳过 {len(skipped_items)} 个",
-                    code=207,  # Multi-Status
-                    resource_type="dict_types",
-                )
+            result = await dict_type_batch_delete_service.batch_delete(ids=ids)
+            if result.failed_count == 0:
+                message = f"成功删除 {result.deleted_count} 个字典类型"
+            elif result.deleted_count == 0:
+                failed_reasons = [item.reason for item in result.failed]
+                message = f"删除失败：{'; '.join(failed_reasons)}"
             else:
-                # 全部失败
-                return formatter.validation_error(
-                    message="批量删除失败，没有字典类型被删除",
-                    details=[
-                        APIv2ErrorDetail(
-                            field="batch_operation",
-                            code="BATCH_DELETE_FAILED",
-                            message=f"删除失败 {len(failed_items)} 个，跳过 {len(skipped_items)} 个",
-                            value=result_data.model_dump(),
-                        )
-                    ],
-                )
-
-    except DoesNotExist:
-        logger.warning("批量删除字典类型失败: 资源不存在")
-        return formatter.not_found(message="批量删除字典类型失败: 请求的资源不存在")
-    except IntegrityError as e:
-        logger.warning(f"批量删除字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"批量删除字典类型失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"批量删除字典类型失败: 输入验证错误 - {str(e)}")
-        return formatter.bad_request(message=f"批量删除字典类型失败: {str(e)}")
+                failed_details = [f"{item.name or item.id}：{item.reason}" for item in result.failed]
+                message = f"批量删除完成：成功删除 {result.deleted_count} 个，失败 {result.failed_count} 个字典类型。失败原因：{'; '.join(failed_details)}"
+            return formatter.success(data=result.model_dump(), message=message, resource_type="dict_types")
     except Exception as e:
         logger.error(f"批量删除字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="批量删除字典类型失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="批量删除字典类型时发生系统错误")
 
 
-# ============================================================================
-# 单个资源操作路由 (Individual Resource Routes) - 必须在批量操作路由之后定义
-# ============================================================================
-
-
-@router.get("/{dict_type_id}", summary="获取字典类型详情", dependencies=[DependAuth])
-async def get_dict_type(dict_type_id: int, request: Request, current_user: User = DependAuth):
-    """获取字典类型详情"""
+@router.get("/{dict_type_id}", summary="获取字典类型详情", dependencies=[DependAuthPermission])
+async def get_dict_type(dict_type_id: int, request: Request, current_user: User = DependAuthPermission):
     formatter = ResponseFormatterV2(request)
-
     try:
         dict_type = await DictType.get_or_none(id=dict_type_id)
         if not dict_type:
-            return formatter.not_found("字典类型不存在", "dict_type")
-
-        dict_type_data = {
-            "id": dict_type.id,
-            "type_name": dict_type.type_name,
-            "type_code": dict_type.type_code,
-            "description": dict_type.description,
-            "created_at": dict_type.created_at.isoformat() if dict_type.created_at else None,
-            "updated_at": dict_type.updated_at.isoformat() if dict_type.updated_at else None,
-        }
-
+            return formatter.not_found(message="字典类型不存在")
         return formatter.success(
-            data=dict_type_data,
+            data={
+                "id": dict_type.id,
+                "type_name": dict_type.type_name,
+                "type_code": dict_type.type_code,
+                "description": dict_type.description,
+                "created_at": dict_type.created_at.isoformat() if dict_type.created_at else None,
+                "updated_at": dict_type.updated_at.isoformat() if dict_type.updated_at else None,
+            },
             message="获取字典类型详情成功",
             resource_id=str(dict_type_id),
             resource_type="dict_types",
         )
-
-    except DoesNotExist:
-        logger.warning(f"获取字典类型详情失败: 字典类型不存在 (id={dict_type_id})")
-        return formatter.not_found(message="获取字典类型详情失败: 字典类型不存在")
-    except IntegrityError as e:
-        logger.warning(f"获取字典类型详情失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"获取字典类型详情失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"获取字典类型详情失败: 输入验证错误 - {str(e)}")
-        return formatter.bad_request(message=f"获取字典类型详情失败: {str(e)}")
     except Exception as e:
         logger.error(f"获取字典类型详情失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="获取字典类型详情失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="获取字典类型详情时发生系统错误")
 
 
 @router.put("/{dict_type_id}", summary="更新字典类型")
 async def update_dict_type(
-    request: Request, dict_type_id: int, dict_type_data: SysDictTypeUpdate, current_user: User = DependAuth
+    request: Request, dict_type_id: int, dict_type_data: SysDictTypeUpdate, current_user: User = DependAuthPermission
 ):
-    """更新字典类型"""
     formatter = ResponseFormatterV2(request)
-
     try:
         async with in_transaction("default"):
-            existing_dict_type = await DictType.get_or_none(id=dict_type_id)
-            if not existing_dict_type:
-                return formatter.not_found("字典类型不存在", "dict_type")
-
-            # 如果更新字典类型代码，检查是否与其他字典类型冲突
-            if dict_type_data.type_code and dict_type_data.type_code != existing_dict_type.type_code:
-                conflicting_dict_type = await DictType.get_or_none(type_code=dict_type_data.type_code)
-                if conflicting_dict_type and conflicting_dict_type.id != dict_type_id:
+            existing = await DictType.get_or_none(id=dict_type_id)
+            if not existing:
+                return formatter.not_found(message="字典类型不存在")
+            if dict_type_data.type_code and dict_type_data.type_code != existing.type_code:
+                conflict = await DictType.get_or_none(type_code=dict_type_data.type_code)
+                if conflict and conflict.id != dict_type_id:
                     return formatter.validation_error(
                         message="字典类型编码已存在",
                         details=[
@@ -661,8 +406,6 @@ async def update_dict_type(
                             )
                         ],
                     )
-
-            # 更新字典类型
             update_data = {}
             if dict_type_data.type_name is not None:
                 update_data["type_name"] = dict_type_data.type_name
@@ -670,61 +413,42 @@ async def update_dict_type(
                 update_data["type_code"] = dict_type_data.type_code
             if dict_type_data.description is not None:
                 update_data["description"] = dict_type_data.description
-
             if update_data:
-                await existing_dict_type.update_from_dict(update_data)
-                await existing_dict_type.save()
-
-            dict_type_data = {
-                "id": existing_dict_type.id,
-                "type_name": existing_dict_type.type_name,
-                "type_code": existing_dict_type.type_code,
-                "description": existing_dict_type.description,
-                "created_at": existing_dict_type.created_at.isoformat() if existing_dict_type.created_at else None,
-                "updated_at": existing_dict_type.updated_at.isoformat() if existing_dict_type.updated_at else None,
-            }
-
+                await existing.update_from_dict(update_data)
+                await existing.save()
             return formatter.success(
-                data=dict_type_data,
+                data={
+                    "id": existing.id,
+                    "type_name": existing.type_name,
+                    "type_code": existing.type_code,
+                    "description": existing.description,
+                    "created_at": existing.created_at.isoformat() if existing.created_at else None,
+                    "updated_at": existing.updated_at.isoformat() if existing.updated_at else None,
+                },
                 message="字典类型更新成功",
                 resource_id=str(dict_type_id),
                 resource_type="dict_types",
             )
-
-    except DoesNotExist:
-        logger.warning(f"更新字典类型失败: 字典类型不存在 (id={dict_type_id})")
-        return formatter.not_found(message="更新字典类型失败: 字典类型不存在")
     except IntegrityError as e:
-        logger.warning(f"更新字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"更新字典类型失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"更新字典类型失败: 输入验证错误 - {str(e)}")
         return formatter.bad_request(message=f"更新字典类型失败: {str(e)}")
     except Exception as e:
         logger.error(f"更新字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="更新字典类型失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="更新字典类型时发生系统错误")
 
 
 @router.patch("/{dict_type_id}", summary="部分更新字典类型")
 async def patch_dict_type(
-    request: Request, dict_type_id: int, dict_type_data: SysDictTypePatch, current_user: User = DependAuth
+    request: Request, dict_type_id: int, dict_type_data: SysDictTypePatch, current_user: User = DependAuthPermission
 ):
-    """部分更新字典类型（PATCH方法）
-
-    只更新提供的字段，未提供的字段保持不变。
-    """
     formatter = ResponseFormatterV2(request)
-
     try:
         async with in_transaction("default"):
-            existing_dict_type = await DictType.get_or_none(id=dict_type_id)
-            if not existing_dict_type:
-                return formatter.not_found("字典类型不存在", "dict_type")
-
-            # 如果更新字典类型代码，检查是否与其他字典类型冲突
-            if dict_type_data.type_code and dict_type_data.type_code != existing_dict_type.type_code:
-                conflicting_dict_type = await DictType.get_or_none(type_code=dict_type_data.type_code)
-                if conflicting_dict_type and conflicting_dict_type.id != dict_type_id:
+            existing = await DictType.get_or_none(id=dict_type_id)
+            if not existing:
+                return formatter.not_found(message="字典类型不存在")
+            if dict_type_data.type_code and dict_type_data.type_code != existing.type_code:
+                conflict = await DictType.get_or_none(type_code=dict_type_data.type_code)
+                if conflict and conflict.id != dict_type_id:
                     return formatter.validation_error(
                         message="字典类型编码已存在",
                         details=[
@@ -736,8 +460,6 @@ async def patch_dict_type(
                             )
                         ],
                     )
-
-            # 构建更新数据（只包含提供的字段）
             update_data = {}
             if dict_type_data.type_name is not None:
                 update_data["type_name"] = dict_type_data.type_name
@@ -745,8 +467,6 @@ async def patch_dict_type(
                 update_data["type_code"] = dict_type_data.type_code
             if dict_type_data.description is not None:
                 update_data["description"] = dict_type_data.description
-
-            # 如果没有提供任何更新字段，返回错误
             if not update_data:
                 return formatter.validation_error(
                     message="至少需要提供一个要更新的字段",
@@ -756,53 +476,36 @@ async def patch_dict_type(
                         )
                     ],
                 )
-
-            # 执行更新
-            await existing_dict_type.update_from_dict(update_data)
-            await existing_dict_type.save()
-
-            dict_type_data = {
-                "id": existing_dict_type.id,
-                "type_name": existing_dict_type.type_name,
-                "type_code": existing_dict_type.type_code,
-                "description": existing_dict_type.description,
-                "created_at": existing_dict_type.created_at.isoformat() if existing_dict_type.created_at else None,
-                "updated_at": existing_dict_type.updated_at.isoformat() if existing_dict_type.updated_at else None,
-            }
-
+            await existing.update_from_dict(update_data)
+            await existing.save()
             return formatter.success(
-                data=dict_type_data,
+                data={
+                    "id": existing.id,
+                    "type_name": existing.type_name,
+                    "type_code": existing.type_code,
+                    "description": existing.description,
+                    "created_at": existing.created_at.isoformat() if existing.created_at else None,
+                    "updated_at": existing.updated_at.isoformat() if existing.updated_at else None,
+                },
                 message="字典类型部分更新成功",
                 resource_id=str(dict_type_id),
                 resource_type="dict_types",
             )
-
-    except DoesNotExist:
-        logger.warning(f"部分更新字典类型失败: 字典类型不存在 (id={dict_type_id})")
-        return formatter.not_found(message="部分更新字典类型失败: 字典类型不存在")
     except IntegrityError as e:
-        logger.warning(f"部分更新字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"部分更新字典类型失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"部分更新字典类型失败: 输入验证错误 - {str(e)}")
         return formatter.bad_request(message=f"部分更新字典类型失败: {str(e)}")
     except Exception as e:
         logger.error(f"部分更新字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="部分更新字典类型失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="部分更新字典类型时发生系统错误")
 
 
-@router.delete("/{dict_type_id}", summary="删除字典类型", dependencies=[DependAuth])
-async def delete_dict_type(dict_type_id: int, request: Request, current_user: User = DependAuth):
-    """删除字典类型"""
+@router.delete("/{dict_type_id}", summary="删除字典类型", dependencies=[DependAuthPermission])
+async def delete_dict_type(dict_type_id: int, request: Request, current_user: User = DependAuthPermission):
     formatter = ResponseFormatterV2(request)
-
     try:
         async with in_transaction("default"):
             dict_type = await DictType.get_or_none(id=dict_type_id)
             if not dict_type:
-                return formatter.not_found(message="删除字典类型失败: 字典类型不存在")
-
-            # 检查是否有关联的字典数据
+                return formatter.not_found(message="字典类型不存在")
             from app.models.system import SysDictData as DictData
 
             data_count = await DictData.filter(dict_type_id=dict_type_id).count()
@@ -818,20 +521,10 @@ async def delete_dict_type(dict_type_id: int, request: Request, current_user: Us
                         )
                     ],
                 )
-
             await dict_type.delete()
-
             return formatter.success(message="字典类型删除成功", code=204)
-
-    except DoesNotExist:
-        logger.warning(f"删除字典类型失败: 字典类型不存在 (id={dict_type_id})")
-        return formatter.not_found(message="删除字典类型失败: 字典类型不存在")
     except IntegrityError as e:
-        logger.warning(f"删除字典类型失败: 数据完整性错误 - {str(e)}")
-        return formatter.bad_request(message=f"删除字典类型失败: 数据冲突 - {str(e)}")
-    except (ValueError, TypeError) as e:
-        logger.warning(f"删除字典类型失败: 输入验证错误 - {str(e)}")
         return formatter.bad_request(message=f"删除字典类型失败: {str(e)}")
     except Exception as e:
         logger.error(f"删除字典类型失败: 未预期的错误 - {type(e).__name__}: {str(e)}", exc_info=True)
-        return formatter.internal_error(message="删除字典类型失败: 系统错误，请稍后重试")
+        return formatter.internal_error(message="删除字典类型时发生系统错误")

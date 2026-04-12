@@ -185,8 +185,10 @@ export function useDeviceData() {
         ? res.data
         : res?.data?.items || [];
       eventList.value = Array.isArray(dataItems) ? dataItems : [];
+      // 使用类型断言处理响应格式
+      const responseData = res as any;
       eventPagination.value.itemCount =
-        res?.total || res?.meta?.total || res?.data?.total || eventList.value.length || 0;
+        responseData?.total || responseData?.meta?.total || responseData?.data?.total || eventList.value.length || 0;
     } catch (error) {
       console.error("获取报警历史失败:", error);
       eventList.value = [];
@@ -340,6 +342,20 @@ export function useDeviceData() {
     } catch (error) {
       console.warn("获取设备类型失败，使用默认选项:", error);
     }
+  };
+
+  const handleViewDeviceData = (device) => {
+    if (!device?.id) return;
+    router.push({
+      path: `/device-monitor/monitor`,
+      query: {
+        device_id: String(device.id),
+        device_code: device.device_code,
+        device_name: device.device_name,
+        device_type: device.device_type,
+        from: "device-baseinfo",
+      },
+    });
   };
 
   const handleViewRepairRecords = (device) => {
@@ -620,6 +636,7 @@ export function useDeviceData() {
     getDeviceTypeIcon,
     getDeviceTypeColorTheme,
     handleContactAdmin,
+    handleViewDeviceData,
     handleViewRepairRecords,
     handleEventPageChange,
   };

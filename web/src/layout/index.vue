@@ -11,11 +11,11 @@
       <SideBar />
     </n-layout-sider>
 
-    <article flex-col flex-1>
+    <article flex-col flex-1 style="position: relative; z-index: 10;">
       <header
         class="header-with-shadow flex items-center border-b bg-white px-15 bc-eee"
         dark="bg-dark border-0"
-        :style="`height: ${header.height}px`"
+        :style="`height: ${header.height}px; position: relative; z-index: 100;`"
       >
         <AppHeader />
       </header>
@@ -115,7 +115,8 @@ watchEffect(() => {
   /* 确保主内容区域不会超出视口 */
   width: calc(100vw - 220px);
   max-width: calc(100vw - 220px);
-  overflow: hidden;
+  /* 允许 header 的下拉内容溢出显示 */
+  overflow: visible;
 }
 
 /* 当侧边栏折叠时调整边距 */
@@ -176,7 +177,8 @@ watchEffect(() => {
   /* 确保header不会超出容器 */
   width: 100%;
   max-width: 100%;
-  overflow: hidden;
+  /* 允许搜索建议面板等下拉内容溢出显示 */
+  overflow: visible;
   box-sizing: border-box;
   /* 添加header过渡动画 - 与布局同步 */
   transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -195,6 +197,8 @@ watchEffect(() => {
   max-width: calc(100vw - 220px);
   /* 添加平滑过渡动画 - 与其他元素同步 */
   transition: max-width 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  /* 确保主内容区域不会遮挡 header 的下拉面板 */
+  z-index: 1;
 }
 
 /* 当侧边栏折叠时调整主内容区域最大宽度 */

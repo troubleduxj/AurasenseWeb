@@ -273,6 +273,9 @@ onUnmounted(() => {
   position: relative;
   width: 300px;
   max-width: 100%;
+  /* 创建新的层叠上下文，确保下拉面板显示在上层 */
+  z-index: 100;
+  isolation: isolate;
 }
 
 .search-input {
@@ -319,7 +322,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-color, #e0e0e0);
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
+  z-index: 9999; /* 提高 z-index 确保在最上层 */
   max-height: 300px;
   overflow-y: auto;
   margin-top: 4px;

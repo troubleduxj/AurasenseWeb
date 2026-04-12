@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request, Query
 from tortoise.expressions import Q
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission, DependAuthPermission as DependAuth
 from app.core.response_formatter_v2 import ResponseFormatterV2
 from app.models.admin import MockData, User
 from app.schemas.mock_data import (
@@ -23,7 +23,7 @@ from app.schemas.mock_data import (
 from app.log import logger
 
 
-router = APIRouter(prefix="/mock-data", tags=["Mock数据管理"])
+router = APIRouter(prefix="/mock-data", tags=["Mock数据管理"], dependencies=[DependAuthPermission])
 formatter = ResponseFormatterV2()
 
 

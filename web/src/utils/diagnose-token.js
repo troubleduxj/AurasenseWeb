@@ -3,7 +3,7 @@
  * 在浏览器控制台运行此脚本来诊断token问题
  */
 
-export function diagnoseToken() {
+export async function diagnoseToken() {
   console.log('=' .repeat(80))
   console.log('Token问题诊断')
   console.log('=' .repeat(80))

@@ -133,8 +133,8 @@ export async function enhancedPermissionCheck(requiredPermission) {
     }
 
     // 检查权限
-    const { usePermissionStore } = await import("@/store");
-    const permissionStore = usePermissionStore();
+    const { useEnhancedPermissionStore } = await import("@/store/modules/permission");
+    const permissionStore = useEnhancedPermissionStore();
 
     if (!permissionStore.apis || permissionStore.apis.length === 0) {
       console.log("⚠️ 权限列表为空");
@@ -203,7 +203,7 @@ export function setupAuthWatcher() {
  */
 export function getAuthFixSuggestions() {
   const token = localStorage.getItem("access_token");
-  const userInfo = localStorage.getItem("userInfo");
+  const userInfo = localStorage.getItem("user_info") || localStorage.getItem("userInfo");
   const permissions = localStorage.getItem("permissions");
 
   const suggestions = [];

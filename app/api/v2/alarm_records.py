@@ -12,13 +12,14 @@ from fastapi import APIRouter, Query, HTTPException, Depends
 from pydantic import BaseModel, Field
 
 from app.models.alarm import AlarmRule, AlarmRecord
+from app.core.dependency import DependAuthPermission
 from app.core.response_formatter_v2 import create_formatter, APIv2ErrorDetail
 from app.core.pagination import get_pagination_params, create_pagination_response
 from app.core.exceptions import AlarmRecordNotFound, AlarmProcessingError, AlarmPermissionDenied
 from tortoise.exceptions import DoesNotExist, IntegrityError
 from app.log import logger
 
-router = APIRouter(tags=["报警记录管理"])
+router = APIRouter(tags=["报警记录管理"], dependencies=[DependAuthPermission])
 
 
 # =====================================================

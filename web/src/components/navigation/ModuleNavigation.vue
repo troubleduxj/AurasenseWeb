@@ -76,7 +76,8 @@ import { useRouter, useRoute } from "vue-router";
 import { NEmpty, NTag, NButton } from "naive-ui";
 import CommonPage from "@/components/page/CommonPage.vue";
 import TheIcon from "@/components/icon/TheIcon.vue";
-import { usePermissionStore, useUserStore } from "@/store";
+import { useUserStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 
 const props = defineProps({
   // 模块配置
@@ -103,7 +104,7 @@ const props = defineProps({
 
 const router = useRouter();
 const route = useRoute();
-const permissionStore = usePermissionStore();
+const permissionStore = useEnhancedPermissionStore();
 const userStore = useUserStore();
 
 // 权限检查方法

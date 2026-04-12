@@ -1,6 +1,10 @@
 /**
  * API v2迁移工具
  * 帮助前端页面从v1 API平滑迁移到v2 API
+ *
+ * 注意：
+ * 当前项目主链路应优先直接使用 v2 API / shared API。
+ * 本文件主要承担历史页面与旧接口标识的兼容适配，不建议继续新增对本迁移层的依赖。
  */
 
 import { requestV2 } from "@/utils/http/v2-interceptors";
@@ -12,7 +16,7 @@ const API_PATH_MAPPING = {
   "GET /auth/user": "GET /api/v2/base/userinfo",
   "GET /auth/userinfo": "GET /api/v2/base/userinfo",
   "GET /auth/user/apis": "GET /api/v2/base/userapi",
-  "GET /auth/user/menus": "GET /api/v2/auth/user/menus",
+  "GET /auth/user/menus": "GET /api/v2/base/usermenu",
   "POST /auth/logout": "POST /api/v2/auth/logout",
   "POST /auth/change-password": "POST /api/v2/auth/change-password",
 
@@ -384,7 +388,7 @@ export class PageApiHelper {
       changePassword: (data) => requestV2.post("/auth/change-password", data),
       logout: () => requestV2.post("/auth/logout"),
       getUserApis: () => requestV2.get("/base/userapi"),
-      getUserMenus: () => requestV2.get("/auth/user/menus"),
+      getUserMenus: () => requestV2.get("/base/usermenu"),
     };
   }
 

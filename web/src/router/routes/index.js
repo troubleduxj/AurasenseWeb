@@ -1,7 +1,6 @@
-import i18n from "~/i18n";
-const { t } = i18n.global;
-
 const Layout = () => import("@/layout/index.vue");
+
+const routeLabel = (key, fallback) => fallback;
 
 export const basicRoutes = [
   {
@@ -10,16 +9,16 @@ export const basicRoutes = [
     meta: { order: 0 },
   },
   {
-    name: t("views.workbench.label_workbench"),
+    name: routeLabel("views.workbench.label_workbench", "工作台"),
     path: "/workbench",
     component: Layout,
     children: [
       {
         path: "",
         component: () => import("@/views/workbench/index.vue"),
-        name: `${t("views.workbench.label_workbench")}Default`,
+        name: `${routeLabel("views.workbench.label_workbench", "工作台")}Default`,
         meta: {
-          title: t("views.workbench.label_workbench"),
+          title: routeLabel("views.workbench.label_workbench", "工作台"),
           icon: "icon-park-outline:workbench",
           affix: true,
         },
@@ -28,16 +27,16 @@ export const basicRoutes = [
     meta: { order: 1 },
   },
   {
-    name: t("views.profile.label_profile"),
+    name: routeLabel("views.profile.label_profile", "个人中心"),
     path: "/profile",
     component: Layout,
     children: [
       {
         path: "",
         component: () => import("@/views/profile/index.vue"),
-        name: `${t("views.profile.label_profile")}Default`,
+        name: `${routeLabel("views.profile.label_profile", "个人中心")}Default`,
         meta: {
-          title: t("views.profile.label_profile"),
+          title: routeLabel("views.profile.label_profile", "个人中心"),
           icon: "user",
           affix: true,
         },

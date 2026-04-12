@@ -11,7 +11,7 @@ from tortoise.exceptions import IntegrityError
 
 from app.models.data_view import DataView, ViewFieldMapping
 from app.models.admin import User
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission as DependAuth
 from app.core.response_formatter_v2 import create_formatter
 from app.services.data_view import data_view_query_engine
 from app.log import logger

@@ -40,10 +40,15 @@ export class PermissionDebugger {
     console.log("📊 权限数据统计:", this.permissionStore.getPermissionStats());
 
     // 菜单权限
+    const routeStats = this.permissionStore.getPermissionStats();
     console.log("🍽️ 菜单权限:", {
       userMenus: this.permissionStore.userMenus,
       menuPermissions: this.permissionStore.menuPermissions,
-      accessRoutes: this.permissionStore.accessRoutes,
+      dynamicRouteState: {
+        isLoadingMenus: this.permissionStore.isLoadingMenus,
+        isLoadingRoutes: this.permissionStore.isLoadingRoutes,
+      },
+      permissionStats: routeStats,
     });
 
     // API权限

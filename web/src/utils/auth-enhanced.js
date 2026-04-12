@@ -9,8 +9,13 @@
 import { safeParseJWTPayload } from "./jwt-decoder-fix";
 
 const TOKEN_KEY = "access_token";
-const USER_INFO_KEY = "userInfo";
+const USER_INFO_KEY = "user_info";
+const LEGACY_USER_INFO_KEY = "userInfo";
 const AUTH_DEBUG_KEY = "auth_debug";
+
+function getStoredUserInfo() {
+  return localStorage.getItem(USER_INFO_KEY) || localStorage.getItem(LEGACY_USER_INFO_KEY);
+}
 
 function isAuthDebugEnabled() {
   return (
@@ -39,6 +44,7 @@ export function setTokenEnhanced(token, userInfo = null) {
     // 保存用户信息
     if (userInfo) {
       localStorage.setItem(USER_INFO_KEY, JSON.stringify(userInfo));
+      localStorage.removeItem(LEGACY_USER_INFO_KEY);
     }
 
     // 保存调试信息
@@ -106,7 +112,7 @@ export function getTokenEnhanced() {
  */
 export function diagnoseAuthState() {
   const token = localStorage.getItem(TOKEN_KEY);
-  const userInfo = localStorage.getItem(USER_INFO_KEY);
+  const userInfo = getStoredUserInfo();
   const debugInfo = localStorage.getItem(AUTH_DEBUG_KEY);
 
   const diagnosis = {
@@ -159,13 +165,14 @@ export function diagnoseAuthState() {
 export function clearAuthStateEnhanced() {
   const beforeState = {
     hasToken: !!localStorage.getItem(TOKEN_KEY),
-    hasUserInfo: !!localStorage.getItem(USER_INFO_KEY),
+    hasUserInfo: !!getStoredUserInfo(),
     hasDebugInfo: !!localStorage.getItem(AUTH_DEBUG_KEY),
     timestamp: new Date().toISOString(),
   };
 
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_INFO_KEY);
+  localStorage.removeItem(LEGACY_USER_INFO_KEY);
   localStorage.removeItem(AUTH_DEBUG_KEY);
 
   console.log("🧹 认证状态已清除", { beforeState });
@@ -234,7 +241,7 @@ export async function autoRefreshToken() {
  */
 export function getUserInfoEnhanced() {
   try {
-    const userInfo = localStorage.getItem(USER_INFO_KEY);
+    const userInfo = getStoredUserInfo();
     return userInfo ? JSON.parse(userInfo) : null;
   } catch (error) {
     console.error("❌ 获取用户信息失败", error);

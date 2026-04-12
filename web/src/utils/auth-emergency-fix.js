@@ -3,7 +3,8 @@
  * 解决用户认证状态丢失和权限检查失败问题
  */
 
-import { useUserStore, usePermissionStore } from "@/store";
+import { useUserStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { getToken, removeToken, setToken } from "@/utils/auth/token";
 import { authApi } from "@/api/system-v2";
 
@@ -14,7 +15,7 @@ export async function emergencyAuthFix() {
   console.log("🚨 开始紧急认证修复...");
 
   const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
 
   // 1. 检查token
   const token = getToken();
@@ -41,11 +42,7 @@ export async function emergencyAuthFix() {
 
   // 4. 检查权限信息
   if (!permissionStore.apis || permissionStore.apis.length === 0) {
-    console.log("⚠️ 权限信息缺失，尝试获取...");
-    const permissionResult = await loadPermissions(permissionStore);
-    if (!permissionResult.success) {
-      return permissionResult;
-    }
+    console.log("ℹ️ 权限信息尚未初始化，等待统一权限引导链路处理");
   }
 
   // 5. 修复权限加载状态
@@ -116,31 +113,6 @@ async function loadUserInfo(userStore) {
 /**
  * 加载权限信息
  */
-async function loadPermissions(permissionStore) {
-  // 检查是否正在登出，如果是则跳过权限加载
-  const userStore = useUserStore();
-  if (userStore.isLoggingOut) {
-    console.log("正在登出，跳过权限加载");
-    return { success: false, reason: "LOGGING_OUT" };
-  }
-
-  try {
-    await permissionStore.getAccessApis();
-    console.log(`✅ 权限信息加载成功: ${permissionStore.apis.length} 个权限`);
-    return { success: true };
-  } catch (error) {
-    console.error("❌ 权限信息加载失败:", error);
-    if (error.response?.status === 401) {
-      return handleUnauthorized();
-    }
-    return {
-      success: false,
-      message: "权限信息加载失败",
-      error: error.message,
-    };
-  }
-}
-
 /**
  * 处理没有token的情况
  */
@@ -196,12 +168,13 @@ function handleUnauthorized() {
  */
 function clearAuthState() {
   const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
 
   // 清除token
   removeToken();
 
   // 清除localStorage中的其他认证信息
+  localStorage.removeItem("user_info");
   localStorage.removeItem("userInfo");
   localStorage.removeItem("permissions");
 
@@ -285,7 +258,7 @@ export async function autoFixAuth() {
  */
 export function getAuthSummary() {
   const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
   const token = getToken();
 
   return {

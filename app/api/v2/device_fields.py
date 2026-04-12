@@ -10,7 +10,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Path, Request
 
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission as DependAuth
 from app.core.response_formatter_v2 import create_formatter
 from app.models.device import DeviceField, DeviceType
 from app.models.admin import User

@@ -113,7 +113,8 @@ function testTokenSetting(collector) {
     );
 
     // 验证用户信息是否正确保存
-    const savedUserInfo = localStorage.getItem("userInfo");
+    const savedUserInfo =
+      localStorage.getItem("user_info") || localStorage.getItem("userInfo");
     const parsedUserInfo = savedUserInfo ? JSON.parse(savedUserInfo) : null;
     collector.addTest(
       "用户信息保存验证",
@@ -235,7 +236,8 @@ function testClearFunction(collector) {
 
     // 验证数据是否被清除
     const afterToken = localStorage.getItem("access_token");
-    const afterUserInfo = localStorage.getItem("userInfo");
+    const afterUserInfo =
+      localStorage.getItem("user_info") || localStorage.getItem("userInfo");
     const afterDebugInfo = localStorage.getItem("auth_debug");
 
     collector.addTest(

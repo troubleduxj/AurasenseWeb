@@ -1,6 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
-
-const Layout = () => import('@/layout/index.vue')
+import Layout from '@/layout/index.vue'
 
 const route: RouteRecordRaw = {
   name: 'Statistics',

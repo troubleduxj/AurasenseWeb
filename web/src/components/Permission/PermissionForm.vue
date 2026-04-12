@@ -23,7 +23,7 @@
 <script setup>
 import { computed, ref } from "vue";
 import { NForm, NAlert } from "naive-ui";
-import { useEnhancedPermissionStore } from "@/store/modules/permission";
+import { usePermission } from "@/composables/usePermission";
 
 /**
  * 权限表单组件
@@ -105,22 +105,14 @@ const props = defineProps({
   },
 });
 
-// 直接使用Store，避免Composable循环导入
-const permissionStore = useEnhancedPermissionStore();
-
-// 定义权限模式
-const PermissionMode = {
-  ALL: "all",
-  ANY: "any",
-  EXACT: "exact",
-};
+const { hasPermission } = usePermission();
 
 // 表单引用
 const formRef = ref(null);
 
 // 权限检查
 const hasAuth = computed(() => {
-  return permissionStore.hasPermission(props.permission, props.permissionMode);
+  return hasPermission(props.permission, props.permissionMode);
 });
 
 // 表单属性

@@ -193,7 +193,7 @@ class RoleManagementService:
                     await self._assign_apis_to_role(role, role_data['api_ids'])
                 
                 # 清理相关用户的权限缓存
-                await self._clear_role_users_cache(role_id)
+                await permission_cache_manager.clear_role_permissions(role_id)
                 
                 logger.info(f"角色更新成功: {role.role_name} (ID: {role_id})")
                 return role
@@ -259,8 +259,8 @@ class RoleManagementService:
             role.updated_at = datetime.now()
             await role.save()
             
-            # 清理相关用户的权限缓存
-            await self._clear_role_users_cache(role_id)
+            # 清理相关缓存
+            await permission_cache_manager.clear_role_permissions(role_id)
             
             logger.info(f"角色状态更新成功: {role.role_name} (ID: {role_id})")
             return True
@@ -341,8 +341,8 @@ class RoleManagementService:
             
             await self._assign_menus_to_role(role, menu_ids)
             
-            # 清理相关用户的权限缓存
-            await self._clear_role_users_cache(role_id)
+            # 清理相关缓存
+            await permission_cache_manager.clear_role_permissions(role_id)
             
             logger.info(f"菜单权限分配成功: role_id={role_id}, menu_count={len(menu_ids)}")
             return True
@@ -363,8 +363,8 @@ class RoleManagementService:
             
             await self._assign_apis_to_role(role, api_ids)
             
-            # 清理相关用户的权限缓存
-            await self._clear_role_users_cache(role_id)
+            # 清理相关缓存
+            await permission_cache_manager.clear_role_permissions(role_id)
             
             logger.info(f"API权限分配成功: role_id={role_id}, api_count={len(api_ids)}")
             return True
@@ -415,9 +415,9 @@ class RoleManagementService:
                 updated_at=datetime.now()
             )
             
-            # 清理相关用户的权限缓存
+            # 清理相关缓存
             for role_id in role_ids:
-                await self._clear_role_users_cache(role_id)
+                await permission_cache_manager.clear_role_permissions(role_id)
             
             logger.info(f"批量更新角色状态成功: updated_count={updated_count}")
             return updated_count

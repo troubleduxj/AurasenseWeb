@@ -1,0 +1,61 @@
+{
+  "endpoints": [
+    {
+      "api_code": "get_api_v2_apis",
+      "api_name": "获取API列表",
+      "api_path": "/api/v2/apis",
+      "http_method": "GET",
+      "description": "获取API列表",
+      "version": "v2",
+      "is_public": false,
+      "is_deprecated": false,
+      "rate_limit": null,
+      "permission_code": "api:list",
+      "group_code": null,
+      "tags": null
+    },
+    {
+      "api_code": "get_api_v2_dict_types",
+      "api_name": "获取字典类型列表",
+      "api_path": "/api/v2/dict-types",
+      "http_method": "GET",
+      "description": "获取字典类型列表",
+      "version": "v2",
+      "is_public": false,
+      "is_deprecated": false,
+      "rate_limit": null,
+      "permission_code": "dict_type:list",
+      "group_code": null,
+      "tags": null
+    },
+    {
+      "api_code": "get_api_v2_dict_data",
+      "api_name": "获取字典数据列表",
+      "api_path": "/api/v2/dict-data",
+      "http_method": "GET",
+      "description": "获取字典数据列表",
+      "version": "v2",
+      "is_public": false,
+      "is_deprecated": false,
+      "rate_limit": null,
+      "permission_code": "dict_data:list",
+      "group_code": null,
+      "tags": null
+    },
+    {
+      "api_code": "get_api_v2_system_params",
+      "api_name": "获取系统参数列表",
+      "api_path": "/api/v2/system-params",
+      "http_method": "GET",
+      "description": "获取系统参数列表",
+      "version": "v2",
+      "is_public": false,
+      "is_deprecated": false,
+      "rate_limit": null,
+      "permission_code": "system_param:list",
+      "group_code": null,
+      "tags": null
+    }
+  ],
+  "last_updated": "2026-03-31T22:48:09.968772"
+}

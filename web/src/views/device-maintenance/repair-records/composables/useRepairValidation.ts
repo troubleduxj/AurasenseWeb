@@ -1,5 +1,6 @@
 import { useMessage } from 'naive-ui'
 import type { RepairRecordData } from './useDataExport'
+import deviceV2Api from '@/api/device-v2'
 
 // ==================== 类型定义 ====================
 
@@ -141,11 +142,8 @@ export function useRepairValidation() {
      */
     checkDeviceNumberExists: async (deviceNumber: string): Promise<boolean> => {
       try {
-        // 动态导入设备API
-        const { default: deviceV2Api } = await import('@/api/device-v2')
-
-        // 使用设备编号查询设备列表
-        const response = await deviceV2Api.list({
+        // 使用设备API查询设备列表
+        const response = await deviceV2Api.devices.list({
           device_code: deviceNumber,
           page: 1,
           page_size: 1,
@@ -178,9 +176,6 @@ export function useRepairValidation() {
      */
     checkDuplicateRepair: async (deviceNumber: string, repairDate: string | number | Date): Promise<boolean> => {
       try {
-        // 动态导入维修记录API
-        const { repairRecordsApi } = await import('@/api/device-v2')
-
         // 格式化日期为YYYY-MM-DD格式
         const dateStr =
           typeof repairDate === 'number'
@@ -188,7 +183,7 @@ export function useRepairValidation() {
             : new Date(repairDate).toISOString().split('T')[0]
 
         // 查询同一设备在同一天的维修记录
-        const response = await repairRecordsApi.list({
+        const response = await deviceV2Api.repairRecords.list({
           device_number: deviceNumber,
           repair_date: dateStr,
           page: 1,

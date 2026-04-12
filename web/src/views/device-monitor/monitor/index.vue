@@ -324,8 +324,9 @@ import {
   type PaginationProps,
   type SelectOption,
 } from "naive-ui";
-import { useRouter } from "vue-router";
-import { useUserStore, usePermissionStore } from "@/store";
+import { useRouter, useRoute } from "vue-router";
+import { useUserStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 
 import PermissionButton from "@/components/common/PermissionButton.vue";
 import CommonPage from "@/components/page/CommonPage.vue";
@@ -411,9 +412,11 @@ const message = useMessage();
 // 路由
 const router = useRouter();
 
+const route = useRoute();
+
 // Store
 const userStore = useUserStore();
-const permissionStore = usePermissionStore();
+const permissionStore = useEnhancedPermissionStore();
 const deviceFieldStore = useDeviceFieldStore();
 
 // 响应式数据
@@ -494,7 +497,17 @@ const deviceTypeOptions = computed(() => {
 
 // 过滤后的设备列表（用于分页计算）
 const filteredAllDevices = computed(() => {
+  const routeDeviceId = String(route.query.device_id || "").trim();
+  const routeDeviceCode = String(route.query.device_code || "").trim();
+
   return allDevices.value.filter((device) => {
+    if (routeDeviceId || routeDeviceCode) {
+      const currentId = String(device.id || "").trim();
+      const currentCode = String(device.device_code || "").trim();
+      const matchById = routeDeviceId && currentId === routeDeviceId;
+      const matchByCode = routeDeviceCode && currentCode === routeDeviceCode;
+      if (!matchById && !matchByCode) return false;
+    }
     if (filterType.value && device.device_type !== filterType.value)
       return false;
     if (
@@ -2016,11 +2029,63 @@ function handleFilterChange() {
   // 筛选条件变化时重置到第一页
   pagination.value.page = 1;
 
+  // 如果是通过设备信息页带参跳转进来的，手动修改筛选时取消单设备路由锁定
+  if (route.query.device_id || route.query.device_code) {
+    router.replace({
+      path: route.path,
+      query: {
+        ...route.query,
+        device_id: undefined,
+        device_code: undefined,
+        device_name: undefined,
+        from: undefined,
+      },
+    });
+  }
+
   // 基于内存数据进行筛选和分页
   applyFilters();
 }
 
 // 监听设备类型变化，重新订阅WebSocket数据
+// 监听路由参数变化，同步到筛选框
+watch(
+  () => route.query,
+  (query) => {
+    const routeDeviceCode = String(query.device_code || "").trim();
+    const routeDeviceName = String(query.device_name || "").trim();
+    const routeDeviceType = String(query.device_type || "").trim();
+
+    if (routeDeviceCode) {
+      filterDeviceCode.value = routeDeviceCode;
+    }
+    if (routeDeviceName) {
+      filterDeviceName.value = routeDeviceName;
+    }
+    if (routeDeviceType) {
+      filterType.value = routeDeviceType;
+    }
+
+    if (!routeDeviceCode && !routeDeviceName) {
+      return;
+    }
+
+    const matchedDevice = allDevices.value.find((device) => {
+      const currentId = String(device.id || "").trim();
+      const currentCode = String(device.device_code || "").trim();
+      return currentId === routeDeviceCode || currentCode === routeDeviceCode;
+    });
+
+    if (matchedDevice?.device_type) {
+      filterType.value = matchedDevice.device_type;
+      return;
+    }
+
+    applyFilters();
+  },
+  { immediate: true }
+);
+
 watch(filterType, async (newType, oldType) => {
   if (newType !== oldType) {
     console.log("设备类型变化:", { from: oldType, to: newType });
@@ -2087,6 +2152,13 @@ function resetFilters() {
   filterDeviceName.value = "";
   searchKeyword.value = "";
   pagination.value.page = 1;
+
+  if (route.query.device_id || route.query.device_code || route.query.device_type) {
+    router.replace({
+      path: route.path,
+      query: {},
+    });
+  }
 
   // 重置后重新应用筛选
   applyFilters();
@@ -2250,6 +2322,28 @@ async function showDeviceDetails(device) {
 
   detailModalVisible.value = true;
 }
+
+watch(
+  () => allDevices.value,
+  () => {
+    const routeDeviceCode = String(route.query.device_code || "").trim();
+    if (!routeDeviceCode) return;
+
+    const matchedDevice = allDevices.value.find((device) => {
+      const currentId = String(device.id || "").trim();
+      const currentCode = String(device.device_code || "").trim();
+      return currentId === routeDeviceCode || currentCode === routeDeviceCode;
+    });
+
+    if (matchedDevice?.device_type && filterType.value !== matchedDevice.device_type) {
+      filterType.value = matchedDevice.device_type;
+      return;
+    }
+
+    applyFilters();
+  },
+  { deep: true }
+);
 
 watch(
   allDevices,

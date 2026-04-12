@@ -15,7 +15,7 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, Request, Query
 from app.services.dynamic_model_service import dynamic_model_service
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuth, DependAuthPermission
 from app.models.admin import User
 from app.core.response_formatter_v2 import create_formatter
 from app.core.exceptions import APIException
@@ -165,7 +165,7 @@ async def get_model_fields_info(
 async def clear_model_cache(
     request: Request,
     model_code: Optional[str] = Query(None, description="模型代码（不传则清除所有缓存）"),
-    current_user: User = DependAuth
+    current_user: User = DependAuthPermission
 ):
     """
     清除模型缓存
@@ -216,7 +216,7 @@ async def clear_model_cache(
 @router.get("/cache/stats", summary="获取缓存统计")
 async def get_cache_stats(
     request: Request,
-    current_user: User = DependAuth
+    current_user: User = DependAuthPermission
 ):
     """
     获取缓存统计信息

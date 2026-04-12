@@ -29,6 +29,7 @@ from .docs import router as docs_router
 from .apis import router as apis_router
 from .api_groups import router as api_groups_router
 from .api_classification import router as api_classification_router
+from .permission_config import router as permission_config_router
 from .audit_logs import router as audit_logs_router
 from .dict_types import router as dict_types_router
 from .dict_data import router as dict_data_router
@@ -37,10 +38,6 @@ from .avatar import router as avatar_router
 from .alarms import router as alarms_router
 from .init_button_permissions import router as init_button_permissions_router
 from .mock_data import router as mock_data_router
-
-# ⭐ 导入元数据管理模块路由（新增）
-from .metadata import router as metadata_router
-from .metadata_sync import router as metadata_sync_router  # 元数据同步路由
 
 # ⭐ 导入动态模型模块路由（Phase 2 新增）
 from .dynamic_models import router as dynamic_models_router
@@ -66,6 +63,7 @@ v2_router.include_router(departments_router, prefix="/departments", tags=["部�
 v2_router.include_router(apis_router, prefix="/apis", tags=["API管理 v2"])
 v2_router.include_router(api_groups_router, prefix="/api-groups", tags=["API分组管理 v2"])
 v2_router.include_router(api_classification_router, prefix="/api-classification", tags=["API分类优化 v2"])
+v2_router.include_router(permission_config_router, tags=["权限配置管理 v2"])
 v2_router.include_router(audit_logs_router, prefix="/audit-logs", tags=["审计日志 v2"])
 v2_router.include_router(dict_types_router, prefix="/dict-types", tags=["字典类型管理 v2"])
 v2_router.include_router(dict_data_router, prefix="/dict-data", tags=["字典数据管理 v2"])
@@ -128,10 +126,6 @@ v2_router.include_router(email_template_router, prefix="/email-templates", tags=
 from .notification_config import router as notification_config_router
 
 v2_router.include_router(notification_config_router, prefix="/notification-configs", tags=["通知发送配置 v2"])
-
-# ⭐ 注册元数据管理模块路由（新增）
-v2_router.include_router(metadata_router, tags=["元数据管理 v2"])
-v2_router.include_router(metadata_sync_router, tags=["元数据同步 v2"])
 
 # ⭐ 注册动态模型模块路由（Phase 2 新增）
 v2_router.include_router(dynamic_models_router, tags=["动态模型 v2"])

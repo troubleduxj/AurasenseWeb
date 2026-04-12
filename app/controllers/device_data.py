@@ -108,19 +108,10 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     codes_str = ", ".join([f"'{code}'" for code in device_codes])
                     where_clause = f"WHERE {tag_col} IN ({codes_str})"
 
-                batch_sql = (
-                    f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` "
-                    f"{where_clause} GROUP BY {tag_col}"
-                )
+                batch_sql = f"SELECT LAST_ROW(*), {tag_col} FROM `{super_table_name}` {where_clause} GROUP BY {tag_col}"
                 logger.debug(f"TDengine实时查询SQL[{tag_col}]: {batch_sql}")
-                raw_result = await tdengine_connector.execute_sql(
-                    batch_sql, target_db=td_database
-                )
-                if not (
-                    isinstance(raw_result, dict)
-                    and "data" in raw_result
-                    and "column_meta" in raw_result
-                ):
+                raw_result = await tdengine_connector.execute_sql(batch_sql, target_db=td_database)
+                if not (isinstance(raw_result, dict) and "data" in raw_result and "column_meta" in raw_result):
                     continue
 
                 columns = [col[0] for col in raw_result["column_meta"]]
@@ -138,9 +129,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     return data_map, tag_col
             except Exception as e:
                 last_error = e
-                logger.warning(
-                    f"TDengine按标签 {tag_col} 查询失败: {str(e)}"
-                )
+                logger.warning(f"TDengine按标签 {tag_col} 查询失败: {str(e)}")
                 continue
         if last_error:
             logger.warning(f"TDengine标签候选查询均失败: {str(last_error)}")
@@ -153,7 +142,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         normalized = str(column_name).strip()
         if normalized.startswith("last_row(") and normalized.endswith(")"):
             normalized = normalized[9:-1]
-        return normalized.strip("`\" ").lower()
+        return normalized.strip('`" ').lower()
 
     @staticmethod
     async def _get_field_mapping_dict(device_type_code: str) -> dict:
@@ -332,7 +321,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             if not device_info:
                 logger.warning(f"❌ 设备编号 {device_code} 不存在，无法查询历史数据")
                 return 0, []
-            
+
             # 准备可能的表名列表，稍后连接数据库时验证
             potential_table_names = [
                 f"device_{device_code}",
@@ -340,11 +329,13 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 f"tb_{device_code.lower()}",
                 f"record_{device_code}",
                 device_code.lower(),
-                device_code
+                device_code,
             ]
             # 默认使用第一个，如果没有找到合适的，将在后续逻辑中处理
             table_name = potential_table_names[0]
-            logger.info(f"✅ 设备信息: device_code={device_code}, device_type={device_info.device_type}, 待验证表名={potential_table_names}")
+            logger.info(
+                f"✅ 设备信息: device_code={device_code}, device_type={device_info.device_type}, 待验证表名={potential_table_names}"
+            )
         else:
             logger.warning("❌ 未提供设备编号，无法查询历史数据")
             return 0, []  # 设备编号是必须的
@@ -352,19 +343,19 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         if start_time:
             # TDengine REST API 最好使用 ISO 8601 格式 (UTC) 以避免时区歧义
             if start_time.tzinfo:
-                 start_time_str = start_time.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+                start_time_str = start_time.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
             else:
-                 # 如果是 naive 时间，保持原样，但在 TDEngine 中可能会被解释为服务器本地时间
-                 start_time_str = start_time.strftime('%Y-%m-%d %H:%M:%S.%f')
-            
+                # 如果是 naive 时间，保持原样，但在 TDEngine 中可能会被解释为服务器本地时间
+                start_time_str = start_time.strftime("%Y-%m-%d %H:%M:%S.%f")
+
             conditions.append(f"ts >= '{start_time_str}'")
             logger.info(f"   时间范围: start_time={start_time_str}")
         if end_time:
             if end_time.tzinfo:
-                 end_time_str = end_time.astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.%fZ')
+                end_time_str = end_time.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
             else:
-                 end_time_str = end_time.strftime('%Y-%m-%d %H:%M:%S.%f')
-            
+                end_time_str = end_time.strftime("%Y-%m-%d %H:%M:%S.%f")
+
             conditions.append(f"ts <= '{end_time_str}'")
             logger.info(f"   时间范围: end_time={end_time_str}")
         if status:
@@ -372,7 +363,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
 
         # 添加 device_code 作为过滤条件 (用于超级表查询)
         if device_code:
-             conditions.append(f"device_code = '{device_code}'")
+            conditions.append(f"device_code = '{device_code}'")
 
         where_clause = " AND ".join(conditions) if conditions else "1=1"
 
@@ -389,7 +380,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         )
         try:
             target_table = None
-            
+
             # 1. 优先尝试从设备类型配置中获取超级表名
             if device_info and device_info.device_type:
                 device_type_obj = await DeviceType.filter(type_code=device_info.device_type).first()
@@ -397,21 +388,26 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     # 使用反引号包裹表名，防止大小写问题
                     target_table = f"`{device_type_obj.tdengine_stable_name}`"
                     logger.info(f"✅ 从设备类型配置获取到超级表: {target_table}")
-            
+
             # 2. 如果没找到配置的超级表，尝试之前的逻辑 (作为回退)
             if not target_table:
                 # 尝试获取超级表 (旧逻辑，可能不准确)
                 try:
                     stables_res = await td_connector.query_data("SHOW STABLES")
-                    if stables_res and stables_res.get('data'):
-                        for stable in stables_res['data']:
+                    if stables_res and stables_res.get("data"):
+                        for stable in stables_res["data"]:
                             # stable[0] 是表名
-                            if isinstance(stable, list) and len(stable) > 0 and isinstance(stable[0], str) and 'meters' in stable[0]:
+                            if (
+                                isinstance(stable, list)
+                                and len(stable) > 0
+                                and isinstance(stable[0], str)
+                                and "meters" in stable[0]
+                            ):
                                 target_table = f"`{stable[0]}`"
                                 break
-                        if not target_table and stables_res['data'] and isinstance(stables_res['data'][0], list):
-                             target_table = f"`{stables_res['data'][0][0]}`"
-                        
+                        if not target_table and stables_res["data"] and isinstance(stables_res["data"][0], list):
+                            target_table = f"`{stables_res['data'][0][0]}`"
+
                         if target_table:
                             logger.info(f"✅ 自动发现超级表: {target_table}")
                 except Exception as e:
@@ -428,35 +424,35 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         logger.info(f"🔍 检查表是否存在: {check_table_sql}")
                         try:
                             table_check_result = await td_connector.query_data(check_table_sql)
-                            if table_check_result and table_check_result.get('data'):
+                            if table_check_result and table_check_result.get("data"):
                                 # 确保找到的表名是正确的
                                 found_table = name
                                 logger.info(f"✅ 找到表: {found_table}")
                                 break
                         except Exception as e:
                             logger.warning(f"⚠️ 检查表 {name} 失败: {e}")
-                    
+
                     if found_table:
                         # 构造查询时，表名必须加反引号，特别是当表名包含连字符时
                         target_table = f"`{found_table}`"
                         # 如果是具体子表，不需要 device_code 过滤条件
                         conditions_sub = [c for c in conditions if not c.startswith("device_code =")]
                         where_clause = " AND ".join(conditions_sub) if conditions_sub else "1=1"
-            
+
             if not target_table:
                 logger.warning(f"❌ 未找到可查询的表 (超级表或子表)")
                 await td_connector.close()
                 return 0, []
-            
+
             table_name = target_table
             logger.info(f"🚀 最终查询表名: {table_name}, 条件: {where_clause}")
-            
+
             # 使用 SELECT * 查询所有字段
             # 对于历史曲线图 (page_size >= 1000)，按时间正序排列，并限制返回数量防止超时
             # 对于表格视图，按时间倒序排列，支持分页
             if page_size >= 1000:
                 # 图表模式：跳过Count查询以提高性能，且限制最大返回数量
-                total_count = 0 
+                total_count = 0
                 # 安全限制：即使是图表模式，也限制最大返回数量（例如 page_size 或 5000）
                 # 这里使用传入的 page_size 作为限制，前端应负责传入合适的大小
                 limit = page_size
@@ -478,26 +474,28 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 # 构建分页查询
                 offset = (page - 1) * page_size
                 limit = page_size
-                query_sql = f"SELECT * FROM {table_name} WHERE {where_clause} ORDER BY ts DESC LIMIT {limit} OFFSET {offset}"
+                query_sql = (
+                    f"SELECT * FROM {table_name} WHERE {where_clause} ORDER BY ts DESC LIMIT {limit} OFFSET {offset}"
+                )
                 logger.info(f"🔍 执行分页查询（表格模式）: {query_sql}")
 
             query_result = await td_connector.query_data(query_sql)
-            
+
             # 处理查询结果
             result_list = []
             if query_result and query_result.get("data"):
                 records = query_result["data"]
                 column_meta = query_result.get("column_meta", [])
-                
+
                 # 从column_meta提取列名
                 if column_meta:
                     column_names = [col[0] for col in column_meta]
                     logger.info(f"✅ 查询到 {len(records)} 条记录，字段: {column_names}")
-                    
+
                     for record in records:
                         record_dict = dict(zip(column_names, record))
                         # 确保ts字段存在
-                        if 'ts' in record_dict:
+                        if "ts" in record_dict:
                             record_dict["data_timestamp"] = record_dict["ts"]
                         result_list.append(record_dict)
                 else:
@@ -562,7 +560,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 status_code=500, detail={"message": "更新实时数据失败", "error": str(e), "error_type": type(e).__name__}
             )
 
-    async def get_device_realtime_data(self, query: DeviceRealtimeQuery, td_connector: Optional[TDengineConnector] = None) -> dict:
+    async def get_device_realtime_data(
+        self, query: DeviceRealtimeQuery, td_connector: Optional[TDengineConnector] = None
+    ) -> dict:
         """
         获取设备实时数据
 
@@ -578,7 +578,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         else:
             return await self._get_device_realtime_data_unpaged(query, td_connector)
 
-    async def _get_device_realtime_data_unpaged(self, query: DeviceRealtimeQuery, td_connector: Optional[TDengineConnector] = None) -> dict:
+    async def _get_device_realtime_data_unpaged(
+        self, query: DeviceRealtimeQuery, td_connector: Optional[TDengineConnector] = None
+    ) -> dict:
         """
         获取设备实时数据（旧版-全量查询）
         """
@@ -627,7 +629,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             # 如果指定了 type_code 且不是 "all"，则按类型过滤
             if query.type_code and query.type_code != "all":
                 device_filter["device_type"] = query.type_code
-            
+
             if query.device_code:
                 device_filter["device_code"] = query.device_code
             elif query.device_codes:
@@ -676,9 +678,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         "page": query.page,
                         "page_size": query.page_size,
                         "type_code": query.type_code,
-                        "error": f"设备类型 {query.type_code} 不存在或未激活"
+                        "error": f"设备类型 {query.type_code} 不存在或未激活",
                     }
-                
+
                 super_table_name = device_type_obj.tdengine_stable_name
                 logger.info(f"使用TDengine超级表: {super_table_name} (设备类型: {query.type_code})")
             else:
@@ -690,7 +692,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             device_data_map = {}
             field_mapping_cache = {}
             field_mapping_cache = {}
-            
+
             if current_page_devices:
                 try:
                     if super_table_name:
@@ -711,13 +713,11 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         logger.info(
                             f"TDengine单类型查询完成: table={super_table_name}, tag_col={used_tag_col}, rows={len(fetched_map)}"
                         )
-                        field_mapping_cache[query.type_code] = await self._get_field_mapping_dict(
-                            query.type_code
-                        )
+                        field_mapping_cache[query.type_code] = await self._get_field_mapping_dict(query.type_code)
                     else:
                         # 多设备类型查询：按设备类型分组
                         logger.info("按设备类型分组查询TDengine数据")
-                        
+
                         # 按设备类型分组
                         devices_by_type = {}
                         for device in current_page_devices:
@@ -725,16 +725,16 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                             if device_type not in devices_by_type:
                                 devices_by_type[device_type] = []
                             devices_by_type[device_type].append(device)
-                        
+
                         # 分别查询每种设备类型
                         for device_type, type_devices in devices_by_type.items():
                             device_type_obj = await DeviceType.filter(type_code=device_type, is_active=True).first()
                             if not device_type_obj:
                                 logger.warning(f"设备类型 {device_type} 不存在或未激活，跳过")
                                 continue
-                            
+
                             type_super_table = device_type_obj.tdengine_stable_name
-                            
+
                             device_codes_for_type = [d.device_code for d in type_devices]
                             tag_col = self._resolve_tdengine_tag_col(device_type_obj)
                             fetched_map, used_tag_col = await self._fetch_tdengine_last_rows(
@@ -748,9 +748,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                             logger.info(
                                 f"TDengine多类型查询完成: type={device_type}, table={type_super_table}, tag_col={used_tag_col}, rows={len(fetched_map)}"
                             )
-                            field_mapping_cache[device_type] = await self._get_field_mapping_dict(
-                                device_type
-                            )
+                            field_mapping_cache[device_type] = await self._get_field_mapping_dict(device_type)
 
                     # 辅助函数：从 TDengine 结果中提取字段值
                     def get_field_value(row_data, field_name):
@@ -760,22 +758,20 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         if last_row_field in row_data:
                             return row_data.get(last_row_field)
                         return None
-                    
+
                     # 处理每个设备的数据
                     for device in current_page_devices:
                         row_data = device_data_map.get(device.device_code)
                         if row_data:
                             # 动态提取所有字段（除了特殊字段）
                             data_fields = {}
-                            field_mapping_dict = field_mapping_cache.get(
-                                device.device_type, {}
-                            )
+                            field_mapping_dict = field_mapping_cache.get(device.device_type, {})
                             # 特殊字段：不需要作为监测数据的字段
-                            special_fields = {'device_code', 'device_name', 'name', 'install_location', 'ts'}
-                            
+                            special_fields = {"device_code", "device_name", "name", "install_location", "ts"}
+
                             for field_name in row_data.keys():
                                 # 处理 last_row() 包装的字段
-                                if field_name.startswith('last_row(') and field_name.endswith(')'):
+                                if field_name.startswith("last_row(") and field_name.endswith(")"):
                                     # 提取字段名（去掉 last_row() 前缀）
                                     actual_field_name = field_name[9:-1]  # 去掉 'last_row(' 和 ')'
                                     if actual_field_name not in special_fields:
@@ -797,14 +793,16 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                                     )
                                     data_fields[mapped_field_name] = val
                                     logger.debug(f"提取字段: {field_name} -> {mapped_field_name} = {val}")
-                            
+
                             # 提取时间戳
                             ts_value = get_field_value(row_data, "ts")
                             ts_formatted = str(ts_value) if ts_value else None
 
                             # 构建设备数据
                             # 优先从TDengine获取device_name，如果没有则使用PostgreSQL中的设备名称
-                            tdengine_device_name = get_field_value(row_data, "device_name") or get_field_value(row_data, "name")
+                            tdengine_device_name = get_field_value(row_data, "device_name") or get_field_value(
+                                row_data, "name"
+                            )
                             device_data = {
                                 "device_code": device.device_code,
                                 "device_name": tdengine_device_name or device.device_name or "",
@@ -817,19 +815,23 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                             realtime_data_list.append(device_data)
                         else:
                             # 没有 TDengine 数据的设备，尝试从 PostgreSQL 获取
-                            latest_pg_data = await DeviceRealTimeData.filter(device_id=device.id).order_by('-data_timestamp').first()
-                            
+                            latest_pg_data = (
+                                await DeviceRealTimeData.filter(device_id=device.id).order_by("-data_timestamp").first()
+                            )
+
                             if latest_pg_data:
                                 metrics = latest_pg_data.metrics or {}
                                 # 对 metrics 中的数值进行四舍五入
                                 for k, v in metrics.items():
                                     metrics[k] = self._round_value(v)
-                                    
+
                                 device_data = {
                                     "device_code": device.device_code,
                                     "device_name": device.device_name or "",
                                     "type_code": device.device_type,
-                                    "ts": latest_pg_data.data_timestamp.isoformat() if latest_pg_data.data_timestamp else None,
+                                    "ts": latest_pg_data.data_timestamp.isoformat()
+                                    if latest_pg_data.data_timestamp
+                                    else None,
                                     "device_status": latest_pg_data.status or "offline",
                                 }
                                 device_data.update(metrics)
@@ -848,21 +850,27 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     for device_in_page in current_page_devices:
                         # 尝试从 PostgreSQL 获取最新数据
                         try:
-                            latest_pg_data = await DeviceRealTimeData.filter(device_id=device_in_page.id).order_by('-data_timestamp').first()
+                            latest_pg_data = (
+                                await DeviceRealTimeData.filter(device_id=device_in_page.id)
+                                .order_by("-data_timestamp")
+                                .first()
+                            )
                         except Exception:
                             latest_pg_data = None
-                            
+
                         if latest_pg_data:
                             metrics = latest_pg_data.metrics or {}
                             # 对 metrics 中的数值进行四舍五入
                             for k, v in metrics.items():
                                 metrics[k] = self._round_value(v)
-                                
+
                             device_data = {
                                 "device_code": device_in_page.device_code,
                                 "device_name": device_in_page.device_name or "",
                                 "type_code": query.type_code,
-                                "ts": latest_pg_data.data_timestamp.isoformat() if latest_pg_data.data_timestamp else None,
+                                "ts": latest_pg_data.data_timestamp.isoformat()
+                                if latest_pg_data.data_timestamp
+                                else None,
                                 "device_status": latest_pg_data.status or "error",
                             }
                             device_data.update(metrics)
@@ -892,7 +900,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 detail={"message": "获取设备实时数据失败", "error": str(e), "error_type": type(e).__name__},
             )
 
-    async def _get_device_realtime_data_paged(self, query: DeviceRealtimeQuery, td_connector: Optional[TDengineConnector] = None) -> dict:
+    async def _get_device_realtime_data_paged(
+        self, query: DeviceRealtimeQuery, td_connector: Optional[TDengineConnector] = None
+    ) -> dict:
         """
         获取设备实时数据（新版-分页优化）
         """
@@ -917,7 +927,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 device_query = DeviceInfo.filter(device_type=query.type_code)
             else:
                 device_query = DeviceInfo.all()
-            
+
             if query.device_code:
                 device_query = device_query.filter(device_code=query.device_code)
             elif query.device_codes:
@@ -954,17 +964,17 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
 
             # 根据设备类型获取对应的TDengine超级表名
             tag_col = "device_code"
-            
+
             device_data_map = {}
             field_mapping_cache = {}
-            
+
             # 如果query.type_code为None，需要按设备类型分组查询
             if query.type_code:
                 # 单一设备类型查询
                 device_type_obj = await DeviceType.filter(type_code=query.type_code, is_active=True).first()
                 if not device_type_obj:
                     raise HTTPException(status_code=404, detail=f"设备类型 {query.type_code} 不存在或未激活")
-                
+
                 super_table_name = device_type_obj.tdengine_stable_name
                 tag_col = self._resolve_tdengine_tag_col(device_type_obj)
                 logger.info(f"使用TDengine超级表: {super_table_name} (设备类型: {query.type_code})")
@@ -979,31 +989,29 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 logger.info(
                     f"PAGED单类型查询完成: table={super_table_name}, tag_col={used_tag_col}, rows={len(fetched_map)}"
                 )
-                field_mapping_cache[query.type_code] = await self._get_field_mapping_dict(
-                    query.type_code
-                )
+                field_mapping_cache[query.type_code] = await self._get_field_mapping_dict(query.type_code)
             else:
                 # 多设备类型查询：按设备类型分组
                 logger.info("查询所有设备类型的实时数据")
                 device_data_map = {}
-                
+
                 # 按设备类型分组设备
                 devices_by_type = {}
                 for device in current_page_devices:
                     if device.device_type not in devices_by_type:
                         devices_by_type[device.device_type] = []
                     devices_by_type[device.device_type].append(device.device_code)
-                
+
                 # 对每个设备类型分别查询TDengine
                 for device_type_code, device_codes_list in devices_by_type.items():
                     device_type_obj = await DeviceType.filter(type_code=device_type_code, is_active=True).first()
                     if not device_type_obj:
                         logger.warning(f"设备类型 {device_type_code} 不存在或未激活，跳过")
                         continue
-                    
+
                     super_table_name = device_type_obj.tdengine_stable_name
                     logger.info(f"查询TDengine超级表: {super_table_name} (设备类型: {device_type_code})")
-                    
+
                     tag_col = self._resolve_tdengine_tag_col(device_type_obj)
                     try:
                         fetched_map, used_tag_col = await self._fetch_tdengine_last_rows(
@@ -1017,9 +1025,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         logger.info(
                             f"PAGED多类型查询完成: type={device_type_code}, table={super_table_name}, tag_col={used_tag_col}, rows={len(fetched_map)}"
                         )
-                        field_mapping_cache[device_type_code] = await self._get_field_mapping_dict(
-                            device_type_code
-                        )
+                        field_mapping_cache[device_type_code] = await self._get_field_mapping_dict(device_type_code)
                     except Exception as e:
                         logger.error(f"查询设备类型 {device_type_code} 的TDengine数据失败: {e}")
                         continue
@@ -1027,7 +1033,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             # 3. 合并数据
             for device in current_page_devices:
                 row_data = device_data_map.get(device.device_code)
-                
+
                 # 检查TDengine数据有效性：有任一监测指标即可
                 is_valid_td_data = self._has_valid_metric_fields(row_data)
 
@@ -1038,14 +1044,12 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
 
                     # 动态提取所有字段（除了特殊字段）
                     data_fields = {}
-                    field_mapping_dict = field_mapping_cache.get(
-                        device.device_type, {}
-                    )
-                    special_fields = {'device_code', 'device_name', 'name', 'install_location', 'ts'}
-                    
+                    field_mapping_dict = field_mapping_cache.get(device.device_type, {})
+                    special_fields = {"device_code", "device_name", "name", "install_location", "ts"}
+
                     for field_name in row_data.keys():
                         # 处理 last_row() 包装的字段
-                        if field_name.startswith('last_row(') and field_name.endswith(')'):
+                        if field_name.startswith("last_row(") and field_name.endswith(")"):
                             # 提取字段名（去掉 last_row() 前缀）
                             actual_field_name = field_name[9:-1]  # 去掉 'last_row(' 和 ')'
                             if actual_field_name not in special_fields:
@@ -1065,10 +1069,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                                 field_name,
                             )
                             data_fields[mapped_field_name] = val
-                    
+
                     ts_value = get_field_value(row_data, "ts")
                     # 从TDengine的device_name标签获取设备名称，如果没有则使用PostgreSQL中的设备名称
-                    tdengine_name = get_field_value(row_data, "device_name") or get_field_value(row_data, "name") or device.device_name or ""
+                    tdengine_name = (
+                        get_field_value(row_data, "device_name")
+                        or get_field_value(row_data, "name")
+                        or device.device_name
+                        or ""
+                    )
 
                     device_data = {
                         "device_code": device.device_code,
@@ -1082,15 +1091,19 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 else:
                     # TDengine中无数据，尝试从 PostgreSQL 获取
                     logger.info(f"TDengine无数据，尝试查询PG: device_id={device.id}, code={device.device_code}")
-                    latest_pg_data = await DeviceRealTimeData.filter(device_id=device.id).order_by('-data_timestamp').first()
-                    logger.info(f"PG查询结果: {latest_pg_data}, metrics={latest_pg_data.metrics if latest_pg_data else 'None'}")
-                    
+                    latest_pg_data = (
+                        await DeviceRealTimeData.filter(device_id=device.id).order_by("-data_timestamp").first()
+                    )
+                    logger.info(
+                        f"PG查询结果: {latest_pg_data}, metrics={latest_pg_data.metrics if latest_pg_data else 'None'}"
+                    )
+
                     if latest_pg_data:
                         metrics = latest_pg_data.metrics or {}
                         # 对 metrics 中的数值进行四舍五入
                         for k, v in metrics.items():
                             metrics[k] = self._round_value(v)
-                            
+
                         device_data = {
                             "device_code": device.device_code,
                             "device_name": device.device_name or "",
@@ -1121,7 +1134,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             logger.error(f"获取设备实时数据失败(分页): {str(e)}", exc_info=True)
             raise HTTPException(status_code=500, detail={"message": "获取设备实时数据失败(分页)", "error": str(e)})
         finally:
-            if 'tdengine_connector' in locals() and tdengine_connector and should_close_connector:
+            if "tdengine_connector" in locals() and tdengine_connector and should_close_connector:
                 await tdengine_connector.close()
 
     async def get_realtime_device_status(self, device_type: str) -> dict:
@@ -1138,10 +1151,14 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         tdengine_connector = None
         try:
             logger.info(f"开始获取设备聚合状态，类型: {device_type}")
-            db_name = "hlzg_db"
+            from app.settings import settings
+
+            db_name = settings.TDENGINE_DATABASE
 
             # 从数据字典获取表名
-            dict_entry = await SysDictData.filter(dict_type__type_code='welding_indicator_mapping', data_label='实时状态统计').first()
+            dict_entry = await SysDictData.filter(
+                dict_type__type_code="welding_indicator_mapping", data_label="实时状态统计"
+            ).first()
             if not dict_entry:
                 logger.error("未找到数据字典中'焊机统计指标对照'类型下'实时状态统计'的配置。")
                 return {
@@ -1180,16 +1197,20 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             logger.debug(f"TDengine返回的原始结果: {result}")
 
             # last_row(*) 返回的数据结构需要解析
-            logger.info(f"检查TDengine结果: result存在={bool(result)}, data存在={bool(result and result.get('data'))}, column_meta存在={bool(result and result.get('column_meta'))}")
+            logger.info(
+                f"检查TDengine结果: result存在={bool(result)}, data存在={bool(result and result.get('data'))}, column_meta存在={bool(result and result.get('column_meta'))}"
+            )
             logger.info(f"result类型: {type(result)}, result内容: {result}")
-            
+
             # 详细检查每个条件
             result_exists = bool(result)
-            data_exists = bool(result and result.get('data'))
-            column_meta_exists = bool(result and result.get('column_meta'))
-            
-            logger.info(f"条件检查详情: result_exists={result_exists}, data_exists={data_exists}, column_meta_exists={column_meta_exists}")
-            
+            data_exists = bool(result and result.get("data"))
+            column_meta_exists = bool(result and result.get("column_meta"))
+
+            logger.info(
+                f"条件检查详情: result_exists={result_exists}, data_exists={data_exists}, column_meta_exists={column_meta_exists}"
+            )
+
             if not (result and result.get("data") and result.get("column_meta")):
                 logger.warning(f"在表 {table_name} 中未找到任何数据，返回全0结果")
                 return {
@@ -1209,7 +1230,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             columns = [meta[0] for meta in result["column_meta"]]
             row_values = result["data"][0]
             latest_data = dict(zip(columns, row_values))
-            
+
             logger.info(f"解析后的数据字典: {latest_data}")
 
             # 从带有 'last_row()' 前缀的键中获取数据
@@ -1219,13 +1240,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             alarm_devices = int(latest_data.get("last_row(status_alarm)", 0))
             shutdown_devices = int(latest_data.get("last_row(status_shutdown)", 0))
             last_update_time = latest_data.get("last_row(ts)")
-            
-            logger.info(f"解析的设备数量 - standby: {standby_devices}, welding: {welding_devices}, alarm: {alarm_devices}, shutdown: {shutdown_devices}")
-            
+
+            logger.info(
+                f"解析的设备数量 - standby: {standby_devices}, welding: {welding_devices}, alarm: {alarm_devices}, shutdown: {shutdown_devices}"
+            )
+
             # 计算总设备数
             total_devices = standby_devices + welding_devices + alarm_devices + shutdown_devices
             logger.info(f"计算的总设备数: {total_devices}")
-            
+
             # 计算总设备数
             total_devices = standby_devices + welding_devices + alarm_devices + shutdown_devices
 
@@ -1240,7 +1263,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             if last_update_time:
                 try:
                     # 如果是datetime对象，直接转换
-                    if hasattr(last_update_time, 'isoformat'):
+                    if hasattr(last_update_time, "isoformat"):
                         formatted_time = last_update_time.isoformat()
                     else:
                         # 如果是字符串，直接使用
@@ -1262,8 +1285,6 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 "last_update_time": formatted_time,
             }
 
-
-
         except Exception as e:
             logger.error(f"获取设备聚合状态时发生严重错误: {str(e)}", exc_info=True)
             raise HTTPException(
@@ -1276,7 +1297,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
     async def get_device_status_statistics(self, type_code: Optional[str] = None) -> dict:
         """获取设备状态统计信息
 
-        直接从TDengine的hlzg_db.welding_status_real_summary表获取实时汇总数据
+        直接从TDengine实时汇总表获取实时汇总数据
 
         Args:
             type_code: 设备类型代码，暂时保留参数但不使用（汇总表是全局统计）
@@ -1287,8 +1308,10 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         try:
             # 获取TDengine配置并初始化连接器
             from app.settings.config import TDengineCredentials
+            from app.settings import settings
 
             tdengine_creds = TDengineCredentials()
+            td_database = settings.TDENGINE_DATABASE
             tdengine_connector = TDengineConnector(
                 host=tdengine_creds.host,
                 port=tdengine_creds.port,
@@ -1298,9 +1321,9 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             )
 
             # 查询最新的设备状态汇总数据
-            query_sql = """
+            query_sql = f"""
                 SELECT status_standby, status_welding, status_alarm, status_shutdown, ts
-                FROM hlzg_db.welding_status_real_summary 
+                FROM {td_database}.welding_status_real_summary 
                 WHERE name='welding_status_real_summary' 
                 ORDER BY ts DESC 
                 LIMIT 1
@@ -1448,15 +1471,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         end_date: Optional[str] = None,
     ) -> List[dict]:
         """获取在线率统计数据
-        
+
         从TDengine查询在线率统计数据
-        
+
         Args:
             device_type: 设备类型代码
             device_group: 设备组
             start_date: 开始日期 YYYY-MM-DD
             end_date: 结束日期 YYYY-MM-DD
-            
+
         Returns:
             在线率统计数据列表，每个元素包含一天的数据
         """
@@ -1464,9 +1487,12 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         try:
             from datetime import datetime, timedelta
             from app.settings.config import TDengineCredentials
-            
-            logger.info(f"获取在线率统计数据 - 设备类型: {device_type}, 设备组: {device_group}, 开始日期: {start_date}, 结束日期: {end_date}")
-            
+            from app.settings import settings
+
+            logger.info(
+                f"获取在线率统计数据 - 设备类型: {device_type}, 设备组: {device_group}, 开始日期: {start_date}, 结束日期: {end_date}"
+            )
+
             # 解析日期范围
             if start_date and end_date:
                 start_dt = datetime.strptime(start_date, "%Y-%m-%d")
@@ -1475,9 +1501,10 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 # 默认查询最近7天
                 end_dt = datetime.now()
                 start_dt = end_dt - timedelta(days=6)
-            
+
             # 初始化TDengine连接
             tdengine_creds = TDengineCredentials()
+            td_database = settings.TDENGINE_DATABASE
             tdengine_connector = TDengineConnector(
                 host=tdengine_creds.host,
                 port=tdengine_creds.port,
@@ -1485,12 +1512,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 password=tdengine_creds.password,
                 database=tdengine_creds.database,
             )
-            
+
             # 根据 device_type 动态选择表名
             from app.models.system import SysDictData
+
             table_name = ""
             if device_type == "welding":
-                dict_entry = await SysDictData.filter(dict_type__type_code='welding_indicator_mapping', data_label='焊机数据表').first()
+                dict_entry = await SysDictData.filter(
+                    dict_type__type_code="welding_indicator_mapping", data_label="焊机数据表"
+                ).first()
                 if dict_entry:
                     table_name = dict_entry.data_value
                 else:
@@ -1508,18 +1538,18 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             #     where_conditions.append(f"device_type = '{device_type}'")
             if device_group:
                 where_conditions.append(f"device_group = '{device_group}'")
-            
+
             where_clause = " AND " + " AND ".join(where_conditions) if where_conditions else ""
-            
+
             # 查询每日在线率统计数据
             statistics_data = []
             current_date = start_dt
-            
+
             while current_date <= end_dt:
                 date_str = current_date.strftime("%Y-%m-%d")
                 next_date = current_date + timedelta(days=1)
                 next_date_str = next_date.strftime("%Y-%m-%d")
-                
+
                 # 查询当日设备状态统计 - 从日汇总表获取数据
                 query = f"""
                 SELECT 
@@ -1529,15 +1559,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     SUM(alarm_minutes) as total_alarm_minutes,
                     AVG(welding_minutes) as avg_welding_time,
                     AVG(online_rate) as avg_online_rate
-                FROM hlzg_db.{table_name} 
+                FROM {td_database}.{table_name} 
                 WHERE ts >= '{date_str}T00:00:00.000+08:00' AND ts < '{next_date_str}T00:00:00.000+08:00' {where_clause}
                 """
                 logger.info(f"TDengine查询SQL ({date_str}): {query.strip()}")
-                
+
                 try:
                     result = await tdengine_connector.execute_sql(query)
                     logger.info(f"TDengine查询结果 ({date_str}): {result}")
-                    
+
                     if result and len(result) > 0:
                         row = result[0]
                         total_devices = int(row[0]) if row[0] is not None else 0
@@ -1546,18 +1576,24 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         total_alarm_minutes = float(row[3]) if row[3] is not None else 0.0
                         avg_welding_time = float(row[4]) if row[4] is not None else 0.0
                         avg_online_rate = float(row[5]) if row[5] is not None else 0.0
-                        
+
                         # 计算设备数量（基于时长数据推算）
                         # 假设一天有1440分钟，如果设备有在线时长，则认为是在线设备
                         online_devices = total_devices if total_online_minutes > 0 else 0
                         welding_devices = total_devices if total_welding_minutes > 0 else 0
                         fault_devices = total_devices if total_alarm_minutes > 0 else 0
-                        
+
                         # 使用平均在线率或计算在线率
                         online_rate = round(avg_online_rate, 1) if avg_online_rate > 0 else 0.0
-                        welding_rate = round((total_welding_minutes / (total_devices * 1440)) * 100, 1) if total_devices > 0 else 0.0
-                        logger.info(f"计算指标 ({date_str}): 总设备数={total_devices}, 在线率={online_rate}, 焊接率={welding_rate}")
-                        
+                        welding_rate = (
+                            round((total_welding_minutes / (total_devices * 1440)) * 100, 1)
+                            if total_devices > 0
+                            else 0.0
+                        )
+                        logger.info(
+                            f"计算指标 ({date_str}): 总设备数={total_devices}, 在线率={online_rate}, 焊接率={welding_rate}"
+                        )
+
                     else:
                         # 如果没有数据，使用默认值
                         total_devices = 0
@@ -1567,7 +1603,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         avg_welding_time = 0.0
                         online_rate = 0.0
                         welding_rate = 0.0
-                        
+
                 except Exception as query_error:
                     logger.error(f"TDengine查询或数据处理失败 ({date_str}): {query_error}", exc_info=True)
                     # 查询失败时使用默认值
@@ -1578,7 +1614,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     avg_welding_time = 0.0
                     online_rate = 0.0
                     welding_rate = 0.0
-                
+
                 daily_data = {
                     "date": int(current_date.timestamp() * 1000),  # 转换为毫秒时间戳
                     "onlineRate": online_rate,
@@ -1589,13 +1625,13 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     "avgWeldingTime": round(avg_welding_time, 1),
                     "faultDevices": fault_devices,
                 }
-                
+
                 statistics_data.append(daily_data)
                 current_date += timedelta(days=1)
-            
+
             logger.info(f"成功获取在线率统计数据，共 {len(statistics_data)} 天的数据。")
             return statistics_data
-            
+
         except Exception as e:
             logger.error(f"获取在线率统计数据过程中发生未预期错误: {e}", exc_info=True)
             raise HTTPException(
@@ -1607,7 +1643,6 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 await tdengine_connector.close()
                 logger.info("TDengine连接已关闭。")
 
-
     async def get_weld_time_statistics(
         self,
         device_type: Optional[str] = None,
@@ -1616,15 +1651,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         end_date: Optional[str] = None,
     ) -> List[dict]:
         """获取焊接时长统计数据
-        
+
         从TDengine查询焊接时长统计数据
-        
+
         Args:
             device_type: 设备类型代码
             device_group: 设备组
             start_date: 开始日期 YYYY-MM-DD
             end_date: 结束日期 YYYY-MM-DD
-            
+
         Returns:
             焊接时长统计数据列表，每个元素包含一天的数据
         """
@@ -1632,9 +1667,12 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
         try:
             from datetime import datetime, timedelta
             from app.settings.config import TDengineCredentials
-            
-            logger.info(f"获取焊接时长统计数据 - 设备类型: {device_type}, 设备组: {device_group}, 开始日期: {start_date}, 结束日期: {end_date}")
-            
+            from app.settings import settings
+
+            logger.info(
+                f"获取焊接时长统计数据 - 设备类型: {device_type}, 设备组: {device_group}, 开始日期: {start_date}, 结束日期: {end_date}"
+            )
+
             # 解析日期范围
             if start_date and end_date:
                 start_dt = datetime.strptime(start_date, "%Y-%m-%d")
@@ -1643,9 +1681,10 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 # 默认查询最近7天
                 end_dt = datetime.now()
                 start_dt = end_dt - timedelta(days=6)
-            
+
             # 初始化TDengine连接
             tdengine_creds = TDengineCredentials()
+            td_database = settings.TDENGINE_DATABASE
             tdengine_connector = TDengineConnector(
                 host=tdengine_creds.host,
                 port=tdengine_creds.port,
@@ -1653,23 +1692,23 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 password=tdengine_creds.password,
                 database=tdengine_creds.database,
             )
-            
+
             # 构建查询条件
             where_conditions = []
             if device_type:
                 where_conditions.append(f"device_type = '{device_type}'")
             if device_group:
                 where_conditions.append(f"device_group = '{device_group}'")
-            
+
             where_clause = " AND " + " AND ".join(where_conditions) if where_conditions else ""
-            
+
             # 查询每日焊接时长统计数据
             statistics_data = []
             current_date = start_dt
-            
+
             while current_date <= end_dt:
                 date_str = current_date.strftime("%Y-%m-%d")
-                
+
                 # 查询当日焊接时长统计
                 query = f"""
                 SELECT 
@@ -1682,10 +1721,10 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                 FROM device_realtime_data 
                 WHERE ts >= '{date_str} 00:00:00' AND ts < '{date_str} 23:59:59'{where_clause}
                 """
-                
+
                 try:
                     result = await tdengine_connector.execute_query(query)
-                    
+
                     if result and len(result) > 0:
                         row = result[0]
                         active_devices = int(row[0]) if row[0] is not None else 0
@@ -1694,11 +1733,15 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         max_weld_time = float(row[3]) if row[3] is not None else 0.0
                         min_weld_time = float(row[4]) if row[4] is not None else 0.0
                         weld_count = int(row[5]) if row[5] is not None else 0
-                        
+
                         # 计算焊接效率（假设一天工作8小时）
                         working_hours = 8.0
-                        welding_efficiency = round(total_weld_time / (active_devices * working_hours) * 100, 1) if active_devices > 0 else 0.0
-                        
+                        welding_efficiency = (
+                            round(total_weld_time / (active_devices * working_hours) * 100, 1)
+                            if active_devices > 0
+                            else 0.0
+                        )
+
                     else:
                         # 如果没有数据，使用默认值
                         active_devices = 0
@@ -1708,7 +1751,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         min_weld_time = 0.0
                         weld_count = 0
                         welding_efficiency = 0.0
-                        
+
                 except Exception as query_error:
                     logger.warning(f"查询日期 {date_str} 的焊接时长数据失败: {str(query_error)}，使用默认值")
                     # 查询失败时使用默认值
@@ -1719,7 +1762,7 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     min_weld_time = 0.0
                     weld_count = 0
                     welding_efficiency = 0.0
-                
+
                 daily_data = {
                     "date": int(current_date.timestamp() * 1000),  # 转换为毫秒时间戳
                     "totalWeldTime": round(total_weld_time, 1),
@@ -1730,13 +1773,13 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     "minWeldTime": round(min_weld_time, 1),
                     "weldCount": weld_count,
                 }
-                
+
                 statistics_data.append(daily_data)
                 current_date += timedelta(days=1)
-            
+
             logger.info(f"查询了 {len(statistics_data)} 天的焊接时长统计数据")
             return statistics_data
-            
+
         except Exception as e:
             logger.error(f"获取焊接时长统计数据失败: {str(e)}", exc_info=True)
             raise HTTPException(
@@ -1747,25 +1790,21 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
             if tdengine_connector:
                 await tdengine_connector.close()
 
-    async def get_alarm_category_summary(
-        self, 
-        start_time: str, 
-        end_time: str
-    ) -> dict:
+    async def get_alarm_category_summary(self, start_time: str, end_time: str) -> dict:
         """获取报警类型分布统计数据
-        
+
         Args:
             start_time: 开始时间 (YYYY-MM-DD)
             end_time: 结束时间 (YYYY-MM-DD)
-            
+
         Returns:
             包含各报警类型的记录数和持续时间统计
         """
         try:
             logger.info(f"开始获取报警类型分布统计数据，时间范围: {start_time} 到 {end_time}")
-            
+
             from datetime import datetime
-            
+
             async with get_db_connection() as conn:
                 # 查询t_welding_alarm_his表，按alarm_message分组统计
                 alarm_summary_sql = """
@@ -1777,69 +1816,66 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     GROUP BY alarm_message
                     ORDER BY record_count DESC
                 """
-                
+
                 # 转换日期格式为datetime对象
-                start_datetime = datetime.strptime(start_time, '%Y-%m-%d')
-                end_datetime = datetime.strptime(end_time, '%Y-%m-%d')
+                start_datetime = datetime.strptime(start_time, "%Y-%m-%d")
+                end_datetime = datetime.strptime(end_time, "%Y-%m-%d")
                 # 结束时间设置为当天的23:59:59
                 end_datetime = end_datetime.replace(hour=23, minute=59, second=59)
-                
+
                 result = await conn.fetch(alarm_summary_sql, start_datetime, end_datetime)
-                
+
                 # 处理查询结果
                 alarm_categories = []
                 total_records = 0
                 total_duration = 0
-                
+
                 for row in result:
-                    record_count = row['record_count'] or 0
-                    record_time = row['record_time'] or 0
-                    
-                    alarm_categories.append({
-                        "alarm_message": row['alarm_message'],
-                        "record_count": record_count,
-                        "record_time": record_time
-                    })
-                    
+                    record_count = row["record_count"] or 0
+                    record_time = row["record_time"] or 0
+
+                    alarm_categories.append(
+                        {
+                            "alarm_message": row["alarm_message"],
+                            "record_count": record_count,
+                            "record_time": record_time,
+                        }
+                    )
+
                     total_records += record_count
                     total_duration += record_time
-                
-                logger.info(f"查询到 {len(alarm_categories)} 种报警类型，总记录数: {total_records}，总持续时间: {total_duration}秒")
-                
+
+                logger.info(
+                    f"查询到 {len(alarm_categories)} 种报警类型，总记录数: {total_records}，总持续时间: {total_duration}秒"
+                )
+
                 return {
                     "alarm_categories": alarm_categories,
                     "total_records": total_records,
                     "total_duration": total_duration,
                     "start_time": start_time,
-                    "end_time": end_time
+                    "end_time": end_time,
                 }
-                
+
         except Exception as e:
             logger.error("获取报警类型分布统计数据失败", exc_info=True)
-            raise HTTPException(
-                status_code=500,
-                detail="获取报警类型分布统计数据失败"
-            )
+            raise HTTPException(status_code=500, detail="获取报警类型分布统计数据失败")
 
-    async def get_online_welding_rate_statistics(
-        self, 
-        start_time: str, 
-        end_time: str
-    ) -> dict:
+    async def get_online_welding_rate_statistics(self, start_time: str, end_time: str) -> dict:
         """获取在线率和焊接率统计数据
-        
+
         Args:
             start_time: 开始时间 (YYYY-MM-DD)
             end_time: 结束时间 (YYYY-MM-DD)
-            
+
         Returns:
             包含每日数据的字典，包括设备总数、焊接设备数、开机设备数、关机设备数、在线率、焊接率
         """
         try:
             logger.info(f"开始获取在线率和焊接率统计数据，时间范围: {start_time} 到 {end_time}")
-            
+
             from datetime import datetime, timedelta
-            
+
             async with get_db_connection() as conn:
                 # 1. 查询设备总数（device_type=welding）
                 total_devices_sql = """
@@ -1848,18 +1884,18 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     WHERE device_type = 'welding'
                 """
                 total_result = await conn.fetchrow(total_devices_sql)
-                total_devices = total_result['total_devices'] if total_result else 0
-                
+                total_devices = total_result["total_devices"] if total_result else 0
+
                 # 2. 生成日期范围内的每一天
-                start_date = datetime.strptime(start_time, '%Y-%m-%d')
-                end_date = datetime.strptime(end_time, '%Y-%m-%d')
-                
+                start_date = datetime.strptime(start_time, "%Y-%m-%d")
+                end_date = datetime.strptime(end_time, "%Y-%m-%d")
+
                 daily_data = []
                 current_date = start_date
-                
+
                 while current_date <= end_date:
-                    date_str = current_date.strftime('%Y-%m-%d')
-                    
+                    date_str = current_date.strftime("%Y-%m-%d")
+
                     # 查询当天的焊接设备数（welding_duration_seconds > 0）
                     welding_devices_sql = """
                         SELECT COUNT(DISTINCT prod_code) as welding_devices
@@ -1868,8 +1904,8 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         AND welding_duration_seconds > 0
                     """
                     welding_result = await conn.fetchrow(welding_devices_sql, current_date.date())
-                    welding_devices = welding_result['welding_devices'] if welding_result else 0
-                    
+                    welding_devices = welding_result["welding_devices"] if welding_result else 0
+
                     # 查询当天的开机设备数（有日报记录的设备）
                     online_devices_sql = """
                         SELECT COUNT(DISTINCT prod_code) as online_devices
@@ -1877,41 +1913,45 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         WHERE report_date = $1
                     """
                     online_result = await conn.fetchrow(online_devices_sql, current_date.date())
-                    online_devices = online_result['online_devices'] if online_result else 0
-                    
+                    online_devices = online_result["online_devices"] if online_result else 0
+
                     # 计算关机设备数
                     shutdown_devices = total_devices - online_devices
-                    
+
                     # 计算在线率和焊接率
                     online_rate = round((online_devices / total_devices * 100), 1) if total_devices > 0 else 0.0
                     welding_rate = round((welding_devices / online_devices * 100), 1) if online_devices > 0 else 0.0
-                    
-                    daily_data.append({
-                        "date": date_str,
-                        "total_devices": total_devices,
-                        "welding_devices": welding_devices,
-                        "online_devices": online_devices,
-                        "shutdown_devices": shutdown_devices,
-                        "online_rate": online_rate,
-                        "welding_rate": welding_rate
-                    })
-                    
-                    logger.info(f"日期 {date_str} - 总设备数: {total_devices}, 焊接设备数: {welding_devices}, 开机设备数: {online_devices}, 在线率: {online_rate}%, 焊接率: {welding_rate}%")
-                    
+
+                    daily_data.append(
+                        {
+                            "date": date_str,
+                            "total_devices": total_devices,
+                            "welding_devices": welding_devices,
+                            "online_devices": online_devices,
+                            "shutdown_devices": shutdown_devices,
+                            "online_rate": online_rate,
+                            "welding_rate": welding_rate,
+                        }
+                    )
+
+                    logger.info(
+                        f"日期 {date_str} - 总设备数: {total_devices}, 焊接设备数: {welding_devices}, 开机设备数: {online_devices}, 在线率: {online_rate}%, 焊接率: {welding_rate}%"
+                    )
+
                     current_date += timedelta(days=1)
-                
+
                 # 计算整个时间段的平均值
                 if daily_data:
-                    avg_online_rate = round(sum(d['online_rate'] for d in daily_data) / len(daily_data), 1)
-                    avg_welding_rate = round(sum(d['welding_rate'] for d in daily_data) / len(daily_data), 1)
-                    total_welding_devices = sum(d['welding_devices'] for d in daily_data)
-                    total_online_devices = sum(d['online_devices'] for d in daily_data)
+                    avg_online_rate = round(sum(d["online_rate"] for d in daily_data) / len(daily_data), 1)
+                    avg_welding_rate = round(sum(d["welding_rate"] for d in daily_data) / len(daily_data), 1)
+                    total_welding_devices = sum(d["welding_devices"] for d in daily_data)
+                    total_online_devices = sum(d["online_devices"] for d in daily_data)
                 else:
                     avg_online_rate = 0.0
                     avg_welding_rate = 0.0
                     total_welding_devices = 0
                     total_online_devices = 0
-                
+
                 return {
                     "total_devices": total_devices,
                     "welding_devices": total_welding_devices,
@@ -1919,37 +1959,29 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                     "shutdown_devices": total_devices - total_online_devices,
                     "online_rate": avg_online_rate,
                     "welding_rate": avg_welding_rate,
-                    "daily_data": daily_data
+                    "daily_data": daily_data,
                 }
-                
+
         except Exception as e:
             logger.error("获取在线率和焊接率统计数据失败", exc_info=True)
-            raise HTTPException(
-                status_code=500,
-                detail="获取在线率和焊接率统计数据失败"
-            )
+            raise HTTPException(status_code=500, detail="获取在线率和焊接率统计数据失败")
 
-    async def get_alarm_record_top(
-        self, 
-        start_time: str, 
-        end_time: str,
-        top: int = 10
-    ) -> dict:
+    async def get_alarm_record_top(self, start_time: str, end_time: str, top: int = 10) -> dict:
         """获取报警时长Top排名统计数据
-        
+
         Args:
             start_time: 开始时间 (YYYY-MM-DD)
             end_time: 结束时间 (YYYY-MM-DD)
             top: 返回Top数量，默认10
-            
+
         Returns:
             包含设备编码、设备名称、报警时长的Top排名数据
         """
         try:
             logger.info(f"开始获取报警时长Top{top}排名统计数据，时间范围: {start_time} 到 {end_time}")
-            
+
             from datetime import datetime
-            
+
             async with get_db_connection() as conn:
                 # 查询t_welding_alarm_his表，按设备分组统计报警时长
                 alarm_top_sql = """
@@ -1970,47 +2002,46 @@ class DeviceDataController(CRUDBase[DeviceInfo, DeviceRealTimeDataCreate, dict])
                         record_time DESC 
                     LIMIT $3
                 """
-                
+
                 # 转换日期格式为datetime对象
-                start_datetime = datetime.strptime(start_time, '%Y-%m-%d')
-                end_datetime = datetime.strptime(end_time, '%Y-%m-%d')
+                start_datetime = datetime.strptime(start_time, "%Y-%m-%d")
+                end_datetime = datetime.strptime(end_time, "%Y-%m-%d")
                 # 结束时间设置为当天的23:59:59
                 end_datetime = end_datetime.replace(hour=23, minute=59, second=59)
-                
+
                 result = await conn.fetch(alarm_top_sql, start_datetime, end_datetime, top)
-                
+
                 # 处理查询结果
                 alarm_records = []
                 total_alarm_time = 0
-                
+
                 for index, row in enumerate(result, 1):
-                    record_time = row['record_time'] or 0
-                    
-                    alarm_records.append({
-                        "rank": index,
-                        "prod_code": row['prod_code'],
-                        "device_name": row['device_name'],
-                        "record_time": record_time
-                    })
-                    
+                    record_time = row["record_time"] or 0
+
+                    alarm_records.append(
+                        {
+                            "rank": index,
+                            "prod_code": row["prod_code"],
+                            "device_name": row["device_name"],
+                            "record_time": record_time,
+                        }
+                    )
+
                     total_alarm_time += record_time
-                
+
                 logger.info(f"查询到 {len(alarm_records)} 条报警记录，总报警时长: {total_alarm_time}秒")
-                
+
                 return {
                     "alarm_records": alarm_records,
                     "total_alarm_time": total_alarm_time,
                     "start_time": start_time,
                     "end_time": end_time,
-                    "top": top
+                    "top": top,
                 }
-                
+
         except Exception as e:
             logger.error("获取报警时长Top排名统计数据失败", exc_info=True)
-            raise HTTPException(
-                status_code=500,
-                detail="获取报警时长Top排名统计数据失败"
-            )
+            raise HTTPException(status_code=500, detail="获取报警时长Top排名统计数据失败")
 
 
 # 创建控制器实例

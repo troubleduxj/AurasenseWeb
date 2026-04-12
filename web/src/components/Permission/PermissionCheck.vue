@@ -21,14 +21,7 @@
 import { computed } from "vue";
 import { NEmpty, NIcon } from "naive-ui";
 import { LockClosedOutline } from "@vicons/ionicons5";
-import { useEnhancedPermissionStore } from "@/store/modules/permission";
-
-// 直接定义权限模式，避免循环导入
-const PermissionMode = {
-  ALL: "all",
-  ANY: "any",
-  EXACT: "exact",
-};
+import { usePermission } from "@/composables/usePermission";
 
 /**
  * 权限检查组件
@@ -68,15 +61,11 @@ const props = defineProps({
   },
 });
 
-// 直接使用Store，避免Composable循环导入
-const permissionStore = useEnhancedPermissionStore();
+const { hasPermission } = usePermission();
 
 // 权限检查
 const hasAuth = computed(() => {
-  const result = permissionStore.hasPermission(
-    props.permission,
-    props.permissionMode
-  );
+  const result = hasPermission(props.permission, props.permissionMode);
 
   if (props.debug) {
     console.log("PermissionCheck:", {

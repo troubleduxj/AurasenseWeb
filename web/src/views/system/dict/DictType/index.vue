@@ -167,7 +167,7 @@ const columns = [
         h(
           PermissionButton,
           {
-            permission: "PUT /api/v2/dict/types/{id}",
+            permission: "PUT /api/v2/dict-types/{id}",
             size: "small",
             type: "primary",
             style: "margin-right: 8px;",
@@ -181,7 +181,7 @@ const columns = [
         h(
           PermissionButton,
           {
-            permission: "DELETE /api/v2/dict/types/{id}",
+            permission: "DELETE /api/v2/dict-types/{id}",
             size: "small",
             type: "error",
             needConfirm: true,
@@ -248,7 +248,7 @@ const validateDictType = {
           :selected-items="selectedItems"
           :selected-count="selectedRowKeys.length"
           resource-name="字典类型"
-          permission="dict_type:batch_delete"
+          permission="DELETE /api/v2/dict-types/batch"
           :loading="batchDeleteLoading"
           :exclude-condition="
             (item) => item.is_system === true || item.type_code === 'system'
@@ -256,7 +256,7 @@ const validateDictType = {
           @batch-delete="handleBatchDelete"
         />
         <PermissionButton
-          permission="POST /api/v2/dict/types"
+          permission="POST /api/v2/dict-types"
           type="primary"
           @click="handleAdd"
         >

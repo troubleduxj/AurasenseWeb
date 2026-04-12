@@ -202,7 +202,7 @@
 
         <!-- 按钮权限 + 角色权限 -->
         <PermissionButton
-          permission="GET /api/v2/system/params"
+          permission="GET /api/v2/system-params"
           roles="super_admin"
           @click="systemParam"
         >

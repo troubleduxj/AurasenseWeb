@@ -88,7 +88,7 @@ class DepartmentPermissionService:
             }
             
             # 缓存结果
-            await permission_cache_manager.set(cache_key, scope_info, ttl=300)  # 5分钟缓存
+            await permission_cache_manager.cache_data(cache_key, scope_info, ttl=300)  # 5分钟缓存
             
             logger.info(f"获取用户部门权限范围成功: user_id={user_id}, scope={scope_info}")
             return scope_info

@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from "vue";
+import { ref, computed } from "vue";
 import { NSpin, NEmpty, NButton, NSpace } from "naive-ui";
 import { usePermission } from "@/composables/usePermission";
 import { useUserStore } from "@/store";
@@ -170,7 +170,6 @@ const userStore = useUserStore();
 
 // 响应式数据
 const refreshing = ref(false);
-const initializingPermission = ref(false);
 
 const isSuperUserLike = computed(() => {
   if (userStore.isSuperUser) return true;
@@ -215,10 +214,6 @@ const hasPermissionSync = computed(() => {
     return true;
   }
 
-  if (initializingPermission.value) {
-    return true;
-  }
-
   // 如果没有指定权限，默认有权限
   if (!props.permission) {
     return true;
@@ -230,31 +225,6 @@ const hasPermissionSync = computed(() => {
   } catch (error) {
     console.warn("FastPermissionWrapper: 权限检查失败:", error);
     return false;
-  }
-});
-
-onMounted(async () => {
-  if (!userStore.token || userStore.isLoggingOut) return;
-  try {
-    initializingPermission.value = true;
-    const permissionModule = await import(
-      "@/store/modules/permission/enhanced-permission-store"
-    );
-    const permissionStore = permissionModule.useEnhancedPermissionStore();
-    if (
-      permissionStore.accessApis.length === 0 &&
-      permissionStore.menuPermissions.length === 0
-    ) {
-      await permissionStore.refreshPermissions({
-        clearCache: false,
-        notifyUI: true,
-        source: "fast-permission-wrapper-init",
-      });
-    }
-  } catch (error) {
-    console.warn("FastPermissionWrapper: 初始化权限失败", error);
-  } finally {
-    initializingPermission.value = false;
   }
 });
 

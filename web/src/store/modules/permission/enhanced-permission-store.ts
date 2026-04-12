@@ -9,9 +9,12 @@ import { ref, computed, reactive, nextTick } from "vue";
 import type { Ref, ComputedRef } from "vue";
 import type { Menu, Role } from "@device-monitor/shared/types";
 import { basicRoutes, vueModules } from "@/router/routes";
+import { buildDynamicRoutes } from "@/router/route-builder";
 import { apiV2 } from "@/api/v2";
 import { authApi } from "@/api/system-v2";
 import { useUserStore } from "@/store/modules/user";
+import { getToken, isNullOrWhitespace } from "@/utils";
+import { migratePermission } from "@/utils/permission-config-v2";
 import type { RouteRecordRaw } from "vue-router";
 
 // 使用动态导入Layout组件
@@ -104,185 +107,6 @@ interface PermissionUpdateDetail {
   timestamp: number;
   source: string;
   type: string;
-}
-
-/**
- * 组件查找函数
- */
-function findComponent(path: string | undefined | null) {
-  if (!path || typeof path !== "string") {
-    console.warn(`Invalid component path: ${path}`);
-    return null;
-  }
-
-  // 移除开头的 '/' 并清理路径
-  let cleanPath = path.startsWith("/") ? path.substring(1) : path;
-
-  // 移除多余的斜杠并清理空段
-  cleanPath = cleanPath
-    .split("/")
-    .filter((segment) => segment.trim() !== "")
-    .join("/");
-
-  if (!cleanPath) {
-    console.warn(`Empty component path after cleaning: ${path}`);
-    return null;
-  }
-
-  // 构造多种可能的路径格式（兼容不同的 import.meta.glob 返回格式）
-  const possiblePaths = [
-    `/src/views/${cleanPath}/index.vue`,
-    `/src/views/${cleanPath}.vue`,
-    `@/views/${cleanPath}/index.vue`,
-    `@/views/${cleanPath}.vue`,
-    `../views/${cleanPath}/index.vue`,
-    `../views/${cleanPath}.vue`,
-  ];
-
-  // 检查哪个路径存在于 vueModules 中
-  for (const tryPath of possiblePaths) {
-    if (vueModules[tryPath]) {
-      console.log(`✅ Found component for path: ${path} -> ${tryPath}`);
-      return vueModules[tryPath];
-    }
-  }
-
-  // 尝试模糊匹配：遍历所有模块，查找包含 cleanPath 的路径
-  const moduleKeys = Object.keys(vueModules);
-  for (const moduleKey of moduleKeys) {
-    // 检查模块路径是否以 cleanPath 结尾（忽略 /index.vue 后缀）
-    const normalizedKey = moduleKey
-      .replace("/index.vue", "")
-      .replace(".vue", "");
-    if (
-      normalizedKey.endsWith(cleanPath) ||
-      normalizedKey.endsWith(`/${cleanPath}`)
-    ) {
-      console.log(
-        `✅ Found component via fuzzy match for path: ${path} -> ${moduleKey}`
-      );
-      return vueModules[moduleKey];
-    }
-  }
-
-  // 如果都找不到，打印警告并返回 null（包含可用的模块列表用于调试）
-  const availableModules = Object.keys(vueModules).slice(0, 20);
-  console.warn(
-    `Component not found for path: ${path}. Cleaned path: ${cleanPath}. Tried paths:`,
-    possiblePaths,
-    `\nAvailable modules (first 20):`,
-    availableModules
-  );
-  return null;
-}
-
-/**
- * 构建路由函数
- */
-function buildRoutes(routes: BackendMenu[] = []): RouteRecordRaw[] {
-  const routeItems = Array.isArray(routes)
-    ? routes.filter((item) => item && typeof item === "object")
-    : [];
-
-  return routeItems.map((e, index) => {
-    // 父路由路径：确保以 '/' 开头
-    const rawPath =
-      typeof e.path === "string" ? e.path.trim() : `dynamic-${index + 1}`;
-    const normalizedPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
-    const routeName = e.name || `DynamicRoute${index + 1}`;
-
-    const route: RouteRecordRaw = {
-      name: routeName,
-      path: normalizedPath,
-      component: Layout,
-      redirect: e.redirect,
-      meta: {
-        title: routeName,
-        icon: e.icon,
-        order: e.order,
-        keepAlive: e.keepalive,
-        permissions: e.perms ? [e.perms] : [],
-        isHidden: e.is_hidden,
-      },
-      children: [],
-    };
-
-    if (e.children && e.children.length > 0) {
-      // 有子菜单 - 过滤掉按钮类型的菜单项（button类型没有路由）
-      const menuChildren = e.children.filter((child) => {
-        // 过滤掉按钮类型（menu_type === 'button' 或 type === 'button'）
-        const menuType = child.menuType || child.type;
-        if (menuType === "button") {
-          return false;
-        }
-        // 过滤掉没有路径的菜单项
-        if (!child.path) {
-          return false;
-        }
-        return true;
-      });
-
-      route.children = menuChildren.map((e_child, childIndex) => {
-        const component = findComponent(e_child.component);
-        // 子路由路径：应该是相对路径，移除前导斜杠
-        let childPath =
-          typeof e_child.path === "string" ? e_child.path.trim() : "";
-        if (childPath && childPath.startsWith("/")) {
-          childPath = childPath.substring(1);
-        }
-        if (!childPath) {
-          childPath = `${routeName.toString().toLowerCase()}-child-${childIndex + 1}`;
-        }
-        const childName =
-          e_child.name || `${routeName.toString()}Child${childIndex + 1}`;
-
-        const routeInfo: RouteRecordRaw = {
-          name: childName,
-          path: childPath,
-          component: component || (() => import("@/views/error-page/404.vue")),
-          meta: {
-            title: childName,
-            icon: e_child.icon,
-            order: e_child.order,
-            keepAlive: e_child.keepalive,
-            permissions: e_child.perms ? [e_child.perms] : [],
-            isHidden: e_child.is_hidden,
-          },
-        };
-
-        // 强制为菜单管理页面开启 keepAlive 并同步 name
-        if (e_child.name === "菜单管理") {
-          routeInfo.name = "SystemMenu";
-          if (routeInfo.meta) {
-            routeInfo.meta.keepAlive = true;
-          }
-        }
-
-        return routeInfo;
-      });
-    } else {
-      // 没有子菜单，创建一个默认的子路由
-      const component =
-        e.component === "Layout" ? null : findComponent(e.component);
-      route.children = [
-        {
-          name: `${routeName}Default`,
-          path: "",
-          component: component || (() => import("@/views/error-page/404.vue")),
-          meta: {
-            title: routeName,
-            icon: e.icon,
-            order: e.order,
-            keepAlive: e.keepalive,
-            permissions: e.perms ? [e.perms] : [],
-            isHidden: true,
-          },
-        },
-      ];
-    }
-
-    return route;
-  });
 }
 
 /**
@@ -448,12 +272,12 @@ export const useEnhancedPermissionStore = defineStore(
     // ===== 计算属性 =====
 
     // 所有路由
-    const routes: ComputedRef<RouteRecordRaw[]> = computed(() => {
-      return basicRoutes.concat(accessRoutes.value);
+    const routes = computed(() => {
+      return (basicRoutes as RouteRecordRaw[]).concat(accessRoutes.value);
     });
 
     // 菜单列表（过滤隐藏菜单）
-    const menus: ComputedRef<RouteRecordRaw[]> = computed(() => {
+    const menus = computed(() => {
       return routes.value.filter(
         (route) => route.name && !route.meta?.isHidden
       );
@@ -564,51 +388,34 @@ export const useEnhancedPermissionStore = defineStore(
 
     // ===== 数据获取方法 =====
 
+    const hasValidToken = (): boolean => {
+      const token = getToken();
+      return !isNullOrWhitespace(token);
+    };
+
     /**
-     * 生成路由
+     * 兼容接口：根据当前用户菜单生成路由结果。
+     *
+     * 注意：
+     * - 动态路由“注册/刷新/重置”的主入口在 dynamicRouteManager
+     * - 本方法仅保留给历史调用方，返回路由构建结果
+     * - accessRoutes 的主写入职责由 dynamicRouteManager 承担
      */
     const generateRoutes = async (): Promise<RouteRecordRaw[]> => {
       try {
         isLoadingRoutes.value = true;
         console.log(
-          "✅ Shared API: enhancedPermissionStore.generateRoutes() - 使用 Shared Menu 类型"
+          "✅ Shared API: enhancedPermissionStore.generateRoutes() - 兼容层，仅返回基于用户菜单构建的路由结果"
         );
-        const userStore = useUserStore();
-        if (!userStore.token) {
-          accessRoutes.value = [];
-          return accessRoutes.value;
+        if (!hasValidToken()) {
+          return [];
         }
 
-        // 检查缓存
-        const cachedMenus = getCache<BackendMenu[]>("menus");
-        if (cachedMenus) {
-          console.log("使用缓存的菜单数据生成路由");
-          accessRoutes.value = buildRoutes(cachedMenus);
-          return accessRoutes.value;
-        }
+        const menus = await getUserMenus();
+        const generatedRoutes = buildDynamicRoutes(menus);
 
-        console.log("从API获取菜单数据生成路由");
-        const res = await apiV2.getUserMenu();
-
-        if (res && res.data) {
-          // 缓存菜单数据
-          setCache("menus", res.data);
-
-          // 构建路由
-          accessRoutes.value = buildRoutes(res.data);
-
-          // 提取菜单权限
-          extractMenuPermissions(res.data);
-
-          console.log(
-            "路由生成成功，共生成",
-            accessRoutes.value.length,
-            "个路由"
-          );
-          return accessRoutes.value;
-        }
-
-        throw new Error("获取菜单数据失败");
+        console.log("兼容层路由生成完成，共生成", generatedRoutes.length, "个路由");
+        return generatedRoutes;
       } catch (error) {
         console.error("生成路由失败:", error);
         throw error;
@@ -624,8 +431,7 @@ export const useEnhancedPermissionStore = defineStore(
       forceRefresh: boolean = false
     ): Promise<BackendMenu[]> => {
       try {
-        const userStore = useUserStore();
-        if (!userStore.token) {
+        if (!hasValidToken()) {
           console.log("无token，跳过用户菜单获取");
           return [];
         }
@@ -696,7 +502,7 @@ export const useEnhancedPermissionStore = defineStore(
         }
 
         // 检查token
-        if (!userStore.token) {
+        if (!hasValidToken()) {
           console.log("无token，跳过API权限获取");
           return;
         }
@@ -838,9 +644,12 @@ export const useEnhancedPermissionStore = defineStore(
         }
 
         // 处理权限参数
-        const permsToCheck = Array.isArray(permissions)
+        const permsToCheck = (Array.isArray(permissions)
           ? permissions
-          : [permissions];
+          : [permissions]
+        ).map((permission) =>
+          typeof permission === "string" ? migratePermission(permission) : permission
+        );
         console.log(`📋 待检查权限:`, permsToCheck);
         console.log(`🔧 检查模式: ${mode}`);
 
@@ -1083,21 +892,6 @@ export const useEnhancedPermissionStore = defineStore(
       }
 
       if (accessApis.value.length === 0) {
-        const localPermissionsRaw = localStorage.getItem("permissions");
-        if (localPermissionsRaw) {
-          try {
-            const localPermissions = JSON.parse(localPermissionsRaw);
-            const localEntries = extractApiEntries(localPermissions);
-            const normalizedLocalApis = localEntries
-              .map((item) => normalizeApiPermissionEntry(item))
-              .filter((item): item is string => Boolean(item));
-            if (normalizedLocalApis.length > 0) {
-              accessApis.value = normalizedLocalApis;
-            }
-          } catch (error) {
-            console.warn("本地权限恢复失败:", error);
-          }
-        }
         if (
           accessApis.value.length === 0 &&
           userStore?.token &&
@@ -1107,44 +901,29 @@ export const useEnhancedPermissionStore = defineStore(
             console.warn("自动恢复API权限失败:", error);
           });
         }
-
-        if (
-          accessApis.value.length === 0 &&
-          userStore?.token &&
-          !userStore?.isLoggingOut &&
-          requestMethod === "GET" &&
-          (normalizedRequestPath === "/devices" ||
-            normalizedRequestPath.startsWith("/devices/"))
-        ) {
-          console.warn(
-            `⚠️ API权限列表为空，临时放行设备读取接口: ${normalizedApiKey}`
-          );
-          console.groupEnd();
-          return true;
-        }
       }
 
       console.log(`📋 所有API权限 (前10个):`, accessApis.value.slice(0, 10));
       console.log(`🔧 规范化请求路径:`, normalizedRequestPath);
 
-      // 查找相关权限
-      const relatedPermissions = accessApis.value.filter(
-        (perm) =>
-          String(perm).toUpperCase().includes(requestMethod) &&
-          (String(perm).includes("repair-records") ||
-            String(perm).includes("maintenance"))
-      );
-      console.log(`🔧 相关的维修权限:`, relatedPermissions);
+      const parsedPermissions = accessApis.value
+        .map((perm) => parseApiPermissionEntry(String(perm)))
+        .filter(
+          (
+            perm
+          ): perm is {
+            method: string;
+            path: string;
+          } => Boolean(perm)
+        );
 
       // 1. 直接匹配字符串格式
       const directMatch =
         accessApis.value.includes(apiKey) ||
-        accessApis.value.some((perm) => {
-          const parsed = parseApiPermissionEntry(String(perm));
-          if (!parsed) return false;
-          if (parsed.method !== requestMethod) return false;
-          return parsed.path === normalizedRequestPath;
-        });
+        parsedPermissions.some(
+          (perm) =>
+            perm.method === requestMethod && perm.path === normalizedRequestPath
+        );
       console.log(
         `1️⃣ 直接匹配 "${apiKey}" / "${normalizedApiKey}": ${directMatch}`
       );
@@ -1161,11 +940,9 @@ export const useEnhancedPermissionStore = defineStore(
       const wildcardApiKey = `${requestMethod} ${wildcardRequestPath}`;
       const paramMatch =
         accessApis.value.includes(wildcardApiKey) ||
-        accessApis.value.some((perm) => {
-          const parsed = parseApiPermissionEntry(String(perm));
-          if (!parsed) return false;
-          if (parsed.method !== requestMethod) return false;
-          const permPath = parsed.path.replace(/\/\{[^}]+\}/g, "/*");
+        parsedPermissions.some((perm) => {
+          if (perm.method !== requestMethod) return false;
+          const permPath = perm.path.replace(/\/\{[^}]+\}/g, "/*");
           return permPath === wildcardRequestPath;
         });
       console.log(`2️⃣ 路径参数匹配 "${wildcardApiKey}": ${paramMatch}`);
@@ -1179,14 +956,10 @@ export const useEnhancedPermissionStore = defineStore(
       // 例如: /api/v2/devices/{id} 只匹配 /api/v2/devices/{id} 或 /api/v2/devices/*
       // 不匹配 /api/v2/devices/types/{id}
       const pathSegments = normalizedRequestPath.split("/").filter((s) => s);
-      const matchingPermissions = accessApis.value.filter((permission) => {
-        if (typeof permission !== "string") return false;
+      const matchingPermissions = parsedPermissions.filter((permission) => {
+        if (permission.method !== requestMethod) return false;
 
-        // 提取权限中的路径部分
-        const parsed = parseApiPermissionEntry(permission);
-        if (!parsed || parsed.method !== requestMethod) return false;
-
-        const permPath = parsed.path;
+        const permPath = permission.path;
         const permSegments = permPath.split("/").filter((s) => s);
 
         // 路径段数量必须相同
@@ -1276,7 +1049,7 @@ export const useEnhancedPermissionStore = defineStore(
     ): Promise<void> => {
       try {
         const userStore = useUserStore();
-        if (!userStore.token || userStore.isLoggingOut) {
+        if (!hasValidToken() || userStore.isLoggingOut) {
           resetPermission();
           return;
         }

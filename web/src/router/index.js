@@ -3,18 +3,15 @@ import {
   createWebHistory,
   createWebHashHistory,
 } from "vue-router";
-import { setupRouterGuard } from "./guard";
 import {
   basicRoutes,
   asyncRoutes,
-  EMPTY_ROUTE,
-  NOT_FOUND_ROUTE,
 } from "./routes";
-import { getToken, isNullOrWhitespace } from "@/utils";
-import { useUserStore, usePermissionStore } from "@/store";
+import { setupRouterGuard } from "./guard";
+import { useUserStore } from "@/store";
 import { smartPreloader } from "./lazy-routes";
 import { performanceMonitor } from "@/utils/performance";
-import { dynamicRouteManager } from "./dynamic-routes";
+import { dynamicRouteManager, initializeDynamicRoutes } from "./dynamic-routes";
 
 const isHash = import.meta.env.VITE_USE_HASH === "true";
 export const router = createRouter({
@@ -52,15 +49,8 @@ export async function setupRouter(app) {
     console.log("✅ 动态路由管理器router实例设置完成");
 
     console.log("🚀 初始化动态路由管理器...");
-    try {
-      await dynamicRouteManager.initialize();
-      console.log("✅ 动态路由管理器初始化成功");
-    } catch (error) {
-      console.error("❌ 动态路由初始化失败，使用备用方案:", error);
-      console.log("🔄 启动备用路由方案...");
-      await addDynamicRoutes(); // 备用方案
-      console.log("✅ 备用路由方案完成");
-    }
+    await initializeDynamicRoutes();
+    console.log("✅ 动态路由管理器初始化成功");
 
     console.log("🛡️ 设置路由守卫...");
     setupRouterGuard(router);
@@ -87,130 +77,10 @@ export async function refreshRouter() {
 }
 
 export async function addDynamicRoutes() {
-  // 开始性能监控
   performanceMonitor.mark("dynamic-routes");
 
-  const token = getToken();
-
-  // 没有token情况
-  if (isNullOrWhitespace(token)) {
-    router.addRoute(EMPTY_ROUTE);
-    return;
-  }
-
-  // 有token的情况
-  const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
-
-  // 检查是否正在登出，如果是则跳过动态路由加载
-  if (userStore.isLoggingOut) {
-    console.log("正在登出，跳过动态路由加载");
-    return;
-  }
-  console.log(
-    "addDynamicRoutes: Before getUserInfo. userId:",
-    userStore.userId
-  );
-
-  // 安全地获取用户信息，避免因为网络问题导致路由初始化失败
-  if (!userStore.userId) {
-    try {
-      await userStore.getUserInfo();
-      console.log(
-        "addDynamicRoutes: getUserInfo success. userId:",
-        userStore.userId
-      );
-    } catch (error) {
-      console.error(
-        "addDynamicRoutes: getUserInfo failed, but continue:",
-        error
-      );
-    }
-  }
-
-  console.log("addDynamicRoutes: After getUserInfo. userId:", userStore.userId);
-
   try {
-    console.log("addDynamicRoutes: Before generateRoutes");
-    const accessRoutes = await permissionStore.generateRoutes();
-    console.log(
-      "addDynamicRoutes: After generateRoutes. accessRoutes:",
-      accessRoutes
-    );
-    console.log("addDynamicRoutes: Before getAccessApis");
-    try {
-      await permissionStore.getAccessApis();
-      console.log("addDynamicRoutes: getAccessApis success");
-    } catch (error) {
-      console.error(
-        "addDynamicRoutes: getAccessApis failed, but continue:",
-        error
-      );
-    }
-    console.log("addDynamicRoutes: After getAccessApis");
-
-    // 添加从后端获取的动态路由
-    accessRoutes.forEach((route) => {
-      try {
-        // 验证父路由路径格式（应该以 '/' 开头）
-        if (route.path && !route.path.startsWith("/")) {
-          console.warn(
-            `Parent route path should start with '/': "${route.path}" should be "/${route.path}"`
-          );
-          route.path = `/${route.path}`;
-        }
-
-        // 验证子路由路径格式（应该是相对路径，不以 '/' 开头）
-        if (route.children && route.children.length > 0) {
-          route.children.forEach((child) => {
-            if (
-              child.path &&
-              child.path.startsWith("/") &&
-              child.path !== "/"
-            ) {
-              console.warn(
-                `Child route path should be relative: "${
-                  child.path
-                }" should be "${child.path.substring(1)}"`
-              );
-              child.path = child.path.substring(1);
-            }
-          });
-        }
-
-        !router.hasRoute(route.name) && router.addRoute(route);
-      } catch (error) {
-        console.error(`Error adding route ${route.name}:`, error);
-        console.error("Route object:", route);
-      }
-    });
-
-    // 添加静态定义的异步路由（如测试路由）
-    console.log("Available async routes:", asyncRoutes.length);
-    asyncRoutes.forEach((route) => {
-      try {
-        console.log("Adding async route:", route.name, route.path);
-        !router.hasRoute(route.name) && router.addRoute(route);
-        console.log("Route added successfully:", route.name);
-      } catch (error) {
-        console.error(`Error adding async route ${route.name}:`, error);
-        console.error("Route object:", route);
-      }
-    });
-
-    // 调试：打印所有已注册的路由
-    console.log(
-      "All registered routes:",
-      router.getRoutes().map((r) => ({ name: r.name, path: r.path }))
-    );
-
-    router.hasRoute(EMPTY_ROUTE.name) && router.removeRoute(EMPTY_ROUTE.name);
-    router.addRoute(NOT_FOUND_ROUTE);
-
-    // 智能预加载用户可访问的路由
-    smartPreloader.preloadByPermissions(accessRoutes);
-
-    // 结束性能监控
+    await initializeDynamicRoutes();
     performanceMonitor.measure("dynamic-routes");
   } catch (error) {
     console.error("addDynamicRoutes error:", error);

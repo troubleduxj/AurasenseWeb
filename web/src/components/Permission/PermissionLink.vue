@@ -19,7 +19,7 @@
 
 <script setup>
 import { computed } from "vue";
-import { useEnhancedPermissionStore } from "@/store/modules/permission";
+import { usePermission } from "@/composables/usePermission";
 
 // 直接定义权限模式，避免循环导入
 const PermissionMode = {
@@ -84,17 +84,13 @@ const props = defineProps({
 
 const emit = defineEmits(["click", "disabled-click"]);
 
-// 直接使用Store，避免Composable循环导入
-const permissionStore = useEnhancedPermissionStore();
+const { hasPermission } = usePermission();
 
 // 权限检查
 const hasAuth = computed(() => {
   // 如果指定了权限，检查权限
   if (props.permission) {
-    return permissionStore.hasPermission(
-      props.permission,
-      props.permissionMode
-    );
+    return hasPermission(props.permission, props.permissionMode);
   }
 
   // 否则检查路由权限（简化实现，暂时返回true）

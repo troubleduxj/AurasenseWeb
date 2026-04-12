@@ -9,7 +9,8 @@ from tortoise.transactions import in_transaction
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.admin import SysApiGroup, SysApiEndpoint, User
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission
+from app.core.permission_cache import permission_cache_manager
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
 from app.schemas.api_groups import ApiGroupCreate, ApiGroupUpdate, ApiGroupPatch
 from app.core.batch_delete_decorators import require_batch_delete_permission
@@ -18,15 +19,18 @@ from app.log import logger
 
 router = APIRouter()
 
+# P1-2: 当前文件统一使用“登录鉴权 + API权限校验”主入口
+DependAuth = DependAuthPermission
 
-@router.get("", summary="获取API分组列表", dependencies=[DependAuth])
+
+@router.get("", summary="获取API分组列表")
 async def get_api_groups(
     request: Request,
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
     search: Optional[str] = Query(None, description="搜索关键词"),
     all: bool = Query(False, description="获取所有分组（不分页）"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """获取API分组列表，支持分页和全量获取"""
     formatter = ResponseFormatterV2(request)
@@ -108,9 +112,11 @@ async def get_api_groups(
         return formatter.internal_error(message="获取API分组列表失败: 系统错误，请稍后重试")
 
 
-@router.get("/all", summary="获取所有API分组", dependencies=[DependAuth])
+@router.get("/all", summary="获取所有API分组")
 async def get_all_api_groups(
-    request: Request, search: Optional[str] = Query(None, description="搜索关键词"), current_user: User = DependAuth
+    request: Request,
+    search: Optional[str] = Query(None, description="搜索关键词"),
+    current_user: User = DependAuthPermission,
 ):
     """获取所有API分组（不分页）"""
     formatter = ResponseFormatterV2(request)
@@ -152,8 +158,8 @@ async def get_all_api_groups(
         return formatter.internal_error(message="获取所有API分组失败: 系统错误，请稍后重试")
 
 
-@router.get("/{group_id}", summary="获取API分组详情", dependencies=[DependAuth])
-async def get_api_group(group_id: int, request: Request, current_user: User = DependAuth):
+@router.get("/{group_id}", summary="获取API分组详情")
+async def get_api_group(group_id: int, request: Request, current_user: User = DependAuthPermission):
     """获取API分组详情"""
     formatter = ResponseFormatterV2(request)
 
@@ -193,13 +199,13 @@ async def get_api_group(group_id: int, request: Request, current_user: User = De
         return formatter.internal_error(message="获取API分组详情失败: 系统错误，请稍后重试")
 
 
-@router.post("", summary="创建API分组", dependencies=[DependAuth])
+@router.post("", summary="创建API分组")
 async def create_api_group(
     request: Request,
     group_name: str = Body(..., description="分组名称"),
     group_code: str = Body(..., description="分组代码"),
     description: Optional[str] = Body(None, description="分组描述"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """创建API分组"""
     formatter = ResponseFormatterV2(request)
@@ -248,14 +254,14 @@ async def create_api_group(
         return formatter.internal_error(message="创建API分组失败: 系统错误，请稍后重试")
 
 
-@router.put("/{group_id}", summary="更新API分组", dependencies=[DependAuth])
+@router.put("/{group_id}", summary="更新API分组")
 async def update_api_group(
     request: Request,
     group_id: int,
     group_name: Optional[str] = Body(None, description="分组名称"),
     group_code: Optional[str] = Body(None, description="分组代码"),
     description: Optional[str] = Body(None, description="分组描述"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """更新API分组"""
     formatter = ResponseFormatterV2(request)
@@ -292,6 +298,8 @@ async def update_api_group(
             await group.update_from_dict(update_data)
             await group.save()
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         # 统计该分组下的API数量
         api_count = await SysApiEndpoint.filter(group_id=group.id).count()
 
@@ -323,8 +331,10 @@ async def update_api_group(
         return formatter.internal_error(message="更新API分组失败: 系统错误，请稍后重试")
 
 
-@router.patch("/{group_id}", summary="部分更新API分组", dependencies=[DependAuth])
-async def patch_api_group(request: Request, group_id: int, patch_data: ApiGroupPatch, current_user: User = DependAuth):
+@router.patch("/{group_id}", summary="部分更新API分组")
+async def patch_api_group(
+    request: Request, group_id: int, patch_data: ApiGroupPatch, current_user: User = DependAuthPermission
+):
     """部分更新API分组（只更新提供的字段）"""
     formatter = ResponseFormatterV2(request)
 
@@ -371,6 +381,8 @@ async def patch_api_group(request: Request, group_id: int, patch_data: ApiGroupP
 
         await group.save()
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         # 统计该分组下的API数量
         api_count = await SysApiEndpoint.filter(group_id=group.id).count()
 
@@ -402,9 +414,11 @@ async def patch_api_group(request: Request, group_id: int, patch_data: ApiGroupP
         return formatter.internal_error(message="部分更新API分组失败: 系统错误，请稍后重试")
 
 
-@router.delete("/batch", summary="批量删除API分组", dependencies=[DependAuth])
+@router.delete("/batch", summary="批量删除API分组")
 @require_batch_delete_permission("api_group")
-async def batch_delete_api_groups(request: Request, batch_request: BatchDeleteRequest, current_user: User = DependAuth):
+async def batch_delete_api_groups(
+    request: Request, batch_request: BatchDeleteRequest, current_user: User = DependAuthPermission
+):
     """批量删除API分组 v2版本
 
     使用标准化数据格式：{"ids": [1, 2, 3]}
@@ -456,8 +470,8 @@ async def batch_delete_api_groups(request: Request, batch_request: BatchDeleteRe
         return formatter.internal_error(message="批量删除API分组失败: 系统错误，请稍后重试")
 
 
-@router.delete("/{group_id}", summary="删除API分组", dependencies=[DependAuth])
-async def delete_api_group(group_id: int, request: Request, current_user: User = DependAuth):
+@router.delete("/{group_id}", summary="删除API分组")
+async def delete_api_group(group_id: int, request: Request, current_user: User = DependAuthPermission):
     """删除API分组"""
     formatter = ResponseFormatterV2(request)
 
@@ -482,6 +496,8 @@ async def delete_api_group(group_id: int, request: Request, current_user: User =
         # 删除分组
         await group.delete()
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         return formatter.success(message="API分组删除成功", code=204)
 
     except DoesNotExist:
@@ -501,14 +517,14 @@ async def delete_api_group(group_id: int, request: Request, current_user: User =
 # 子资源操作：分组下的API管理
 
 
-@router.get("/{group_id}/apis", summary="获取分组下的API列表", dependencies=[DependAuth])
+@router.get("/{group_id}/apis", summary="获取分组下的API列表")
 async def get_group_apis(
     request: Request,
     group_id: int,
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
     search: Optional[str] = Query(None, description="搜索关键词"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """获取指定分组下的API列表"""
     formatter = ResponseFormatterV2(request)
@@ -574,12 +590,12 @@ async def get_group_apis(
         return formatter.internal_error(message="获取分组API列表失败: 系统错误，请稍后重试")
 
 
-@router.post("/{group_id}/apis", summary="批量添加API到分组", dependencies=[DependAuth])
+@router.post("/{group_id}/apis", summary="批量添加API到分组")
 async def add_apis_to_group(
     request: Request,
     group_id: int,
     api_ids: List[int] = Body(..., description="API ID列表"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """批量添加API到指定分组"""
     formatter = ResponseFormatterV2(request)
@@ -603,6 +619,8 @@ async def add_apis_to_group(
                     updated_count += 1
                 else:
                     not_found_ids.append(api_id)
+
+        await permission_cache_manager.clear_all_permission_cache()
 
         result_data = {
             "updated_count": updated_count,
@@ -634,8 +652,10 @@ async def add_apis_to_group(
         return formatter.internal_error(message="添加API到分组失败: 系统错误，请稍后重试")
 
 
-@router.delete("/{group_id}/apis/{api_id}", summary="从分组移除API", dependencies=[DependAuth])
-async def remove_api_from_group(request: Request, group_id: int, api_id: int, current_user: User = DependAuth):
+@router.delete("/{group_id}/apis/{api_id}", summary="从分组移除API")
+async def remove_api_from_group(
+    request: Request, group_id: int, api_id: int, current_user: User = DependAuthPermission
+):
     """从指定分组移除单个API"""
     formatter = ResponseFormatterV2(request)
 
@@ -653,6 +673,8 @@ async def remove_api_from_group(request: Request, group_id: int, api_id: int, cu
         # 将API的分组设置为None（移除分组关联）
         api.group_id = None
         await api.save()
+
+        await permission_cache_manager.clear_all_permission_cache()
 
         return formatter.success(
             data={"api_id": api_id, "api_name": api.api_name, "removed_from_group": group.group_name},

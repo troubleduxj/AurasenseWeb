@@ -83,10 +83,11 @@ export const PERMISSION_CONFIG = {
 
   // 统计分析模块
   statistics: {
-    "online-rate": "GET /api/v2/statistics/online-rate",
-    "weld-records": "GET /api/v2/statistics/weld-records",
-    "weld-time": "GET /api/v2/statistics/weld-time",
-    "welding-reports": "GET /api/v2/statistics/welding-reports",
+    read: "GET /api/v2/devices/statistics",
+    "online-rate": "GET /api/v2/devices/statistics",
+    "weld-records": "GET /api/v2/devices/statistics",
+    "weld-time": "GET /api/v2/devices/statistics",
+    "welding-reports": "GET /api/v2/devices/statistics",
   },
 
   // 仪表板模块

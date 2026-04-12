@@ -319,7 +319,7 @@ const columns = [
           :selected-items="selectedItems"
           :selected-count="selectedCount"
           resource-name="API"
-          permission="api:batch_delete"
+          permission="DELETE /api/v2/apis/batch"
           :loading="batchDeleteLoading"
           :exclude-condition="(item) => item.is_system || item.system_api"
           @batch-delete="handleBatchDelete"

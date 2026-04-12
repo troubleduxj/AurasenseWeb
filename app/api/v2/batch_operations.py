@@ -7,7 +7,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Body
 from pydantic import BaseModel, Field
 from tortoise.exceptions import DoesNotExist, IntegrityError
-from app.core.auth_dependencies import get_current_user
+from app.core.dependency import DependAuth
 from app.models.admin import User
 from app.decorators.batch_permission_decorator import (
     batch_delete_permission,
@@ -61,9 +61,7 @@ class BatchOperationResponse(BaseModel):
 # 用户批量操作示例
 @router.delete("/users/batch")
 @batch_delete_permission(resource_type="users")
-async def batch_delete_users(
-    request: Request, delete_request: BatchDeleteRequest, current_user: Admin = Depends(get_current_user)
-):
+async def batch_delete_users(request: Request, delete_request: BatchDeleteRequest, current_user: User = DependAuth):
     """批量删除用户"""
     try:
         # 获取权限检查结果（由装饰器注入）
@@ -128,9 +126,7 @@ async def batch_delete_users(
 
 @router.put("/users/batch")
 @batch_update_permission(resource_type="users")
-async def batch_update_users(
-    request: Request, update_request: BatchUpdateRequest, current_user: Admin = Depends(get_current_user)
-):
+async def batch_update_users(request: Request, update_request: BatchUpdateRequest, current_user: User = DependAuth):
     """批量更新用户"""
     try:
         # 实际的更新逻辑
@@ -178,7 +174,7 @@ async def batch_update_users(
 @router.post("/users/batch-deactivate")
 @batch_deactivate_permission(resource_type="users")
 async def batch_deactivate_users(
-    request: Request, deactivate_request: BatchDeactivateRequest, current_user: Admin = Depends(get_current_user)
+    request: Request, deactivate_request: BatchDeactivateRequest, current_user: User = DependAuth
 ):
     """批量停用用户"""
     try:
@@ -227,9 +223,7 @@ async def batch_deactivate_users(
 # 角色批量操作示例
 @router.delete("/roles/batch")
 @batch_delete_permission(resource_type="roles")
-async def batch_delete_roles(
-    request: Request, delete_request: BatchDeleteRequest, current_user: Admin = Depends(get_current_user)
-):
+async def batch_delete_roles(request: Request, delete_request: BatchDeleteRequest, current_user: User = DependAuth):
     """批量删除角色"""
     try:
         deleted_count = 0
@@ -276,9 +270,7 @@ async def batch_delete_roles(
 # 设备批量操作示例
 @router.delete("/devices/batch")
 @batch_delete_permission(resource_type="devices")
-async def batch_delete_devices(
-    request: Request, delete_request: BatchDeleteRequest, current_user: Admin = Depends(get_current_user)
-):
+async def batch_delete_devices(request: Request, delete_request: BatchDeleteRequest, current_user: User = DependAuth):
     """批量删除设备"""
     try:
         deleted_count = 0
@@ -326,9 +318,7 @@ async def batch_delete_devices(
 
 @router.put("/devices/batch")
 @batch_update_permission(resource_type="devices")
-async def batch_update_devices(
-    request: Request, update_request: BatchUpdateRequest, current_user: Admin = Depends(get_current_user)
-):
+async def batch_update_devices(request: Request, update_request: BatchUpdateRequest, current_user: User = DependAuth):
     """批量更新设备"""
     try:
         updated_count = 0
@@ -381,7 +371,7 @@ async def manual_permission_check_example(
     resource_type: str = Body(..., description="资源类型"),
     operation_type: str = Body(..., description="操作类型"),
     item_ids: List[int] = Body(..., description="项目ID列表"),
-    current_user: Admin = Depends(get_current_user),
+    current_user: User = DependAuth,
 ):
     """手动权限检查示例"""
     try:

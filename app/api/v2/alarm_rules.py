@@ -14,11 +14,12 @@ from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.alarm import AlarmRule, AlarmRecord
 from app.models.device import DeviceField, DeviceType
+from app.core.dependency import DependAuthPermission
 from app.core.response_formatter_v2 import create_formatter
 from app.core.pagination import get_pagination_params, create_pagination_response
 from app.log import logger
 
-router = APIRouter(tags=["报警规则管理"])
+router = APIRouter(tags=["报警规则管理"], dependencies=[DependAuthPermission])
 
 
 # =====================================================

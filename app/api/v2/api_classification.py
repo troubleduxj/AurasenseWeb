@@ -8,16 +8,19 @@ from fastapi import APIRouter, Request, Depends
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.admin import User
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission
 from app.core.response_formatter_v2 import ResponseFormatterV2
 from app.services.api_classification_sync_service import api_classification_sync_service
 from app.log import logger
 
 router = APIRouter()
 
+# P1-2: 当前文件统一使用“登录鉴权 + API权限校验”主入口
+DependAuth = DependAuthPermission
 
-@router.get("/audit", summary="审计API分类匹配情况", dependencies=[DependAuth])
-async def audit_api_classification(request: Request, current_user: User = DependAuth):
+
+@router.get("/audit", summary="审计API分类匹配情况")
+async def audit_api_classification(request: Request, current_user: User = DependAuthPermission):
     """审计当前API分类与实际V2端点的匹配情况"""
     formatter = ResponseFormatterV2(request)
 
@@ -40,8 +43,8 @@ async def audit_api_classification(request: Request, current_user: User = Depend
         return formatter.internal_error(message="API分类审计失败: 系统错误，请稍后重试")
 
 
-@router.post("/reorganize", summary="重新组织API分类结构", dependencies=[DependAuth])
-async def reorganize_api_groups(request: Request, current_user: User = DependAuth):
+@router.post("/reorganize", summary="重新组织API分类结构")
+async def reorganize_api_groups(request: Request, current_user: User = DependAuthPermission):
     """重新组织API分类结构，确保逻辑分组与系统管理模块对应"""
     formatter = ResponseFormatterV2(request)
 
@@ -68,8 +71,8 @@ async def reorganize_api_groups(request: Request, current_user: User = DependAut
         return formatter.internal_error(message="重新组织API分类失败: 系统错误，请稍后重试")
 
 
-@router.post("/auto-map", summary="自动映射API到分组", dependencies=[DependAuth])
-async def auto_map_endpoints_to_groups(request: Request, current_user: User = DependAuth):
+@router.post("/auto-map", summary="自动映射API到分组")
+async def auto_map_endpoints_to_groups(request: Request, current_user: User = DependAuthPermission):
     """实现API到分类的自动映射和同步机制"""
     formatter = ResponseFormatterV2(request)
 
@@ -96,8 +99,8 @@ async def auto_map_endpoints_to_groups(request: Request, current_user: User = De
         return formatter.internal_error(message="自动映射API端点失败: 系统错误，请稍后重试")
 
 
-@router.post("/sync-endpoints", summary="同步V2端点", dependencies=[DependAuth])
-async def sync_v2_endpoints(request: Request, current_user: User = DependAuth):
+@router.post("/sync-endpoints", summary="同步V2端点")
+async def sync_v2_endpoints(request: Request, current_user: User = DependAuthPermission):
     """从FastAPI应用同步V2端点到数据库"""
     formatter = ResponseFormatterV2(request)
 
@@ -126,8 +129,8 @@ async def sync_v2_endpoints(request: Request, current_user: User = DependAuth):
         return formatter.internal_error(message="同步V2端点失败: 系统错误，请稍后重试")
 
 
-@router.get("/report", summary="生成分类管理报告", dependencies=[DependAuth])
-async def generate_classification_report(request: Request, current_user: User = DependAuth):
+@router.get("/report", summary="生成分类管理报告")
+async def generate_classification_report(request: Request, current_user: User = DependAuthPermission):
     """生成API分类管理报告"""
     formatter = ResponseFormatterV2(request)
 
@@ -152,8 +155,8 @@ async def generate_classification_report(request: Request, current_user: User = 
         return formatter.internal_error(message="生成分类报告失败: 系统错误，请稍后重试")
 
 
-@router.post("/optimize", summary="一键优化API分类系统", dependencies=[DependAuth])
-async def optimize_api_classification_system(request: Request, current_user: User = DependAuth):
+@router.post("/optimize", summary="一键优化API分类系统")
+async def optimize_api_classification_system(request: Request, current_user: User = DependAuthPermission):
     """一键执行完整的API分类系统优化流程"""
     formatter = ResponseFormatterV2(request)
 

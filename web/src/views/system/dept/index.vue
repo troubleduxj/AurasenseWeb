@@ -90,8 +90,20 @@ function handlePageSizeChange(pageSize) {
 const handleRowSelection = (rowKeys, rows) => {
   // 手动更新 selectedRowKeys，确保与 CrudTable 的选择状态同步
   selectedRowKeys.value = [...rowKeys];
+
+  const normalizedRowKeySet = new Set(
+    (rowKeys || []).map((key) => String(key))
+  );
+
+  // CrudTable 当前仅回传 rowKeys，树表场景需要从本地表格数据反查选中项
+  const selectedRows = Array.isArray(rows)
+    ? rows
+    : (tableData.value || []).filter((item) =>
+        normalizedRowKeySet.has(String(item.id))
+      );
+
   // 同时更新标准化组合函数的选择状态
-  setSelectedItems(rows || [], rowKeys || []);
+  setSelectedItems(selectedRows, rowKeys || []);
 };
 
 const {
@@ -124,6 +136,13 @@ const { selectedItems, setSelectedItems, clearSelection } =
     },
   });
 
+const selectedDepartmentItems = computed(() => {
+  const selectedKeySet = new Set(selectedRowKeys.value.map((key) => String(key)));
+  return (tableData.value || []).filter((item) =>
+    selectedKeySet.has(String(item.id))
+  );
+});
+
 const deptOption = ref([]);
 const isDisabled = ref(false);
 
@@ -140,6 +159,22 @@ const buildDeptTree = (depts, parentId = 0) => {
     }
   }
   return tree.sort((a, b) => (a.order || 0) - (b.order || 0));
+};
+
+const flattenDeptTree = (nodes = []) => {
+  const result = [];
+
+  const traverse = (items) => {
+    items.forEach((item) => {
+      result.push(item);
+      if (Array.isArray(item.children) && item.children.length > 0) {
+        traverse(item.children);
+      }
+    });
+  };
+
+  traverse(nodes);
+  return result;
 };
 
 // 部门列表数据获取函数（树形显示）
@@ -187,8 +222,8 @@ const getDeptListData = async (params) => {
       expandedRowKeys.value = getAllParentIds(treeData);
       console.log("自动展开的部门ID:", expandedRowKeys.value);
 
-      // 更新本地表格数据引用，用于批量操作
-      tableData.value = processedData;
+      // 更新本地表格数据引用，用于树表选择后的项目反查与批量操作
+      tableData.value = flattenDeptTree(treeData);
 
       return {
         data: treeData,
@@ -207,10 +242,10 @@ const getDeptListData = async (params) => {
 const getDeptTreeData = async () => {
   try {
     console.log("获取部门树形选择数据");
-    const res = await systemV2Api.getDepts({ page: 1, pageSize: 100 });
+    const res = await systemV2Api.getDepts({ view: "tree" });
     console.log("部门树形数据响应:", res);
 
-    deptOption.value = res.data || [];
+    deptOption.value = res.data?.tree || res.data || [];
     console.log("部门树形选择数据处理完成:", deptOption.value);
   } catch (error) {
     console.error("获取部门树形数据失败:", error);
@@ -1067,10 +1102,14 @@ const columns = [
     <template #action>
       <div class="flex items-center gap-3">
         <BatchDeleteButton
-          :selected-items="selectedItems"
+          :selected-items="selectedDepartmentItems"
           :selected-count="selectedRowKeys.length"
           resource-name="部门"
-          permission="DELETE /api/v2/departments/batch"
+          :permission="[
+            'DELETE /api/v2/departments/batch',
+            'department:batch_delete',
+            'dept:batch_delete',
+          ]"
           :exclude-condition="(dept) => dept.user_count > 0"
           :loading="batchDeleteLoading"
           @batch-delete="handleBatchDelete"

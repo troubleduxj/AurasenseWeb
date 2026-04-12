@@ -10,6 +10,9 @@ import { getApiV2Url } from './api-url';
  * @returns {Object} 诊断结果
  */
 export function runAuthDiagnosis() {
+  const getStoredUserInfo = () =>
+    localStorage.getItem("user_info") || localStorage.getItem("userInfo");
+
   const diagnosis = {
     timestamp: new Date().toISOString(),
     issues: [],
@@ -80,7 +83,7 @@ export function runAuthDiagnosis() {
   }
 
   // 3. 检查用户信息
-  const userInfo = localStorage.getItem("userInfo");
+  const userInfo = getStoredUserInfo();
   if (userInfo) {
     try {
       const parsedUserInfo = JSON.parse(userInfo);
@@ -143,6 +146,7 @@ export function autoFixAuth() {
 
   // 清除损坏的用户信息
   if (diagnosis.issues.includes("用户信息损坏")) {
+    localStorage.removeItem("user_info");
     localStorage.removeItem("userInfo");
     fixResult.actions.push("清除损坏的用户信息");
     console.log("✅ 已清除损坏的用户信息");
@@ -169,7 +173,7 @@ export function autoFixAuth() {
  * 强制清除所有认证数据
  */
 export function clearAllAuthData() {
-  const keys = ["access_token", "userInfo", "auth_debug", "refresh_token"];
+  const keys = ["access_token", "user_info", "userInfo", "auth_debug", "refresh_token"];
 
   keys.forEach((key) => {
     localStorage.removeItem(key);
@@ -187,7 +191,7 @@ export function checkAuthStatus() {
   console.log("🔍 检查认证状态...");
 
   const token = localStorage.getItem("access_token");
-  const userInfo = localStorage.getItem("userInfo");
+  const userInfo = getStoredUserInfo();
   const permissions = localStorage.getItem("permissions");
 
   const result = {

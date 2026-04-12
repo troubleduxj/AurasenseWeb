@@ -181,8 +181,6 @@ const { hasPermission } = usePermission();
 
 // 响应式数据
 const refreshing = ref(false);
-const permissionChecked = ref(false);
-const hasDataPermission = ref(true);
 
 // 立即进行权限检查（同步）
 const immediatePermissionCheck = computed(() => {
@@ -211,7 +209,7 @@ const hasCreatePermission = computed(() => {
 const isPermissionIssue = computed(() => {
   // 如果强制检查权限问题
   if (props.forcePermissionCheck) {
-    return !hasDataPermission.value;
+    return !immediatePermissionCheck.value;
   }
 
   // 如果没有指定权限，不是权限问题
@@ -224,37 +222,11 @@ const isPermissionIssue = computed(() => {
   return !immediatePermissionCheck.value;
 });
 
-// 方法（必须在 watch 之前定义，避免 TDZ 错误）
-const checkPermission = () => {
-  if (!props.permission) {
-    hasDataPermission.value = true;
-    permissionChecked.value = true;
-    return;
-  }
-
-  hasDataPermission.value = hasPermission(props.permission);
-  permissionChecked.value = true;
-};
-
-// 监听权限变化
-watch(
-  () => props.permission,
-  (newPermission) => {
-    if (newPermission) {
-      checkPermission();
-    }
-  },
-  { immediate: true }
-);
-
 // 监听数据变化
 watch(
   () => props.data,
   (newData) => {
-    // 如果数据从无到有，可能是权限问题解决了
-    if (Array.isArray(newData) && newData.length > 0) {
-      hasDataPermission.value = true;
-    }
+    void newData;
   },
   { immediate: true }
 );
@@ -262,9 +234,6 @@ watch(
 const handleRefresh = async () => {
   refreshing.value = true;
   try {
-    // 重新检查权限
-    checkPermission();
-
     // 触发刷新事件
     emit("refresh");
   } finally {
@@ -286,7 +255,7 @@ const handleCreate = () => {
 
 // 暴露方法给父组件
 defineExpose({
-  checkPermission,
+  checkPermission: () => immediatePermissionCheck.value,
   refresh: handleRefresh,
 });
 </script>

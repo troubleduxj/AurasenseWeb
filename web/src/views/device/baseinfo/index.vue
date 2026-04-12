@@ -52,6 +52,7 @@ const {
   handleContactAdmin,
   handleViewRepairRecords,
   handleEventPageChange,
+  handleViewDeviceData,
 } = useDeviceData();
 </script>
 
@@ -135,6 +136,7 @@ const {
       @create="handleAdd"
       @edit="handleEdit"
       @delete="(d) => handleDelete([d.id])"
+      @view-data="handleViewDeviceData"
       @view-repair="handleViewRepairRecords"
     />
 

@@ -1,6 +1,6 @@
 <template>
   <CommonPage
-    v-permission="{ action: 'read', resource: 'weld_time' }"
+    v-permission="{ action: 'read', resource: 'statistics' }"
     show-footer
     title="焊接时长统计"
   >

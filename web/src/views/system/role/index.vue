@@ -93,6 +93,16 @@ const {
   doDelete: systemV2Api.deleteRole,
   doUpdate: systemV2Api.updateRole,
   refresh: () => $table.value?.handleSearch(),
+  editFormMapper: (row) => ({
+    id: row.id,
+    role_name: row.name || row.role_name || "",
+    remark: row.desc || row.remark || row.description || "",
+    role_key: row.role_key,
+    role_sort: row.role_sort,
+    status: row.status,
+    data_scope: row.data_scope,
+    parent_id: row.parent_id,
+  }),
 });
 
 // 修复：增强的保存处理，包含更好的错误反馈
@@ -174,8 +184,12 @@ function buildApiTree(data) {
   console.log("buildApiTree处理的V2数据:", v2Data);
 
   v2Data.forEach((item) => {
+    // 支持二级分组：如果有父分组，使用父分组作为一级，当前分组作为二级
+    const parentGroupName = item["parent_group_name"] || item["group_name"] || "默认分组";
+    const parentGroupCode = item["parent_group_code"] || item["group_code"] || "default";
     const groupName = item["group_name"] || "默认分组";
     const groupCode = item["group_code"] || "default";
+    
     // 去掉/api/v2前缀，使格式与角色权限数据保持一致
     const path = item["path"].replace("/api/v2", "");
     const unique_id = item["method"].toLowerCase() + path;
@@ -185,12 +199,28 @@ function buildApiTree(data) {
       "来源:",
       item,
       "处理后路径:",
-      path
+      path,
+      "父分组:",
+      parentGroupName,
+      "当前分组:",
+      groupName
     );
 
-    if (!(groupCode in groupedData)) {
-      groupedData[groupCode] = {
-        id: `group_${groupCode}`, // 为父级分组节点添加id字段
+    // 一级分组（父分组）
+    if (!(parentGroupCode in groupedData)) {
+      groupedData[parentGroupCode] = {
+        id: `parent_group_${parentGroupCode}`,
+        unique_id: parentGroupCode,
+        path: parentGroupCode,
+        summary: parentGroupName,
+        children: {},
+      };
+    }
+
+    // 二级分组（子分组）
+    if (!(groupCode in groupedData[parentGroupCode].children)) {
+      groupedData[parentGroupCode].children[groupCode] = {
+        id: `group_${groupCode}`,
         unique_id: groupCode,
         path: groupCode,
         summary: groupName,
@@ -198,7 +228,8 @@ function buildApiTree(data) {
       };
     }
 
-    groupedData[groupCode].children.push({
+    // 将API添加到对应二级分组下
+    groupedData[parentGroupCode].children[groupCode].children.push({
       id: item["id"],
       path: item["path"],
       method: item["method"],
@@ -209,8 +240,13 @@ function buildApiTree(data) {
     });
   });
 
-  const processedData = Object.values(groupedData);
-  console.log("构建完成的API树:", processedData);
+  // 将二级分组对象转换为数组
+  const processedData = Object.values(groupedData).map(parentGroup => ({
+    ...parentGroup,
+    children: Object.values(parentGroup.children)
+  }));
+  
+  console.log("构建完成的API树（二级分组）:", processedData);
   return processedData;
 }
 
@@ -230,10 +266,10 @@ const getRoleListData = async (params) => {
 
     if (res?.success !== false) {
       console.log("角色API v2返回数据:", res.data);
-      // 适配器已经处理了嵌套结构，res.data现在直接是角色数组
-      const roleItems = Array.isArray(res.data)
-        ? res.data
-        : res.data?.items || [];
+      // 响应拦截器已经将 data.items 提取为 data 数组
+      const roleItems = Array.isArray(res.data) ? res.data : (res.data?.items || []);
+      const total = res.total || res.meta?.total || (Array.isArray(res.data) ? res.data.length : 0);
+      
       const processedData = roleItems.map((item) => ({
         ...item,
         id: item.id, // 确保id字段存在
@@ -246,7 +282,7 @@ const getRoleListData = async (params) => {
       console.log("第一个角色的ID:", processedData[0]?.id);
       return {
         data: processedData,
-        total: res.total || res.meta?.total || 0,
+        total: total,
       };
     }
     return { data: [], total: 0 };
@@ -393,7 +429,7 @@ const columns = [
           h(
             PermissionButton,
             {
-              permission: "PUT /api/v2/roles/{id}/permissions",
+              permission: "GET /api/v2/roles/{id}/permissions",
               size: "small",
               type: "primary",
               onClick: async () => {
@@ -583,6 +619,8 @@ async function updateRoleAuthorized() {
       Array.isArray(api_ids.value)
     );
     console.log("apiOption数据:", apiOption.value);
+    const allLeafApiIds = Array.from(new Set(collectLeafApiIds(apiOption.value)));
+    console.log("全部叶子API数量:", allLeafApiIds.length);
 
     // 使用ApiPermissionTree组件的getCheckedData方法获取选中的API数据
     let sysApiIds = [];
@@ -655,6 +693,13 @@ async function updateRoleAuthorized() {
       extractApiIds(apiOption.value);
     }
 
+    if (api_ids.value.length >= allLeafApiIds.length && allLeafApiIds.length > 0) {
+      sysApiIds = [...allLeafApiIds];
+      console.log("检测到已全选真实API，直接提交全部叶子API ID", sysApiIds.length);
+    }
+
+    sysApiIds = Array.from(new Set(sysApiIds));
+
     console.log("提取的API权限ID:", sysApiIds);
 
     const result = await systemV2Api.updateRoleAuthorized({
@@ -714,6 +759,21 @@ function handleApiSelectionChange(selectedApis) {
   api_ids.value = selectedApis;
 }
 
+function collectLeafApiIds(nodes, target = []) {
+  if (!Array.isArray(nodes)) return target;
+  nodes.forEach((node) => {
+    if (node.children && node.children.length > 0) {
+      collectLeafApiIds(node.children, target);
+    } else if (node.id != null) {
+      const apiId = parseInt(node.id, 10);
+      if (!Number.isNaN(apiId)) {
+        target.push(apiId);
+      }
+    }
+  });
+  return target;
+}
+
 // 批量选择处理函数
 function handleChecked(rowKeys, rows) {
   console.log("表格选择事件触发，rowKeys:", rowKeys, "rows:", rows);
@@ -738,7 +798,7 @@ function handleChecked(rowKeys, rows) {
 
 <template>
   <CommonPage
-    v-permission="'GET /api/v2/roles'"
+    v-permission:disable="'GET /api/v2/roles'"
     show-footer
     title="角色列表"
     class="system-management-page standard-page system-role-page"
@@ -757,6 +817,7 @@ function handleChecked(rowKeys, rows) {
         <PermissionButton
           permission="POST /api/v2/roles"
           type="primary"
+          :disableWhenNoPermission="false"
           @click="handleAdd"
         >
           <TheIcon

@@ -274,7 +274,13 @@ export const compatibilityApi = {
   createRole: wrapApiWithErrorHandler((data = {}) => roleApi.create(data)),
   updateRole: wrapApiWithErrorHandler((data = {}) => {
     const { id, ...updateData } = data;
-    return roleApi.update(id || data.role_id, updateData);
+
+    if (!id || isNaN(id) || id <= 0) {
+      console.error("角色更新失败：ID无效", { id, data });
+      throw new Error(`角色ID无效: ${id}`);
+    }
+
+    return roleApi.update(id, { id, ...updateData });
   }),
   deleteRole: wrapApiWithErrorHandler((params = {}) =>
     roleApi.delete(params.role_id || params.id)

@@ -10,10 +10,11 @@ from tortoise.transactions import in_transaction
 from tortoise.exceptions import DoesNotExist, IntegrityError
 from fastapi.exceptions import HTTPException
 from app.core.versioning import version_required
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission, DependAuthPermission as DependAuth
 from app.core.batch_delete_decorators import require_batch_delete_permission
 from app.models import User
 from app.controllers.user import user_controller
+from app.services.permission_service import permission_service
 from typing import Optional, List, Dict, Any
 import logging
 from pydantic import BaseModel
@@ -89,9 +90,7 @@ class UserSearchRequest(BaseModel):
     sort_order: Optional[str] = "desc"  # asc 或 desc
 
 
-@router.get(
-    "/", summary="获取用户列表 v2", description="获取用户列表 - v2版本使用标准化响应", dependencies=[DependAuth]
-)
+@router.get("/", summary="获取用户列表 v2", description="获取用户列表 - v2版本使用标准化响应")
 async def get_users_v2(
     request: Request,
     page: int = 1,
@@ -99,7 +98,7 @@ async def get_users_v2(
     username: Optional[str] = None,
     email: Optional[str] = None,
     dept_id: Optional[int] = None,
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     # 添加调试日志
     logger = logging.getLogger(__name__)
@@ -196,7 +195,7 @@ async def export_users_v2(
     email: Optional[str] = None,
     dept_id: Optional[int] = None,
     is_active: Optional[bool] = None,
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """
     导出用户数据 v2版本
@@ -308,7 +307,9 @@ async def export_users_v2(
 
 @router.delete("/batch", summary="批量删除用户 v2")
 @require_batch_delete_permission("user")
-async def batch_delete_users_v2(request: Request, batch_request: BatchDeleteRequest, current_user: User = DependAuth):
+async def batch_delete_users_v2(
+    request: Request, batch_request: BatchDeleteRequest, current_user: User = DependAuthPermission
+):
     """
     批量删除用户 v2版本
 
@@ -400,7 +401,7 @@ async def batch_delete_users_v2(request: Request, batch_request: BatchDeleteRequ
 
 
 @router.get("/{user_id}", summary="获取用户详情 v2")
-async def get_user_v2(user_id: int, request: Request, current_user: User = DependAuth):
+async def get_user_v2(user_id: int, request: Request, current_user: User = DependAuthPermission):
     """
     获取用户详情 v2版本
 
@@ -452,7 +453,7 @@ async def update_user_v2(
     is_superuser: Optional[bool] = Body(None, description="是否超级用户"),
     role_ids: Optional[List[int]] = Body(None, description="角色ID列表"),
     dept_id: Optional[int] = Body(None, description="部门ID"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """
     更新用户 v2版本
@@ -589,7 +590,7 @@ async def update_user_v2(
 
 
 @router.post("/", summary="创建用户 v2")
-async def create_user_v2(request: Request, user_data: CreateUserRequest, current_user: User = DependAuth):
+async def create_user_v2(request: Request, user_data: CreateUserRequest, current_user: User = DependAuthPermission):
     """
     创建用户 v2版本
 
@@ -720,7 +721,7 @@ async def create_user_v2(request: Request, user_data: CreateUserRequest, current
 
 
 @router.delete("/{user_id}", summary="删除用户 v2")
-async def delete_user_v2(user_id: int, request: Request, current_user: User = DependAuth):
+async def delete_user_v2(user_id: int, request: Request, current_user: User = DependAuthPermission):
     """
     删除用户 v2版本
 
@@ -752,6 +753,7 @@ async def delete_user_v2(user_id: int, request: Request, current_user: User = De
 
         # 删除用户
         await user.delete()
+        await permission_service.refresh_user_permissions(user_id)
 
         return formatter.success(
             data={"deleted_user_id": user_id}, message="用户删除成功", resource_type="user", resource_id=str(user_id)
@@ -778,7 +780,7 @@ async def delete_user_v2(user_id: int, request: Request, current_user: User = De
 
 
 @router.get("/{user_id}/roles", summary="获取用户角色 v2")
-async def get_user_roles_v2(user_id: int, request: Request, current_user: User = DependAuth):
+async def get_user_roles_v2(user_id: int, request: Request, current_user: User = DependAuthPermission):
     """
     获取用户角色 v2版本
 
@@ -840,7 +842,7 @@ async def get_user_roles_v2(user_id: int, request: Request, current_user: User =
 
 
 @router.get("/{user_id}/permissions", summary="获取用户权限 v2")
-async def get_user_permissions_v2(user_id: int, request: Request, current_user: User = DependAuth):
+async def get_user_permissions_v2(user_id: int, request: Request, current_user: User = DependAuthPermission):
     """
     获取用户权限 v2版本
 
@@ -931,7 +933,7 @@ async def get_user_permissions_v2(user_id: int, request: Request, current_user: 
 
 @router.put("/{user_id}/roles", summary="设置用户角色 v2")
 async def set_user_roles_v2(
-    user_id: int, request: Request, roles_data: SetUserRolesRequest, current_user: User = DependAuth
+    user_id: int, request: Request, roles_data: SetUserRolesRequest, current_user: User = DependAuthPermission
 ):
     """
     设置用户角色 v2版本
@@ -967,6 +969,7 @@ async def set_user_roles_v2(
 
         # 使用控制器更新角色
         await user_controller.update_roles(user, roles_data.role_ids)
+        await permission_service.refresh_user_permissions(user_id)
 
         # 获取更新后的角色信息
         updated_roles = await user.roles.all()
@@ -1014,7 +1017,9 @@ async def set_user_roles_v2(
 
 
 @router.patch("/_batch-update", summary="批量更新用户 v2")
-async def batch_update_users_v2(request: Request, batch_data: BatchUpdateUserRequest, current_user: User = DependAuth):
+async def batch_update_users_v2(
+    request: Request, batch_data: BatchUpdateUserRequest, current_user: User = DependAuthPermission
+):
     """
     批量更新用户 v2版本
 
@@ -1175,6 +1180,13 @@ async def batch_update_users_v2(request: Request, batch_data: BatchUpdateUserReq
                 )
 
         formatter = create_formatter(request)
+        touched_user_ids = [
+            item.get("user_id") or item.get("id")
+            for item in batch_data.updates
+            if item.get("user_id") or item.get("id")
+        ]
+        for touched_user_id in set(touched_user_ids):
+            await permission_service.refresh_user_permissions(touched_user_id)
         return formatter.success(
             data={
                 "total_requested": len(batch_data.updates),
@@ -1209,7 +1221,9 @@ async def batch_update_users_v2(request: Request, batch_data: BatchUpdateUserReq
 
 
 @router.patch("/{user_id}", summary="更新用户 v2")
-async def patch_user_v2(user_id: int, request: Request, patch_data: UserPatchRequest, current_user: User = DependAuth):
+async def patch_user_v2(
+    user_id: int, request: Request, patch_data: UserPatchRequest, current_user: User = DependAuthPermission
+):
     """
     部分更新用户 v2版本
 
@@ -1356,7 +1370,7 @@ async def patch_user_v2(user_id: int, request: Request, patch_data: UserPatchReq
 
 @router.post("/{user_id}/actions/reset-password", summary="重置用户密码 v2")
 async def reset_user_password_v2(
-    user_id: int, request: Request, password_data: ResetPasswordRequest, current_user: User = DependAuth
+    user_id: int, request: Request, password_data: ResetPasswordRequest, current_user: User = DependAuthPermission
 ):
     """
     重置用户密码 v2版本
@@ -1417,7 +1431,7 @@ async def reset_user_password_v2(
 
 
 @router.post("/{user_id}/actions/activate", summary="激活用户 v2")
-async def activate_user_v2(user_id: int, request: Request, current_user: User = DependAuth):
+async def activate_user_v2(user_id: int, request: Request, current_user: User = DependAuthPermission):
     """
     激活用户 v2版本
 
@@ -1468,7 +1482,7 @@ async def activate_user_v2(user_id: int, request: Request, current_user: User = 
 
 
 @router.post("/{user_id}/actions/deactivate", summary="禁用用户 v2")
-async def deactivate_user_v2(user_id: int, request: Request, current_user: User = DependAuth):
+async def deactivate_user_v2(user_id: int, request: Request, current_user: User = DependAuthPermission):
     """
     禁用用户 v2版本
 
@@ -1534,7 +1548,7 @@ async def deactivate_user_v2(user_id: int, request: Request, current_user: User 
 
 @router.patch("/{user_id}/status", summary="更新用户状态 v2")
 async def update_user_status_v2(
-    user_id: int, request: Request, status_data: UserStatusRequest, current_user: User = DependAuth
+    user_id: int, request: Request, status_data: UserStatusRequest, current_user: User = DependAuthPermission
 ):
     """
     更新用户状态 v2版本
@@ -1605,7 +1619,9 @@ async def update_user_status_v2(
 
 
 @router.post("/_batch-activate", summary="批量激活用户 v2")
-async def batch_activate_users_v2(request: Request, batch_data: BatchUserRequest, current_user: User = DependAuth):
+async def batch_activate_users_v2(
+    request: Request, batch_data: BatchUserRequest, current_user: User = DependAuthPermission
+):
     """
     批量激活用户 v2版本
 
@@ -1685,7 +1701,9 @@ async def batch_activate_users_v2(request: Request, batch_data: BatchUserRequest
 
 
 @router.post("/_batch-deactivate", summary="批量禁用用户 v2")
-async def batch_deactivate_users_v2(request: Request, batch_data: BatchUserRequest, current_user: User = DependAuth):
+async def batch_deactivate_users_v2(
+    request: Request, batch_data: BatchUserRequest, current_user: User = DependAuthPermission
+):
     """
     批量禁用用户 v2版本
 
@@ -1795,7 +1813,9 @@ async def batch_deactivate_users_v2(request: Request, batch_data: BatchUserReque
 
 
 @router.post("/_batch-create", summary="批量创建用户 v2")
-async def batch_create_users_v2(request: Request, batch_data: BatchCreateUserRequest, current_user: User = DependAuth):
+async def batch_create_users_v2(
+    request: Request, batch_data: BatchCreateUserRequest, current_user: User = DependAuthPermission
+):
     """
     批量创建用户 v2版本
 
@@ -1919,6 +1939,8 @@ async def batch_create_users_v2(request: Request, batch_data: BatchCreateUserReq
                 )
 
         formatter = create_formatter(request)
+        for created_user in created_users:
+            await permission_service.refresh_user_permissions(created_user["id"])
         return formatter.created(
             data={
                 "total_requested": len(batch_data.users),
@@ -1941,7 +1963,7 @@ async def batch_create_users_v2(request: Request, batch_data: BatchCreateUserReq
 
 
 @router.post("/search", summary="复杂查询用户 v2")
-async def search_users_v2(request: Request, search_data: UserSearchRequest, current_user: User = DependAuth):
+async def search_users_v2(request: Request, search_data: UserSearchRequest, current_user: User = DependAuthPermission):
     """
     复杂查询用户 v2版本
 

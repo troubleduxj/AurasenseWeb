@@ -19,6 +19,8 @@ REM ========================================
 REM 生成时间戳和版本号
 REM ========================================
 set PROJECT_ROOT=%~dp0..\..
+set BUILD_LOG=%PROJECT_ROOT%\offline_package_build.log
+echo [START] %date% %time% > "%BUILD_LOG%"
 
 REM 获取当前日期时间（格式：YYYYMMDD_HHMMSS）
 for /f "tokens=2 delims==" %%I in ('wmic os get localdatetime /value') do set datetime=%%I
@@ -34,6 +36,54 @@ if "%GIT_VERSION%"=="" (
 )
 
 REM 去除版本号中的 'v' 前缀（如果有）
+set LATEST_TAG=
+set AUTO_VERSION=
+for /f "delims=" %%i in ('git tag --list "v*" --sort=-v:refname 2^>nul') do (
+    if not defined LATEST_TAG set LATEST_TAG=%%i
+)
+if "%LATEST_TAG%"=="" (
+    set AUTO_VERSION=v0.01
+) else (
+    for /f "usebackq delims=" %%i in (`powershell -NoProfile -Command "$tag='%LATEST_TAG%'; if ($tag -notmatch '^v?(\\d+)(\\.\\d+)?$') { throw 'Unsupported tag format: ' + $tag }; $numeric = [decimal]($tag.TrimStart('v')); $next = $numeric + [decimal]'0.01'; 'v' + $next.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)"`) do set AUTO_VERSION=%%i
+)
+if not defined AUTO_VERSION (
+    echo [ERROR] Failed to calculate next git tag from latest tag: %LATEST_TAG%
+    echo [INFO] Supported tag format example: v0.01, v0.02, v1.25
+    pause
+    exit /b 1
+)
+set VERSION=%AUTO_VERSION%
+
+git rev-parse --is-inside-work-tree >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Current directory is not a git repository. Unable to create auto version tag.
+    pause
+    exit /b 1
+)
+
+set GIT_DIRTY=
+for /f "delims=" %%i in ('git status --porcelain 2^>nul') do (
+    if not defined GIT_DIRTY set GIT_DIRTY=1
+)
+if defined GIT_DIRTY (
+    echo [ERROR] Git working tree is not clean. Commit or stash changes before packaging.
+    echo [INFO] Current uncommitted changes:
+    git status --short
+    pause
+    exit /b 1
+)
+
+git tag -a %VERSION% -m "Offline package %VERSION%" >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Failed to create git tag: %VERSION%
+    echo [INFO] Please check existing tags and current tag format.
+    pause
+    exit /b 1
+)
+
+echo [INFO] Auto-created local git tag: %VERSION%
+echo [INFO] Auto-created local git tag: %VERSION%>> "%BUILD_LOG%"
+
 set VERSION_NUM=%VERSION:v=%
 
 REM 构建打包目录名称
@@ -41,6 +91,7 @@ set PACKAGE_NAME=offline_deploy_%VERSION_NUM%_%TIMESTAMP%
 set PACKAGE_DIR=%PROJECT_ROOT%\releases\%PACKAGE_NAME%
 set OFFLINE_PKG=%PACKAGE_DIR%\offline_packages
 set TEMP_WEB=%PROJECT_ROOT%\web_npm_temp
+call :verify_environment
 
 echo ========================================
 echo 打包信息
@@ -53,6 +104,8 @@ echo.
 
 echo 是否继续？此操作会创建临时目录用于 npm 安装
 pause
+
+
 
 REM 检查环境
 echo.
@@ -116,6 +169,7 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
+call :verify_node_modules
 cd "%PROJECT_ROOT%"
 echo [成功] npm 依赖安装完成
 
@@ -151,6 +205,12 @@ cd "%PROJECT_ROOT%"
 call .venv\Scripts\activate
 pip download -r requirements.txt -d "%OFFLINE_PKG%" --no-cache-dir
 if errorlevel 1 (
+    echo [ERROR] Python offline dependency download failed. Packaging stopped.
+    pause
+    exit /b 1
+)
+call :verify_python_offline_packages
+if errorlevel 1 (
     echo [警告] 部分包下载失败，但会继续...
 )
 
@@ -180,6 +240,7 @@ if errorlevel 1 (
 
 echo 复制构建产物...
 xcopy "%TEMP_WEB%\dist" "%PACKAGE_DIR%\web\dist\" /E /I /Q
+call :verify_frontend_build
 cd "%PROJECT_ROOT%"
 echo [成功] 前端构建完成
 
@@ -626,7 +687,159 @@ REM 列出最近的打包版本
 echo ========================================
 echo 最近的打包版本 (最多显示5个):
 echo ========================================
+call :write_package_metadata
 dir /b /o-d "%PROJECT_ROOT%\releases" | findstr "offline_deploy_" | more +0 | findstr /n "^" | findstr "^[1-5]:"
 echo.
 
 pause
+
+goto :eof
+
+:verify_environment
+if not exist "%PROJECT_ROOT%\.venv" (
+    echo [ERROR] Missing .venv directory
+    pause
+    exit /b 1
+)
+if not exist "%PROJECT_ROOT%\.venv\Scripts\python.exe" (
+    echo [ERROR] Missing .venv\Scripts\python.exe
+    pause
+    exit /b 1
+)
+where npm >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] npm not found. Please install Node.js 18+ first.
+    pause
+    exit /b 1
+)
+where node >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] node not found. Please install Node.js 18+ first.
+    pause
+    exit /b 1
+)
+where powershell >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] PowerShell not found. Unable to generate package checksums.
+    pause
+    exit /b 1
+)
+where tar >nul 2>&1
+if errorlevel 1 (
+    echo [WARN] tar not found. PowerShell compression fallback will be used.
+)
+for /f "delims=" %%i in ('node -v 2^>nul') do set NODE_VERSION=%%i
+for /f "delims=" %%i in ('npm -v 2^>nul') do set NPM_VERSION=%%i
+for /f "delims=" %%i in ('"%PROJECT_ROOT%\.venv\Scripts\python.exe" --version 2^>^&1') do set PYTHON_VERSION=%%i
+echo [ENV] Python: %PYTHON_VERSION%
+echo [ENV] Node: %NODE_VERSION%
+echo [ENV] npm: %NPM_VERSION%
+echo [ENV] Python: %PYTHON_VERSION%>> "%BUILD_LOG%"
+echo [ENV] Node: %NODE_VERSION%>> "%BUILD_LOG%"
+echo [ENV] npm: %NPM_VERSION%>> "%BUILD_LOG%"
+set NODE_MAJOR=
+for /f "tokens=1 delims=." %%i in ("%NODE_VERSION:v=%") do set NODE_MAJOR=%%i
+if "%NODE_MAJOR%"=="" (
+    echo [ERROR] Failed to parse Node.js version: %NODE_VERSION%
+    pause
+    exit /b 1
+)
+if %NODE_MAJOR% LSS 18 (
+    echo [ERROR] Node.js version is too low: %NODE_VERSION%. Required: 18+
+    pause
+    exit /b 1
+)
+exit /b 0
+
+:verify_node_modules
+if not exist "%TEMP_WEB%\node_modules" (
+    echo [ERROR] npm install completed but node_modules was not created.
+    pause
+    exit /b 1
+)
+exit /b 0
+
+:verify_python_offline_packages
+dir /b "%OFFLINE_PKG%\*.whl" >nul 2>&1
+if errorlevel 1 (
+    dir /b "%OFFLINE_PKG%\*.tar.gz" >nul 2>&1
+    if errorlevel 1 (
+        echo [ERROR] No Python offline packages were downloaded into offline_packages.
+        pause
+        exit /b 1
+    )
+)
+for /f %%i in ('dir /b "%OFFLINE_PKG%" ^| find /c /v ""') do set OFFLINE_PKG_COUNT=%%i
+echo [CHECK] Python offline package count: %OFFLINE_PKG_COUNT%
+echo [CHECK] Python offline package count: %OFFLINE_PKG_COUNT%>> "%BUILD_LOG%"
+exit /b 0
+
+:verify_frontend_build
+if not exist "%PACKAGE_DIR%\web\dist\index.html" (
+    echo [ERROR] Missing web\dist\index.html after frontend build.
+    pause
+    exit /b 1
+)
+exit /b 0
+
+:verify_archives
+if exist "%PACKAGE_DIR%\web_node_modules.tar.gz" exit /b 0
+if exist "%PACKAGE_DIR%\web_node_modules.zip" exit /b 0
+echo [ERROR] Frontend dependency archive was not generated.
+pause
+exit /b 1
+
+:write_package_metadata
+call :verify_archives
+(
+echo PackageName=%PACKAGE_NAME%
+echo Version=%VERSION%
+echo Timestamp=%TIMESTAMP%
+echo BuildTime=%date% %time%
+echo PythonVersion=%PYTHON_VERSION%
+echo NodeVersion=%NODE_VERSION%
+echo NpmVersion=%NPM_VERSION%
+echo OfflinePythonPackages=%OFFLINE_PKG_COUNT%
+) > "%PACKAGE_DIR%\PACKAGE_MANIFEST.txt"
+
+(
+echo DeviceMonitor Offline Package Checksums
+echo ========================================
+echo PackageName: %PACKAGE_NAME%
+echo Version: %VERSION%
+echo Timestamp: %TIMESTAMP%
+echo.
+) > "%PACKAGE_DIR%\CHECKSUMS.txt"
+
+if exist "%PACKAGE_DIR%\web_node_modules.tar.gz" (
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo [web_node_modules.tar.gz]
+    certutil -hashfile "%PACKAGE_DIR%\web_node_modules.tar.gz" SHA256 >> "%PACKAGE_DIR%\CHECKSUMS.txt"
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo.
+)
+if exist "%PACKAGE_DIR%\web_node_modules.zip" (
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo [web_node_modules.zip]
+    certutil -hashfile "%PACKAGE_DIR%\web_node_modules.zip" SHA256 >> "%PACKAGE_DIR%\CHECKSUMS.txt"
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo.
+)
+if exist "%PACKAGE_DIR%\web\dist\index.html" (
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo [web\dist\index.html]
+    certutil -hashfile "%PACKAGE_DIR%\web\dist\index.html" SHA256 >> "%PACKAGE_DIR%\CHECKSUMS.txt"
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo.
+)
+if exist "%PACKAGE_DIR%\requirements.txt" (
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo [requirements.txt]
+    certutil -hashfile "%PACKAGE_DIR%\requirements.txt" SHA256 >> "%PACKAGE_DIR%\CHECKSUMS.txt"
+    >> "%PACKAGE_DIR%\CHECKSUMS.txt" echo.
+)
+
+if not exist "%PACKAGE_DIR%\PACKAGE_MANIFEST.txt" (
+    echo [ERROR] Failed to generate PACKAGE_MANIFEST.txt
+    pause
+    exit /b 1
+)
+if not exist "%PACKAGE_DIR%\CHECKSUMS.txt" (
+    echo [ERROR] Failed to generate CHECKSUMS.txt
+    pause
+    exit /b 1
+)
+exit /b 0

@@ -182,7 +182,7 @@ const props = defineProps({
 
 const emit = defineEmits(["click", "permission-change"]);
 
-const { hasPermission, hasButtonPermission, hasRole } = usePermission();
+const { hasPermission, hasRole } = usePermission();
 
 // 权限状态追踪
 const previousPermissionState = ref(null);
@@ -322,7 +322,7 @@ const handleClick = (event) => {
 };
 
 // 调试信息 (开发环境)
-if (process.env.NODE_ENV === "development") {
+if (import.meta.env.DEV) {
   watch(
     () => [props.resource, props.action, props.permission, props.pagePath],
     () => {

@@ -5,7 +5,8 @@
 import { defineStore } from 'pinia'
 import type { User } from '@device-monitor/shared/types'
 import { resetRouter } from '@/router'
-import { useTagsStore, usePermissionStore } from '@/store'
+import { useTagsStore } from '@/store'
+import { useEnhancedPermissionStore } from '@/store/modules/permission'
 import { removeToken, toLogin, getToken } from '@/utils'
 import { authApi } from '@/api/system-v2'
 
@@ -138,7 +139,7 @@ export const useUserStore = defineStore('user', {
         await new Promise(resolve => setTimeout(resolve, 100))
         
         const { resetTags } = useTagsStore()
-        const { resetPermission } = usePermissionStore()
+        const { resetPermission } = useEnhancedPermissionStore()
         
         // 先清理token和权限数据
         removeToken()

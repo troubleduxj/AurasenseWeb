@@ -5,12 +5,16 @@
 
 import { useUserStore } from "@/store/modules/user";
 import { useEnhancedPermissionStore } from "@/store/modules/permission";
+import { getToken, isNullOrWhitespace } from "@/utils";
 import {
   basicRoutes,
   asyncRoutes,
   NOT_FOUND_ROUTE,
   EMPTY_ROUTE,
 } from "./routes";
+import { buildDynamicRoutes } from "./route-builder";
+
+const isDev = import.meta.env.MODE === "development";
 
 /**
  * 动态路由管理器类
@@ -18,9 +22,11 @@ import {
 class DynamicRouteManager {
   constructor() {
     this.isInitialized = false;
+    this.isInitializing = false;
     this.loadedRoutes = new Set();
     this.routeUpdateCallbacks = [];
     this.router = null;
+    this.bootstrapPromise = null;
   }
 
   /**
@@ -35,20 +41,79 @@ class DynamicRouteManager {
    */
   async initialize() {
     if (this.isInitialized) {
-      console.log("动态路由系统已初始化");
+      if (isDev) {
+        console.log("动态路由系统已初始化");
+      }
       return;
     }
 
-    console.log("初始化动态路由系统...");
-
-    try {
-      await this.loadDynamicRoutes();
-      this.isInitialized = true;
-      console.log("动态路由系统初始化完成");
-    } catch (error) {
-      console.error("动态路由系统初始化失败:", error);
-      throw error;
+    if (this.bootstrapPromise) {
+      if (isDev) {
+        console.log("动态路由系统初始化进行中，复用现有Promise");
+      }
+      return await this.bootstrapPromise;
     }
+
+    if (isDev) {
+      console.log("初始化动态路由系统...");
+    }
+
+    this.isInitializing = true;
+    this.bootstrapPromise = (async () => {
+      try {
+        const initialized = await this.loadDynamicRoutes();
+        this.isInitialized = initialized === true;
+        console.log(
+          this.isInitialized
+            ? "动态路由系统初始化完成"
+            : "动态路由系统未完成初始化，等待登录后再次触发"
+        );
+      } catch (error) {
+        console.error("动态路由系统初始化失败:", error);
+        throw error;
+      } finally {
+        this.isInitializing = false;
+        this.bootstrapPromise = null;
+      }
+    })();
+
+    return await this.bootstrapPromise;
+  }
+
+  /**
+   * 执行登录后的统一权限初始化
+   */
+  async bootstrapPermissions() {
+    const userStore = useUserStore();
+    const permissionStore = useEnhancedPermissionStore();
+    const token = getToken();
+
+    if (userStore.isLoggingOut) {
+      if (isDev) {
+        console.log("正在登出，跳过权限初始化");
+      }
+      return { routes: [], apis: [] };
+    }
+
+    if (isNullOrWhitespace(token)) {
+      if (isDev) {
+        console.log("无token，跳过权限初始化");
+      }
+      return { routes: [], apis: [] };
+    }
+
+    if (!userStore.userId) {
+      await userStore.getUserInfo();
+    }
+
+    const userMenus = await permissionStore.getUserMenus();
+    const accessRoutes = buildDynamicRoutes(userMenus);
+    const accessApis = await permissionStore.getAccessApis();
+
+    return {
+      routes: accessRoutes || [],
+      apis: accessApis || [],
+    };
   }
 
   /**
@@ -56,35 +121,30 @@ class DynamicRouteManager {
    */
   async loadDynamicRoutes() {
     const userStore = useUserStore();
-    const permissionStore = useEnhancedPermissionStore();
+    const token = getToken();
 
     // 检查是否正在登出
     if (userStore.isLoggingOut) {
-      console.log("正在登出，跳过动态路由加载");
-      return;
+      if (isDev) {
+        console.log("正在登出，跳过动态路由加载");
+      }
+      return false;
     }
 
     // 检查token
-    if (!userStore.token) {
-      console.log("无token，跳过动态路由加载");
+    if (isNullOrWhitespace(token)) {
+      if (isDev) {
+        console.log("无token，跳过动态路由加载");
+      }
       this.addEmptyRoute();
-      return;
+      return false;
     }
 
     console.log("开始加载动态路由...");
 
     try {
-      // 确保用户信息已加载
-      if (!userStore.userId) {
-        await userStore.getUserInfo();
-      }
-
-      // 生成基于权限的路由
-      const accessRoutes = await permissionStore.generateRoutes();
+      const { routes: accessRoutes } = await this.bootstrapPermissions();
       console.log("生成的权限路由数量:", accessRoutes.length);
-
-      // 获取API权限
-      await permissionStore.getAccessApis();
 
       // 添加权限路由到路由器
       this.addAccessRoutes(accessRoutes);
@@ -102,6 +162,7 @@ class DynamicRouteManager {
       this.triggerRouteUpdateCallbacks();
 
       console.log("动态路由加载完成");
+      return true;
     } catch (error) {
       console.error("加载动态路由失败:", error);
       throw error;
@@ -114,6 +175,11 @@ class DynamicRouteManager {
   addAccessRoutes(routes) {
     const routeList = Array.isArray(routes) ? routes : [];
     console.log("📋 开始添加权限路由，共", routeList.length, "个");
+    
+    // 同步到 PermissionStore，确保侧边菜单能正确显示
+    const permissionStore = useEnhancedPermissionStore();
+    permissionStore.accessRoutes = routeList;
+    
     routeList.forEach((route, index) => {
       try {
         if (!route || typeof route !== "object") {
@@ -273,6 +339,10 @@ class DynamicRouteManager {
     this.loadedRoutes.clear();
     this.isInitialized = false;
 
+    // 清空 PermissionStore 中的 accessRoutes
+    const permissionStore = useEnhancedPermissionStore();
+    permissionStore.accessRoutes = [];
+
     console.log("动态路由重置完成");
   }
 
@@ -283,11 +353,17 @@ class DynamicRouteManager {
     console.log("刷新动态路由...");
 
     try {
+      if (this.bootstrapPromise) {
+        console.log("动态路由刷新前等待现有初始化完成...");
+        await this.bootstrapPromise;
+      }
+
       // 重置路由
       this.resetDynamicRoutes();
 
       // 重新加载路由
-      await this.loadDynamicRoutes();
+      const initialized = await this.loadDynamicRoutes();
+      this.isInitialized = initialized === true;
 
       console.log("动态路由刷新完成");
     } catch (error) {

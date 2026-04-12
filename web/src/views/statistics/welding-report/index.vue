@@ -3,7 +3,7 @@
     <template #action>
       <!-- 导出按钮 -->
       <PermissionButton
-        permission="GET /api/v2/statistics/welding-report/export"
+        permission="GET /api/v2/devices/statistics"
         type="primary"
         @click="handleExport"
       >

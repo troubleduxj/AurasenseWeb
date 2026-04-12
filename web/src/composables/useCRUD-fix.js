@@ -18,6 +18,7 @@ export function useCRUD({
   doDelete,
   doUpdate,
   refresh,
+  editFormMapper,
 }) {
   const modalVisible = ref(false);
   const modalAction = ref("");
@@ -37,12 +38,11 @@ export function useCRUD({
   function handleEdit(row) {
     modalAction.value = "edit";
     modalVisible.value = true;
-    // 修复：正确映射字段，确保表单字段与数据字段对应
-    modalForm.value = {
-      id: row.id,
-      role_name: row.name || row.role_name, // 将 name 映射到 role_name
-      remark: row.desc || row.remark, // 将 desc 映射到 remark
-    };
+    modalForm.value = editFormMapper
+      ? editFormMapper(row)
+      : {
+          ...row,
+        };
   }
 
   /** 查看 */

@@ -10,12 +10,12 @@
           :selected-items="selectedItems"
           :selected-count="selectedCount"
           resource-name="系统参数"
-          permission="system_param:batch_delete"
+          permission="DELETE /api/v2/system-params/batch"
           :exclude-condition="(item) => item.is_system"
           @batch-delete="handleBatchDelete"
         />
         <PermissionButton
-          permission="POST /api/v2/system/params"
+          permission="POST /api/v2/system-params"
           type="primary"
           @click="handleAdd"
         >
@@ -327,7 +327,7 @@ const columns = [
         h(
           PermissionButton,
           {
-            permission: "PUT /api/v2/system/params/{id}",
+            permission: "PUT /api/v2/system-params/{id}",
             size: "small",
             type: "primary",
             style: "margin-right: 8px;",
@@ -342,13 +342,13 @@ const columns = [
         h(
           PermissionButton,
           {
-            permission: "DELETE /api/v2/system/params/{id}",
+            permission: "DELETE /api/v2/system-params/{id}",
             size: "small",
             type: "error",
             needConfirm: true,
             confirmTitle: "删除确认",
             confirmContent: "确定删除该系统参数吗？此操作不可恢复。",
-            onConfirm: () => handleDelete([row.id]),
+            onConfirm: () => handleDelete({ id: row.id }),
           },
           {
             default: () => "删除",

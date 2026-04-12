@@ -214,12 +214,78 @@ export const compatibilityApi = {
 }
 
 /**
+ * 维修记录 API 类型定义
+ */
+export interface RepairRecord {
+  id?: number
+  device_number: string
+  device_name?: string
+  device_type?: string
+  repair_date?: string
+  repair_type?: string
+  fault_description?: string
+  repair_content?: string
+  repair_cost?: number
+  repair_status?: string
+  repaired_by?: string
+  completion_date?: string
+  remark?: string
+}
+
+/**
+ * 维修记录 API
+ */
+export const repairRecordsApi = {
+  list: (params?: Record<string, any>) => {
+    return request({
+      url: '/api/v2/device/maintenance/repair-records',
+      method: 'get',
+      params
+    })
+  },
+  get: (id: number | string) => {
+    return request({
+      url: `/api/v2/device/maintenance/repair-records/${id}`,
+      method: 'get'
+    })
+  },
+  create: (data: RepairRecord) => {
+    return request({
+      url: '/api/v2/device/maintenance/repair-records',
+      method: 'post',
+      data
+    })
+  },
+  update: (id: number | string, data: RepairRecord) => {
+    return request({
+      url: `/api/v2/device/maintenance/repair-records/${id}`,
+      method: 'put',
+      data
+    })
+  },
+  delete: (id: number | string) => {
+    return request({
+      url: `/api/v2/device/maintenance/repair-records/${id}`,
+      method: 'delete'
+    })
+  },
+  checkDuplicate: (params: { device_number: string; repair_date: string }) => {
+    return request({
+      url: '/api/v2/device/maintenance/repair-records/check-duplicate',
+      method: 'get',
+      params
+    })
+  }
+}
+
+/**
  * 导出 API
  */
 export const deviceV2Api = {
   deviceTypes,
   devices,
-  deviceFields
+  deviceFields,
+  repairRecords: repairRecordsApi
 }
 
 /**

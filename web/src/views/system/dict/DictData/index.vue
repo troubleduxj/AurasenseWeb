@@ -258,7 +258,7 @@ const columns = [
         h(
           PermissionButton,
           {
-            permission: "PUT /api/v2/dict/data/{id}",
+            permission: "PUT /api/v2/dict-data/{id}",
             size: "small",
             type: "primary",
             style: "margin-right: 8px;",
@@ -272,7 +272,7 @@ const columns = [
         h(
           PermissionButton,
           {
-            permission: "DELETE /api/v2/dict/data/{id}",
+            permission: "DELETE /api/v2/dict-data/{id}",
             size: "small",
             type: "error",
             needConfirm: true,
@@ -383,12 +383,12 @@ const validateDictData = {
           :selected-items="selectedItems"
           :selected-count="selectedRowKeys.length"
           resource-name="字典数据"
-          permission="dict_data:batch_delete"
+          permission="DELETE /api/v2/dict-data/batch"
           :loading="batchDeleteLoading"
           @batch-delete="handleBatchDelete"
         />
         <PermissionButton
-          permission="POST /api/v2/dict/data"
+          permission="POST /api/v2/dict-data"
           type="primary"
           @click="handleAdd"
         >

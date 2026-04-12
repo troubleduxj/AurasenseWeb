@@ -10,7 +10,7 @@ from tortoise.transactions import in_transaction
 
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
 from app.schemas.base import BatchDeleteRequest
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission, DependAuthPermission as DependAuth
 from app.models.admin import User, Menu
 from tortoise.exceptions import DoesNotExist, IntegrityError
 from fastapi.exceptions import HTTPException
@@ -18,6 +18,7 @@ from app.core.batch_delete_decorators import require_batch_delete_permission
 from app.controllers.menu import menu_controller
 from app.schemas.menus import MenuCreate, MenuUpdate
 from app.log import logger
+from app.core.permission_cache import permission_cache_manager
 
 router = APIRouter()
 
@@ -364,6 +365,7 @@ async def batch_create_menus(request: Request, menus_data: List[MenuCreate], cur
                 resource_type="menus",
             )
         else:
+            await permission_cache_manager.clear_all_permission_cache()
             return formatter.success(
                 data=response_data, message=f"Successfully created {len(created_menus)} menus", code=201
             )
@@ -544,6 +546,7 @@ async def batch_update_menus(request: Request, updates: List[dict], current_user
                 resource_type="menus",
             )
         else:
+            await permission_cache_manager.clear_all_permission_cache()
             return formatter.success(data=response_data, message=f"Successfully updated {len(updated_menus)} menus")
 
     except IntegrityError as e:
@@ -594,6 +597,8 @@ async def batch_delete_menus(request: Request, batch_request: BatchDeleteRequest
         async with in_transaction("default"):
             # 使用标准化批量删除服务
             result = await menu_batch_delete_service.batch_delete(ids=menu_ids, force=force)
+
+            await permission_cache_manager.clear_all_permission_cache()
 
             # 生成用户友好的响应消息
             if result.failed_count == 0:
@@ -862,6 +867,8 @@ async def create_menu(request: Request, menu_in: MenuCreate, current_user: User 
         menu_dict = await new_menu.to_dict()
         menu_dict["level"] = await get_menu_level(new_menu.id)
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         return formatter.success(
             data=menu_dict,
             message="Menu created successfully",
@@ -995,6 +1002,8 @@ async def update_menu(menu_id: int, request: Request, menu_in: MenuUpdate, curre
         # 获取更新后的菜单信息
         menu_dict = await updated_menu.to_dict()
         menu_dict["level"] = await get_menu_level(updated_menu.id)
+
+        await permission_cache_manager.clear_all_permission_cache()
 
         return formatter.success(
             data=menu_dict, message="Menu updated successfully", resource_id=str(menu_id), resource_type="menus"
@@ -1163,6 +1172,7 @@ async def delete_menu(menu_id: int, request: Request, current_user: User = Depen
 
         # 删除菜单
         await menu_controller.remove(id=menu_id)
+        await permission_cache_manager.clear_all_permission_cache()
 
         return formatter.success(message="Menu deleted successfully", code=204)
 

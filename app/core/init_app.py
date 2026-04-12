@@ -32,15 +32,12 @@ from app.settings.config import settings
 
 from .middlewares import BackGroundTaskMiddleware, HttpAuditLogMiddleware
 from .api_version_middleware import APIVersionMiddleware
-from app.middleware.permission_middleware import PermissionMiddleware
 
 
 def make_middlewares():
     middleware = [
         # API版本检测中间件（最先执行）
         Middleware(APIVersionMiddleware),
-        # 权限验证中间件
-        Middleware(PermissionMiddleware, enable_cache=True),
         Middleware(BackGroundTaskMiddleware),
         Middleware(
             HttpAuditLogMiddleware,
@@ -247,7 +244,6 @@ async def init_menus():
                 component="/device/baseinfo",
                 keepalive=False,
             ),
-
         ]
         await Menu.bulk_create(device_children_menu)
 
@@ -326,7 +322,6 @@ async def init_menus():
                 component="/collector/config",
                 keepalive=True,
             ),
-
             Menu(
                 menu_type=MenuType.MENU,
                 name="数据质量",
@@ -364,7 +359,7 @@ async def init_apis():
 async def init_db():
     """
     初始化数据库连接和迁移
-    
+
     Returns:
         None
     """
@@ -382,30 +377,30 @@ async def init_db():
             # 修改配置，增加连接超时时间
             config = settings.tortoise_orm.model_dump()
             # 更新default和postgres连接的超时设置
-            for conn_name in ['default', 'postgres']:
-                if conn_name in config['connections']:
-                    config['connections'][conn_name]['credentials']['timeout'] = 60  # 增加到60秒
-                    config['connections'][conn_name]['credentials']['command_timeout'] = 60  # 命令超时
-                    config['connections'][conn_name]['credentials']['server_settings'] = {
-                        'application_name': 'DeviceMonitor',
-                        'jit': 'off'  # 禁用JIT以提高连接速度
+            for conn_name in ["default", "postgres"]:
+                if conn_name in config["connections"]:
+                    config["connections"][conn_name]["credentials"]["timeout"] = 60  # 增加到60秒
+                    config["connections"][conn_name]["credentials"]["command_timeout"] = 60  # 命令超时
+                    config["connections"][conn_name]["credentials"]["server_settings"] = {
+                        "application_name": "DeviceMonitor",
+                        "jit": "off",  # 禁用JIT以提高连接速度
                     }
-            
+
             logger.info("正在初始化Tortoise ORM...")
             logger.info(f"配置的连接: {list(config['connections'].keys())}")
             logger.info(f"默认连接: {config['apps']['models']['default_connection']}")
             await asyncio.wait_for(Tortoise.init(config=config), timeout=60)
-            
+
             # 临时跳过schema生成，避免字段映射冲突
             # logger.info("正在生成数据库模式...")
             # await asyncio.wait_for(Tortoise.generate_schemas(), timeout=60)
-            
+
             logger.info("Tortoise ORM initialized successfully")
 
         # 使用aerich进行数据库迁移
         logger.info("正在初始化数据库迁移...")
         command = Command(tortoise_config=settings.tortoise_orm.model_dump())
-        
+
         try:
             await asyncio.wait_for(command.init_db(safe=True), timeout=30)
         except FileExistsError:
@@ -417,7 +412,7 @@ async def init_db():
             await asyncio.wait_for(command.init(), timeout=30)
         except asyncio.TimeoutError:
             logger.warning("迁移初始化超时，但继续执行")
-        
+
         # 执行数据库升级
         logger.info("正在执行数据库升级...")
         try:
@@ -428,7 +423,7 @@ async def init_db():
             raise
         except Exception as e:
             logger.warning(f"数据库升级失败，但继续启动: {e}")
-            
+
     except asyncio.TimeoutError:
         logger.error("数据库初始化超时")
         raise
@@ -476,11 +471,11 @@ async def init_cache():
     """
     初始化缓存系统
     """
-    from app.core.cache import cache_manager
-    
+    from app.core.permission_cache import init_permission_cache
+
     logger.info("Initializing cache system")
     try:
-        await cache_manager.init_redis()
+        await init_permission_cache()
         logger.info("Cache system initialized successfully")
     except Exception as e:
         logger.warning(f"Cache initialization failed, will use fallback: {str(e)}")

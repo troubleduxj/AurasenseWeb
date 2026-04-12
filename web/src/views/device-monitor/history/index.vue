@@ -105,7 +105,28 @@
             该设备在所选时间范围内没有历史数据记录
           </div>
         </div>
-        <div v-else ref="chartRef" style="width: 100%; height: 400px"></div>
+        <div v-else class="history-chart-panel">
+          <div ref="chartRef" class="history-chart-canvas"></div>
+          <div v-if="chartLegendItems.length > 0" class="history-chart-legend">
+            <div
+              v-for="item in chartLegendItems"
+              :key="item.fieldCode"
+              class="history-legend-item"
+              :class="{
+                'history-legend-item--inactive':
+                  legendFocusState && legendFocusState !== item.label,
+                'history-legend-item--active': legendFocusState === item.label,
+              }"
+              @click="toggleLegendFocus(item.label)"
+            >
+              <span
+                class="history-legend-dot"
+                :style="{ background: item.color }"
+              ></span>
+              <span class="history-legend-label">{{ item.label }}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- 表格展示 -->
@@ -237,6 +258,134 @@ const deviceFields = ref<DeviceField[]>([]);
 // 默认查询间隔（秒），默认为1小时
 const defaultInterval = ref(3600);
 
+const fieldLabelMap: Record<string, string> = {
+  preset_current: "预设电流",
+  preset_voltage: "预设电压",
+  weld_current: "焊接电流",
+  weld_voltage: "焊接电压",
+  welding_current: "焊接电流",
+  welding_voltage: "焊接电压",
+  cutting_speed: "切割速度",
+  arc_voltage: "弧压",
+  gas_pressure: "气压",
+  nozzle_temperature: "喷嘴温度",
+  wire_feed_speed: "送丝速度",
+  gas_flow: "气体流量",
+};
+
+function formatFieldCodeLabel(fieldCode: string) {
+  const code = String(fieldCode || "").trim();
+  if (!code) return "监测参数";
+  if (fieldLabelMap[code]) return fieldLabelMap[code];
+  return code
+    .split("_")
+    .filter(Boolean)
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
+    .join(" ");
+}
+
+function getFieldDisplayName(field: Partial<DeviceField> | undefined) {
+  if (!field) return "监测参数";
+  const rawName = String(field.field_name || "").trim();
+  const fieldCode = String(field.field_code || "").trim();
+  if (rawName && rawName !== fieldCode && !/^[a-z0-9_]+$/i.test(rawName)) {
+    return rawName;
+  }
+  return formatFieldCodeLabel(fieldCode || rawName);
+}
+
+const distinctSeriesPalette = [
+  "#2563eb",
+  "#ef4444",
+  "#10b981",
+  "#f59e0b",
+  "#8b5cf6",
+  "#06b6d4",
+  "#e11d48",
+  "#84cc16",
+  "#f97316",
+  "#14b8a6",
+];
+
+const legendFocusState = ref<string | null>(null);
+const chartLegendItems = ref<
+  Array<{ fieldCode: string; label: string; color: string }>
+>([]);
+
+function normalizeHexColor(color: string) {
+  const value = String(color || "").trim();
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)) return "";
+  if (value.length === 4) {
+    return `#${value[1]}${value[1]}${value[2]}${value[2]}${value[3]}${value[3]}`;
+  }
+  return value.toLowerCase();
+}
+
+function hexToRgb(color: string) {
+  const normalized = normalizeHexColor(color);
+  if (!normalized) return null;
+  const hex = normalized.slice(1);
+  return {
+    r: Number.parseInt(hex.slice(0, 2), 16),
+    g: Number.parseInt(hex.slice(2, 4), 16),
+    b: Number.parseInt(hex.slice(4, 6), 16),
+  };
+}
+
+function getColorDistance(colorA: string, colorB: string) {
+  const rgbA = hexToRgb(colorA);
+  const rgbB = hexToRgb(colorB);
+  if (!rgbA || !rgbB) return Number.POSITIVE_INFINITY;
+  return Math.sqrt(
+    (rgbA.r - rgbB.r) ** 2 + (rgbA.g - rgbB.g) ** 2 + (rgbA.b - rgbB.b) ** 2
+  );
+}
+
+function pickDistinctSeriesColor(preferredColor: string, usedColors: string[]) {
+  const normalizedPreferred = normalizeHexColor(preferredColor);
+  if (
+    normalizedPreferred &&
+    usedColors.every(
+      (usedColor) => getColorDistance(normalizedPreferred, usedColor) >= 80
+    )
+  ) {
+    return normalizedPreferred;
+  }
+
+  const paletteColor = distinctSeriesPalette.find((candidate) =>
+    usedColors.every(
+      (usedColor) => getColorDistance(candidate, usedColor) >= 80
+    )
+  );
+  return (
+    paletteColor ||
+    normalizedPreferred ||
+    distinctSeriesPalette[usedColors.length % distinctSeriesPalette.length]
+  );
+}
+
+function toggleLegendFocus(label: string) {
+  legendFocusState.value = legendFocusState.value === label ? null : label;
+  if (viewMode.value === "chart" && historyData.value.length > 0) {
+    renderChart(historyData.value);
+  }
+}
+
+function getSeriesVisualState(label: string) {
+  const isFocused = legendFocusState.value === label;
+  const hasFocus = Boolean(legendFocusState.value);
+  return {
+    isFocused,
+    opacity: hasFocus ? (isFocused ? 1 : 0.18) : 0.92,
+    lineWidth: hasFocus ? (isFocused ? 3.5 : 2) : 3,
+    emphasisLineWidth: hasFocus ? (isFocused ? 4 : 2.4) : 3.6,
+    areaStartOpacity: hasFocus ? (isFocused ? "40" : "10") : "26",
+    areaEndOpacity: hasFocus ? (isFocused ? "08" : "02") : "06",
+    z: hasFocus ? (isFocused ? 10 : 2) : 4,
+    shadowBlur: hasFocus ? (isFocused ? 10 : 0) : 4,
+  };
+}
+
 // 获取系统默认配置
 async function fetchDefaultConfig() {
   try {
@@ -294,7 +443,7 @@ const historyColumns = computed(() => {
   if (deviceFields.value && deviceFields.value.length > 0) {
     deviceFields.value.forEach((field) => {
       columns.push({
-        title: field.field_name,
+        title: getFieldDisplayName(field),
         key: field.field_code,
         width: 120,
         render: (row: any) => {
@@ -586,19 +735,16 @@ function renderChart(data: any[]) {
   }
 
   // 根据设备字段配置动态生成图表
-  const legendData: string[] = [];
   const series: any[] = [];
+  const seriesColors: string[] = [];
   const yAxisConfig: any[] = [];
+  const nextLegendItems: Array<{
+    fieldCode: string;
+    label: string;
+    color: string;
+  }> = [];
 
-  // 默认颜色配置
-  const defaultColors = [
-    "#ff4d4f",
-    "#1890ff",
-    "#52c41a",
-    "#faad14",
-    "#722ed1",
-    "#eb2f96",
-  ];
+  const usedColors: string[] = [];
 
   if (deviceFields.value && deviceFields.value.length > 0) {
     // 按字段类型分组（用于多Y轴）
@@ -622,27 +768,52 @@ function renderChart(data: any[]) {
         name: unit !== "无单位" ? unit : "",
         position: yAxisIndex % 2 === 0 ? "left" : "right",
         offset: Math.floor(yAxisIndex / 2) * 60,
+        axisLine: {
+          show: false,
+        },
         axisLabel: {
+          color: "#9ca3af",
+          fontSize: 11,
           formatter: unit !== "无单位" ? `{value}${unit}` : "{value}",
+        },
+        axisTick: {
+          show: false,
         },
         splitLine: {
           show: yAxisIndex === 0, // 只显示第一个轴的网格线，避免杂乱
+          lineStyle: {
+            color: "#f3f4f6",
+            type: "dashed",
+            width: 1,
+          },
         },
       });
 
       // 为该单位的每个字段创建一条线
       fields.forEach((field) => {
-        legendData.push(field.field_name);
+        const displayName = getFieldDisplayName(field);
+        const visualState = getSeriesVisualState(displayName);
 
         // 从图表配置中获取颜色，如果没有则使用默认颜色
-        const lineColor = getSeriesColorFromConfig(
-          field.field_code,
-          defaultColors[colorIndex % defaultColors.length]
+        const lineColor = pickDistinctSeriesColor(
+          getSeriesColorFromConfig(
+            field.field_code,
+            distinctSeriesPalette[colorIndex % distinctSeriesPalette.length]
+          ),
+          usedColors
         );
+        usedColors.push(lineColor);
+        seriesColors.push(lineColor);
+        nextLegendItems.push({
+          fieldCode: field.field_code,
+          label: displayName,
+          color: lineColor,
+        });
 
         series.push({
-          name: field.field_name,
+          name: displayName,
           type: "line",
+          color: lineColor,
           yAxisIndex: yAxisIndex,
           data: chartData.map((item: any) => {
             const val = item[field.field_code];
@@ -652,10 +823,35 @@ function renderChart(data: any[]) {
             ];
           }),
           smooth: true,
+          symbol: "circle",
+          symbolSize: 4,
           showSymbol: false, // 数据量大时不显示点
+          z: visualState.z,
           lineStyle: {
             color: lineColor,
-            width: 2,
+            width: visualState.lineWidth,
+            opacity: visualState.opacity,
+          },
+          itemStyle: {
+            color: lineColor,
+            opacity: visualState.opacity,
+            shadowBlur: visualState.shadowBlur,
+            shadowColor: `${lineColor}55`,
+          },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              {
+                offset: 0,
+                color: `${lineColor}${visualState.areaStartOpacity}`,
+              },
+              { offset: 1, color: `${lineColor}${visualState.areaEndOpacity}` },
+            ]),
+          },
+          emphasis: {
+            focus: "series",
+            lineStyle: {
+              width: visualState.emphasisLineWidth,
+            },
           },
           markLine: getMarkLine(field.field_code), // 添加阈值线
         });
@@ -666,7 +862,6 @@ function renderChart(data: any[]) {
     });
   } else {
     // 默认配置（兼容旧数据）
-    legendData.push("预设电流", "预设电压", "焊接电流", "焊接电压");
     yAxisConfig.push(
       {
         type: "value",
@@ -685,10 +880,36 @@ function renderChart(data: any[]) {
         },
       }
     );
+    const presetCurrentColor = pickDistinctSeriesColor(
+      getSeriesColorFromConfig("preset_current", "#ef4444"),
+      usedColors
+    );
+    usedColors.push(presetCurrentColor);
+    const presetCurrentState = getSeriesVisualState("预设电流");
+    const weldCurrentColor = pickDistinctSeriesColor(
+      getSeriesColorFromConfig("weld_current", "#10b981"),
+      usedColors
+    );
+    usedColors.push(weldCurrentColor);
+    const weldCurrentState = getSeriesVisualState("焊接电流");
+    const presetVoltageColor = pickDistinctSeriesColor(
+      getSeriesColorFromConfig("preset_voltage", "#2563eb"),
+      usedColors
+    );
+    usedColors.push(presetVoltageColor);
+    const presetVoltageState = getSeriesVisualState("预设电压");
+    const weldVoltageColor = pickDistinctSeriesColor(
+      getSeriesColorFromConfig("weld_voltage", "#f59e0b"),
+      usedColors
+    );
+    usedColors.push(weldVoltageColor);
+    const weldVoltageState = getSeriesVisualState("焊接电压");
+
     series.push(
       {
         name: "预设电流",
         type: "line",
+        color: presetCurrentColor,
         yAxisIndex: 0,
         data: chartData.map((item: any) => [
           item.ts,
@@ -697,14 +918,44 @@ function renderChart(data: any[]) {
             : item.preset_current,
         ]),
         smooth: true,
+        symbol: "circle",
+        symbolSize: 4,
         showSymbol: false,
+        z: presetCurrentState.z,
         lineStyle: {
-          color: getSeriesColorFromConfig("preset_current", "#ff4d4f"),
+          color: presetCurrentColor,
+          width: presetCurrentState.lineWidth,
+          opacity: presetCurrentState.opacity,
+        },
+        itemStyle: {
+          color: presetCurrentColor,
+          opacity: presetCurrentState.opacity,
+          shadowBlur: presetCurrentState.shadowBlur,
+          shadowColor: `${presetCurrentColor}55`,
+        },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            {
+              offset: 0,
+              color: `${presetCurrentColor}${presetCurrentState.areaStartOpacity}`,
+            },
+            {
+              offset: 1,
+              color: `${presetCurrentColor}${presetCurrentState.areaEndOpacity}`,
+            },
+          ]),
+        },
+        emphasis: {
+          focus: "series",
+          lineStyle: {
+            width: presetCurrentState.emphasisLineWidth,
+          },
         },
       },
       {
         name: "焊接电流",
         type: "line",
+        color: weldCurrentColor,
         yAxisIndex: 0,
         data: chartData.map((item: any) => [
           item.ts,
@@ -713,14 +964,44 @@ function renderChart(data: any[]) {
             : item.weld_current,
         ]),
         smooth: true,
+        symbol: "circle",
+        symbolSize: 4,
         showSymbol: false,
+        z: weldCurrentState.z,
         lineStyle: {
-          color: getSeriesColorFromConfig("weld_current", "#ff7a45"),
+          color: weldCurrentColor,
+          width: weldCurrentState.lineWidth,
+          opacity: weldCurrentState.opacity,
+        },
+        itemStyle: {
+          color: weldCurrentColor,
+          opacity: weldCurrentState.opacity,
+          shadowBlur: weldCurrentState.shadowBlur,
+          shadowColor: `${weldCurrentColor}55`,
+        },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            {
+              offset: 0,
+              color: `${weldCurrentColor}${weldCurrentState.areaStartOpacity}`,
+            },
+            {
+              offset: 1,
+              color: `${weldCurrentColor}${weldCurrentState.areaEndOpacity}`,
+            },
+          ]),
+        },
+        emphasis: {
+          focus: "series",
+          lineStyle: {
+            width: weldCurrentState.emphasisLineWidth,
+          },
         },
       },
       {
         name: "预设电压",
         type: "line",
+        color: presetVoltageColor,
         yAxisIndex: 1,
         data: chartData.map((item: any) => [
           item.ts,
@@ -729,14 +1010,44 @@ function renderChart(data: any[]) {
             : item.preset_voltage,
         ]),
         smooth: true,
+        symbol: "circle",
+        symbolSize: 4,
         showSymbol: false,
+        z: presetVoltageState.z,
         lineStyle: {
-          color: getSeriesColorFromConfig("preset_voltage", "#1890ff"),
+          color: presetVoltageColor,
+          width: presetVoltageState.lineWidth,
+          opacity: presetVoltageState.opacity,
+        },
+        itemStyle: {
+          color: presetVoltageColor,
+          opacity: presetVoltageState.opacity,
+          shadowBlur: presetVoltageState.shadowBlur,
+          shadowColor: `${presetVoltageColor}55`,
+        },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            {
+              offset: 0,
+              color: `${presetVoltageColor}${presetVoltageState.areaStartOpacity}`,
+            },
+            {
+              offset: 1,
+              color: `${presetVoltageColor}${presetVoltageState.areaEndOpacity}`,
+            },
+          ]),
+        },
+        emphasis: {
+          focus: "series",
+          lineStyle: {
+            width: presetVoltageState.emphasisLineWidth,
+          },
         },
       },
       {
         name: "焊接电压",
         type: "line",
+        color: weldVoltageColor,
         yAxisIndex: 1,
         data: chartData.map((item: any) => [
           item.ts,
@@ -745,45 +1056,136 @@ function renderChart(data: any[]) {
             : item.weld_voltage,
         ]),
         smooth: true,
+        symbol: "circle",
+        symbolSize: 4,
         showSymbol: false,
+        z: weldVoltageState.z,
         lineStyle: {
-          color: getSeriesColorFromConfig("weld_voltage", "#40a9ff"),
+          color: weldVoltageColor,
+          width: weldVoltageState.lineWidth,
+          opacity: weldVoltageState.opacity,
+        },
+        itemStyle: {
+          color: weldVoltageColor,
+          opacity: weldVoltageState.opacity,
+          shadowBlur: weldVoltageState.shadowBlur,
+          shadowColor: `${weldVoltageColor}55`,
+        },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            {
+              offset: 0,
+              color: `${weldVoltageColor}${weldVoltageState.areaStartOpacity}`,
+            },
+            {
+              offset: 1,
+              color: `${weldVoltageColor}${weldVoltageState.areaEndOpacity}`,
+            },
+          ]),
+        },
+        emphasis: {
+          focus: "series",
+          lineStyle: {
+            width: weldVoltageState.emphasisLineWidth,
+          },
         },
       }
     );
+    seriesColors.push(
+      presetCurrentColor,
+      weldCurrentColor,
+      presetVoltageColor,
+      weldVoltageColor
+    );
+    nextLegendItems.push(
+      {
+        fieldCode: "preset_current",
+        label: "预设电流",
+        color: presetCurrentColor,
+      },
+      {
+        fieldCode: "weld_current",
+        label: "焊接电流",
+        color: weldCurrentColor,
+      },
+      {
+        fieldCode: "preset_voltage",
+        label: "预设电压",
+        color: presetVoltageColor,
+      },
+      {
+        fieldCode: "weld_voltage",
+        label: "焊接电压",
+        color: weldVoltageColor,
+      }
+    );
   }
+
+  chartLegendItems.value = nextLegendItems;
 
   // 从图表配置中获取标题，如果没有则使用默认标题
   const chartTitle = chartConfig.value?.chart_name || "设备历史参数";
 
   const option = {
+    color: seriesColors,
     title: {
       text: chartTitle,
       left: "center",
+      textStyle: {
+        color: "#1f2937",
+        fontSize: 18,
+        fontWeight: 700,
+      },
     },
     tooltip: {
       trigger: "axis",
+      backgroundColor: "rgba(255, 255, 255, 0.96)",
+      borderColor: "#e5e7eb",
+      borderWidth: 1,
+      padding: [8, 12],
+      textStyle: {
+        color: "#374151",
+        fontSize: 12,
+      },
       axisPointer: {
         type: "cross",
+        lineStyle: {
+          color: "#9ca3af",
+          type: "dashed",
+          width: 1,
+        },
+        crossStyle: {
+          color: "#9ca3af",
+        },
       },
       ...(chartConfig.value?.tooltip_config || {}),
     },
-    legend: {
-      data: legendData,
-      top: 30,
-      type: "scroll",
-      ...(chartConfig.value?.legend_config || {}),
-    },
     grid: {
-      left: "3%",
-      right: "4%",
-      bottom: "3%",
-      top: "15%",
-      containLabel: true,
+      left: "50px",
+      right: "30px",
+      bottom: "40px",
+      top: "20px",
+      containLabel: false,
     },
     xAxis: {
       type: "time",
       boundaryGap: false,
+      axisLine: {
+        lineStyle: {
+          color: "#e5e7eb",
+          width: 1,
+        },
+      },
+      axisLabel: {
+        color: "#9ca3af",
+        fontSize: 11,
+      },
+      axisTick: {
+        show: false,
+      },
+      splitLine: {
+        show: false,
+      },
     },
     yAxis: yAxisConfig,
     series: series,
@@ -1358,6 +1760,73 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: 400px;
   position: relative;
+}
+
+.history-chart-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 460px;
+  padding: 4px 0 0;
+}
+
+.history-chart-canvas {
+  width: 100%;
+  height: 400px;
+}
+
+.history-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+  margin-top: 16px;
+}
+
+.history-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f8fafc;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.history-legend-item:hover {
+  background: #eef2ff;
+  transform: translateY(-1px);
+}
+
+.history-legend-item--inactive {
+  opacity: 0.4;
+}
+
+.history-legend-item--active {
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px #bfdbfe;
+}
+
+.history-legend-item--active .history-legend-label {
+  color: #1d4ed8;
+  font-weight: 600;
+}
+
+.history-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9);
+}
+
+.history-legend-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #475569;
 }
 
 /* 空状态样式 */

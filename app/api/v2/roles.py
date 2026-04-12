@@ -11,7 +11,7 @@ from tortoise.transactions import in_transaction
 
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
 from app.schemas.base import BatchDeleteRequest
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission, DependAuthPermission as DependAuth
 from app.models.admin import User, Role, Menu, SysApiEndpoint
 from tortoise.exceptions import DoesNotExist, IntegrityError
 from fastapi.exceptions import HTTPException
@@ -19,6 +19,7 @@ from app.core.batch_delete_decorators import require_batch_delete_permission
 from app.controllers.role import role_controller
 from app.schemas.roles import RoleCreate, RoleUpdate, RolePatch, RoleUsersUpdate, RolePermissionsUpdate
 from app.log import logger
+from app.services.permission_service import permission_service
 
 router = APIRouter()
 
@@ -56,9 +57,7 @@ async def get_menu_ids_with_parents(menu_ids: List[int]) -> List[int]:
     return list(all_menu_ids)
 
 
-@router.get(
-    "/", summary="获取角色列表", description="获取角色列表，支持搜索、过滤、分页、排序", dependencies=[DependAuth]
-)
+@router.get("/", summary="获取角色列表", description="获取角色列表，支持搜索、过滤、分页、排序")
 async def get_roles(
     request: Request,
     page: int = Query(1, ge=1, description="页码"),
@@ -69,7 +68,7 @@ async def get_roles(
     created_before: Optional[str] = Query(None, description="创建时间结束（YYYY-MM-DD格式）"),
     sort_by: Optional[str] = Query("created_at", description="排序字段（name, created_at, updated_at）"),
     sort_order: Optional[str] = Query("desc", regex="^(asc|desc)$", description="排序方向（asc升序, desc降序）"),
-    current_user: User = DependAuth,
+    current_user: User = DependAuthPermission,
 ):
     """
     获取角色列表 v2版本 - 简化版本
@@ -152,7 +151,7 @@ async def get_roles(
 
 
 @router.post("/", summary="创建角色", description="创建新角色")
-async def create_role(request: Request, role_in: RoleCreate, current_user: User = DependAuth):
+async def create_role(request: Request, role_in: RoleCreate, current_user: User = DependAuthPermission):
     """
     创建角色 v2版本
 
@@ -233,6 +232,7 @@ async def create_role(request: Request, role_in: RoleCreate, current_user: User 
 
         # 获取创建后的角色信息
         role_dict = await new_role.to_dict(m2m=True)
+        await permission_service.refresh_role_permissions(new_role.id)
 
         return formatter.success(
             data=role_dict,
@@ -1058,6 +1058,7 @@ async def update_role(role_id: int, request: Request, role_in: RoleUpdate, curre
 
         # 获取更新后的角色信息
         role_dict = await updated_role.to_dict(m2m=True)
+        await permission_service.refresh_role_permissions(role_id)
 
         return formatter.success(
             data=role_dict, message="Role updated successfully", resource_id=str(role_id), resource_type="roles"
@@ -1116,6 +1117,7 @@ async def delete_role(role_id: int, request: Request, current_user: User = Depen
 
         # 删除角色
         await role_controller.remove(id=role_id)
+        await permission_service.refresh_role_permissions(role_id)
 
         return formatter.success(
             data=None, message="Role deleted successfully", resource_id=str(role_id), resource_type="roles"
@@ -1268,6 +1270,7 @@ async def add_role_permissions(
         # 获取更新后的权限信息
         apis = await role.apis.all()
         menus = await role.menus.all()
+        await permission_service.refresh_role_permissions(role_id)
 
         permissions_data = {
             "role_id": role_id,
@@ -1374,6 +1377,7 @@ async def update_role_permissions(
         # 获取更新后的权限信息
         apis = await role.apis.all()
         menus = await role.menus.all()
+        await permission_service.refresh_role_permissions(role_id)
 
         permissions_data = {
             "role_id": role_id,

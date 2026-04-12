@@ -5,7 +5,8 @@
 import { useUIStateStore } from "./modules/ui-state";
 import { useAppStore } from "./modules/app";
 import { useUserStore } from "./modules/user";
-import { usePermissionStore } from "./modules/permission";
+import { useEnhancedPermissionStore } from "./modules/permission";
+const usePermissionStore = useEnhancedPermissionStore;
 import { useTagsStore } from "./modules/tags";
 import { useChatWidgetStore } from "./modules/chatWidget";
 
@@ -35,7 +36,7 @@ export class UnifiedStateManager {
       // 系统状态
       app: useAppStore(),
       user: useUserStore(),
-      permission: usePermissionStore(),
+      permission: useEnhancedPermissionStore(),
       tags: useTagsStore(),
       chatWidget: useChatWidgetStore(),
     };
@@ -153,7 +154,6 @@ export class UnifiedStateManager {
       // 检查用户登录状态
       if (userStore.token) {
         await userStore.getUserInfo();
-        await permissionStore.generateRoutes(userStore.roles);
       }
     } catch (error) {
       console.warn("用户状态初始化失败:", error);

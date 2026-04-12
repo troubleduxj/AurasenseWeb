@@ -7,6 +7,13 @@ import { ref, onMounted, onUnmounted, nextTick } from "vue";
 import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { useUserStore } from "@/store/modules/user";
 
+function shouldSkipPermissionRefresh(userStore) {
+  if (!userStore?.token) return true;
+  if (userStore?.isLoggingOut) return true;
+  if (window.location.pathname === "/login") return true;
+  return false;
+}
+
 /**
  * 权限实时更新组合式函数
  */
@@ -43,6 +50,10 @@ export function usePermissionRealtime(options = {}) {
       return;
     }
 
+    if (shouldSkipPermissionRefresh(userStore)) {
+      return;
+    }
+
     try {
       isRefreshing.value = true;
       lastError.value = null;
@@ -55,11 +66,6 @@ export function usePermissionRealtime(options = {}) {
         notifyUI: true,
         source: source,
       });
-
-      // 刷新用户信息（包含菜单数据）
-      if (userStore.refreshUserInfo) {
-        await userStore.refreshUserInfo();
-      }
 
       // 更新状态
       lastRefreshTime.value = new Date().toISOString();
@@ -117,7 +123,7 @@ export function usePermissionRealtime(options = {}) {
 
         case "API_PERMISSION_CHANGED":
           if (watchApiChanges) {
-            await permissionStore.getAccessApis(true);
+            await refreshPermissions(`${source}-${type}`);
           }
           break;
 
@@ -174,7 +180,9 @@ export function usePermissionRealtime(options = {}) {
     console.log(`🚀 启动权限自动刷新，间隔: ${refreshInterval}ms`);
 
     refreshTimer = setInterval(() => {
-      refreshPermissions("auto");
+      if (!document.hidden) {
+        refreshPermissions("auto");
+      }
     }, refreshInterval);
   };
 

@@ -219,18 +219,24 @@ async function getUsers() {
       ...queryItems.value,
     };
 
-    // 直接调用API，不使用safeDataFetch避免自动退出登录
-    const [userRes, roleRes, deptRes] = await Promise.all([
+    // 用户列表和角色列表属于主数据，部门列表属于辅助筛选数据，分开容错处理
+    const [userRes, roleRes] = await Promise.all([
       systemV2Api.getUserList(params),
       systemV2Api.getRoleList({ page: 1, pageSize: 100 }),
-      systemV2Api.getDepts(),
     ]);
 
     tableData.value = userRes.data || [];
     pagination.value.itemCount = userRes.total || 0;
     roleOption.value = roleRes.data || [];
-    // 将平铺的部门数据转换为树状结构
-    deptOption.value = buildDeptTree(deptRes.data || []);
+
+    try {
+      const deptRes = await systemV2Api.getDepts({ view: "tree" });
+      const deptTree = deptRes.data?.tree || deptRes.data || [];
+      deptOption.value = Array.isArray(deptTree) ? deptTree : [];
+    } catch (deptError) {
+      console.warn("获取部门筛选数据失败，降级为空:", deptError);
+      deptOption.value = [];
+    }
   } catch (error) {
     console.error("获取用户数据失败:", error);
 

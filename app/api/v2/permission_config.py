@@ -6,7 +6,7 @@ API权限配置管理接口
 """
 
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Depends, Query, Body
+from fastapi import APIRouter, HTTPException, Query, Body
 from pydantic import BaseModel, Field
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
@@ -16,13 +16,17 @@ from app.services.api_permission_config import (
     PermissionRule,
     ConfigVersion,
 )
-from app.core.auth_dependencies import get_current_user
+from app.core.dependency import DependAuthPermission
+from app.core.permission_cache import permission_cache_manager
 from app.models.admin import User
 from app.core.unified_logger import get_logger
 
 logger = get_logger(__name__)
 
 router = APIRouter(prefix="/permission-config", tags=["权限配置管理"])
+
+# P1-2: 当前文件统一使用“登录鉴权 + API权限校验”主入口
+DependAuth = DependAuthPermission
 
 
 # Pydantic模型定义
@@ -99,7 +103,7 @@ class ApiResponse(BaseModel):
 
 # API端点管理接口
 @router.get("/endpoints", summary="获取所有API端点配置")
-async def get_all_endpoints(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def get_all_endpoints(current_user: User = DependAuthPermission) -> ApiResponse:
     """获取所有API端点配置"""
     try:
         endpoints = api_permission_config_manager.get_all_api_endpoints()
@@ -125,7 +129,7 @@ async def get_all_endpoints(current_user: User = Depends(get_current_user)) -> A
 
 
 @router.get("/endpoints/{api_code}", summary="获取指定API端点配置")
-async def get_endpoint(api_code: str, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def get_endpoint(api_code: str, current_user: User = DependAuthPermission) -> ApiResponse:
     """获取指定API端点配置"""
     try:
         endpoint = api_permission_config_manager.get_api_endpoint(api_code)
@@ -150,7 +154,7 @@ async def get_endpoint(api_code: str, current_user: User = Depends(get_current_u
 
 
 @router.post("/endpoints", summary="添加API端点配置")
-async def add_endpoint(request: ApiEndpointRequest, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def add_endpoint(request: ApiEndpointRequest, current_user: User = DependAuthPermission) -> ApiResponse:
     """添加API端点配置"""
     try:
         # 检查权限（只有超级用户可以添加）
@@ -164,6 +168,7 @@ async def add_endpoint(request: ApiEndpointRequest, current_user: User = Depends
         success = await api_permission_config_manager.add_api_endpoint(endpoint_config)
 
         if success:
+            await permission_cache_manager.clear_all_permission_cache()
             return ApiResponse(success=True, message="添加API端点配置成功", data=endpoint_config.to_dict())
         else:
             raise HTTPException(status_code=400, detail="添加API端点配置失败")
@@ -186,7 +191,7 @@ async def add_endpoint(request: ApiEndpointRequest, current_user: User = Depends
 
 @router.put("/endpoints/{api_code}", summary="更新API端点配置")
 async def update_endpoint(
-    api_code: str, request: ApiEndpointUpdateRequest, current_user: User = Depends(get_current_user)
+    api_code: str, request: ApiEndpointUpdateRequest, current_user: User = DependAuthPermission
 ) -> ApiResponse:
     """更新API端点配置"""
     try:
@@ -204,6 +209,7 @@ async def update_endpoint(
         success = await api_permission_config_manager.update_api_endpoint(api_code, updates)
 
         if success:
+            await permission_cache_manager.clear_all_permission_cache()
             updated_endpoint = api_permission_config_manager.get_api_endpoint(api_code)
             return ApiResponse(
                 success=True,
@@ -230,7 +236,7 @@ async def update_endpoint(
 
 
 @router.delete("/endpoints/{api_code}", summary="删除API端点配置")
-async def delete_endpoint(api_code: str, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def delete_endpoint(api_code: str, current_user: User = DependAuthPermission) -> ApiResponse:
     """删除API端点配置"""
     try:
         # 检查权限（只有超级用户可以删除）
@@ -241,6 +247,7 @@ async def delete_endpoint(api_code: str, current_user: User = Depends(get_curren
         success = await api_permission_config_manager.remove_api_endpoint(api_code)
 
         if success:
+            await permission_cache_manager.clear_all_permission_cache()
             return ApiResponse(success=True, message="删除API端点配置成功")
         else:
             raise HTTPException(status_code=400, detail="删除API端点配置失败")
@@ -263,7 +270,7 @@ async def delete_endpoint(api_code: str, current_user: User = Depends(get_curren
 
 # 权限规则管理接口
 @router.get("/rules", summary="获取所有权限规则")
-async def get_all_rules(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def get_all_rules(current_user: User = DependAuthPermission) -> ApiResponse:
     """获取所有权限规则"""
     try:
         rules = api_permission_config_manager.get_all_permission_rules()
@@ -287,7 +294,7 @@ async def get_all_rules(current_user: User = Depends(get_current_user)) -> ApiRe
 
 
 @router.get("/rules/{rule_id}", summary="获取指定权限规则")
-async def get_rule(rule_id: str, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def get_rule(rule_id: str, current_user: User = DependAuthPermission) -> ApiResponse:
     """获取指定权限规则"""
     try:
         rule = api_permission_config_manager.get_permission_rule(rule_id)
@@ -312,7 +319,7 @@ async def get_rule(rule_id: str, current_user: User = Depends(get_current_user))
 
 
 @router.post("/rules", summary="添加权限规则")
-async def add_rule(request: PermissionRuleRequest, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def add_rule(request: PermissionRuleRequest, current_user: User = DependAuthPermission) -> ApiResponse:
     """添加权限规则"""
     try:
         # 检查权限（只有超级用户可以添加）
@@ -326,6 +333,7 @@ async def add_rule(request: PermissionRuleRequest, current_user: User = Depends(
         success = await api_permission_config_manager.add_permission_rule(rule)
 
         if success:
+            await permission_cache_manager.clear_all_permission_cache()
             return ApiResponse(success=True, message="添加权限规则成功", data=rule.to_dict())
         else:
             raise HTTPException(status_code=400, detail="添加权限规则失败")
@@ -348,7 +356,7 @@ async def add_rule(request: PermissionRuleRequest, current_user: User = Depends(
 
 @router.put("/rules/{rule_id}", summary="更新权限规则")
 async def update_rule(
-    rule_id: str, request: PermissionRuleUpdateRequest, current_user: User = Depends(get_current_user)
+    rule_id: str, request: PermissionRuleUpdateRequest, current_user: User = DependAuthPermission
 ) -> ApiResponse:
     """更新权限规则"""
     try:
@@ -366,6 +374,7 @@ async def update_rule(
         success = await api_permission_config_manager.update_permission_rule(rule_id, updates)
 
         if success:
+            await permission_cache_manager.clear_all_permission_cache()
             updated_rule = api_permission_config_manager.get_permission_rule(rule_id)
             return ApiResponse(
                 success=True, message="更新权限规则成功", data=updated_rule.to_dict() if updated_rule else None
@@ -390,7 +399,7 @@ async def update_rule(
 
 
 @router.delete("/rules/{rule_id}", summary="删除权限规则")
-async def delete_rule(rule_id: str, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def delete_rule(rule_id: str, current_user: User = DependAuthPermission) -> ApiResponse:
     """删除权限规则"""
     try:
         # 检查权限（只有超级用户可以删除）
@@ -401,6 +410,7 @@ async def delete_rule(rule_id: str, current_user: User = Depends(get_current_use
         success = await api_permission_config_manager.remove_permission_rule(rule_id)
 
         if success:
+            await permission_cache_manager.clear_all_permission_cache()
             return ApiResponse(success=True, message="删除权限规则成功")
         else:
             raise HTTPException(status_code=400, detail="删除权限规则失败")
@@ -423,7 +433,7 @@ async def delete_rule(rule_id: str, current_user: User = Depends(get_current_use
 
 # 配置管理接口
 @router.post("/discover", summary="自动发现API端点")
-async def discover_endpoints(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def discover_endpoints(current_user: User = DependAuthPermission) -> ApiResponse:
     """自动发现API端点"""
     try:
         # 检查权限（只有超级用户可以执行）
@@ -449,7 +459,7 @@ async def discover_endpoints(current_user: User = Depends(get_current_user)) -> 
 
 
 @router.post("/reload", summary="热重载配置")
-async def hot_reload_config(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def hot_reload_config(current_user: User = DependAuthPermission) -> ApiResponse:
     """热重载配置"""
     try:
         # 检查权限（只有超级用户可以执行）
@@ -477,7 +487,7 @@ async def hot_reload_config(current_user: User = Depends(get_current_user)) -> A
 
 
 @router.post("/validate", summary="验证配置")
-async def validate_config(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def validate_config(current_user: User = DependAuthPermission) -> ApiResponse:
     """验证配置"""
     try:
         # 执行验证
@@ -500,7 +510,7 @@ async def validate_config(current_user: User = Depends(get_current_user)) -> Api
 
 # 版本控制接口
 @router.get("/versions", summary="获取配置版本列表")
-async def get_versions(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def get_versions(current_user: User = DependAuthPermission) -> ApiResponse:
     """获取配置版本列表"""
     try:
         versions = api_permission_config_manager.get_config_versions()
@@ -530,7 +540,7 @@ async def get_versions(current_user: User = Depends(get_current_user)) -> ApiRes
 
 
 @router.post("/versions", summary="创建配置版本")
-async def create_version(request: ConfigVersionRequest, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def create_version(request: ConfigVersionRequest, current_user: User = DependAuthPermission) -> ApiResponse:
     """创建配置版本"""
     try:
         # 检查权限（只有超级用户可以创建版本）
@@ -564,7 +574,7 @@ async def create_version(request: ConfigVersionRequest, current_user: User = Dep
 
 
 @router.post("/versions/{version}/rollback", summary="回滚到指定版本")
-async def rollback_version(version: str, current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def rollback_version(version: str, current_user: User = DependAuthPermission) -> ApiResponse:
     """回滚到指定版本"""
     try:
         # 检查权限（只有超级用户可以回滚）
@@ -597,7 +607,7 @@ async def rollback_version(version: str, current_user: User = Depends(get_curren
 
 # 统计信息接口
 @router.get("/stats", summary="获取配置统计信息")
-async def get_stats(current_user: User = Depends(get_current_user)) -> ApiResponse:
+async def get_stats(current_user: User = DependAuthPermission) -> ApiResponse:
     """获取配置统计信息"""
     try:
         stats = api_permission_config_manager.get_stats()

@@ -13,12 +13,13 @@
 </template>
 
 <script setup>
-import { usePermissionStore, useAppStore } from "@/store";
+import { useAppStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { renderCustomIcon, renderIcon, isExternal } from "@/utils";
 
 const router = useRouter();
 const curRoute = useRoute();
-const permissionStore = usePermissionStore();
+const permissionStore = useEnhancedPermissionStore();
 const appStore = useAppStore();
 
 const activeKey = computed(() => curRoute.meta?.activeMenu || curRoute.name);

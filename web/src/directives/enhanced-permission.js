@@ -1,12 +1,22 @@
 /**
  * 增强版权限指令
  * 提供更丰富的权限控制功能
+ *
+ * 当前策略：
+ * - `v-permission` 仍是项目主权限指令入口
+ * - 本文件中的增强指令保留用于兼容历史模板写法
+ * - 底层权限判断尽量复用基础指令和增强权限 store，避免再形成第三套逻辑
  */
 
 import {
   useEnhancedPermissionStore,
   PermissionMode,
 } from "@/store/modules/permission";
+import { useUserStore } from "@/store/modules/user";
+import {
+  hasPermission as checkBasePermission,
+  hasRole as checkBaseRole,
+} from "./permission";
 
 /**
  * 权限指令
@@ -99,11 +109,18 @@ function checkPermission(el, binding) {
     return;
   }
 
-  // 暂时简化权限检查，避免Store依赖问题
-  console.log("Enhanced permission check:", value, modifiers);
+  const permissionStore = useEnhancedPermissionStore();
+  const mode = modifiers.all
+    ? PermissionMode.ALL
+    : modifiers.exact
+      ? PermissionMode.EXACT
+      : PermissionMode.ANY;
 
-  // 暂时总是返回true，避免权限检查导致的问题
-  const hasAuth = true;
+  // 优先复用基础权限指令的判断逻辑，避免两套权限结果不一致。
+  const hasAuth =
+    mode === PermissionMode.EXACT
+      ? permissionStore.hasPermission(value, mode)
+      : checkBasePermission(value, modifiers.all ? "all" : "any");
 
   // 处理元素
   handleElement(el, hasAuth, modifiers);
@@ -120,10 +137,7 @@ function checkRole(el, binding) {
     return;
   }
 
-  console.log("Enhanced role check:", value, modifiers);
-
-  // 暂时总是返回true
-  const hasRole = true;
+  const hasRole = checkBaseRole(value, modifiers.all ? "all" : "any");
 
   // 处理元素
   handleElement(el, hasRole, modifiers);
@@ -134,11 +148,8 @@ function checkRole(el, binding) {
  */
 function checkSuperuser(el, binding) {
   const { modifiers } = binding;
-
-  console.log("Enhanced superuser check:", modifiers);
-
-  // 暂时总是返回true
-  const isSuperUser = true;
+  const userStore = useUserStore();
+  const isSuperUser = Boolean(userStore.isSuperUser);
 
   // 处理元素
   handleElement(el, isSuperUser, modifiers);
@@ -155,10 +166,11 @@ function checkApiPermission(el, binding) {
     return;
   }
 
-  console.log("Enhanced API permission check:", value, modifiers);
-
-  // 暂时总是返回true
-  const hasAuth = true;
+  const permissionStore = useEnhancedPermissionStore();
+  const hasAuth = permissionStore.hasApiPermission(
+    value.path,
+    value.method || "GET"
+  );
 
   // 处理元素
   handleElement(el, hasAuth, modifiers);
@@ -210,7 +222,7 @@ function handleElement(el, hasAuth, modifiers) {
       el.style.filter = "grayscale(100%)";
       el.setAttribute("data-permission-faded", "true");
     } else {
-      // 默认移除元素
+      // 增强指令默认仍采用隐藏策略，避免与Vue虚拟DOM更新冲突
       el.style.display = "none";
       el.setAttribute("data-permission-removed", "true");
     }

@@ -10,7 +10,7 @@ from tortoise.transactions import in_transaction
 
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
 from app.schemas.base import BatchDeleteRequest
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission, DependAuthPermission as DependAuth
 from app.models.admin import User, Dept
 from tortoise.exceptions import DoesNotExist, IntegrityError
 from fastapi.exceptions import HTTPException
@@ -18,6 +18,7 @@ from app.core.batch_delete_decorators import require_batch_delete_permission
 from app.controllers.dept import dept_controller
 from app.schemas.depts import DeptCreate, DeptUpdate, DeptPatch
 from app.log import logger
+from app.core.permission_cache import permission_cache_manager
 
 router = APIRouter()
 
@@ -397,6 +398,8 @@ async def create_department(request: Request, dept_data: DeptCreate, current_use
         dept_dict["level"] = await get_dept_level(new_dept.id)
         dept_dict["stats"] = {"children_count": 0, "users_count": 0, "total_descendants": 0}
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         return formatter.success(
             data=dept_dict,
             message="Department created successfully",
@@ -519,7 +522,7 @@ async def batch_create_departments(
 
         # 使用事务批量创建部门
         created_departments = []
-        async with in_transaction():
+        async with in_transaction("default"):
             for i, dept_data in enumerate(departments_data):
                 try:
                     # 使用create_dept方法，它会自动处理层级关系
@@ -577,6 +580,8 @@ async def batch_create_departments(
                         "stats": {"children_count": 0, "users_count": 0, "total_descendants": 0},
                     }
                 )
+
+        await permission_cache_manager.clear_all_permission_cache()
 
         return formatter.success(
             data={
@@ -699,6 +704,8 @@ async def update_department(request: Request, dept_id: int, dept_data: DeptUpdat
             "users_count": await User.filter(dept_id=dept_id).count(),
             "total_descendants": await get_descendants_count(dept_id),
         }
+
+        await permission_cache_manager.clear_all_permission_cache()
 
         return formatter.success(
             data=dept_dict,
@@ -855,6 +862,8 @@ async def patch_department(request: Request, dept_id: int, dept_data: DeptPatch,
             "total_descendants": await get_descendants_count(dept_id),
         }
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         return formatter.success(
             data=dept_dict,
             message="Department partially updated successfully",
@@ -885,7 +894,7 @@ async def patch_department(request: Request, dept_id: int, dept_data: DeptPatch,
 
 
 @router.delete("/batch", summary="批量删除部门", description="批量删除多个部门（支持软删除和硬删除）")
-@require_batch_delete_permission("department")
+@require_batch_delete_permission("dept")
 async def batch_delete_departments(
     request: Request, batch_request: BatchDeleteRequest, current_user: User = DependAuth
 ):
@@ -912,19 +921,22 @@ async def batch_delete_departments(
                 ],
             )
 
-        async with in_transaction():
+        async with in_transaction("default"):
             # 使用标准化批量删除服务
             result = await department_batch_delete_service.batch_delete(ids=dept_ids, force=force)
 
+            await permission_cache_manager.clear_all_permission_cache()
+
             # 生成用户友好的响应消息
+            deletion_label = "永久删除" if force else "删除（软删除）"
             if result.failed_count == 0:
-                message = f"成功删除 {result.deleted_count} 个部门"
+                message = f"成功{deletion_label} {result.deleted_count} 个部门"
             elif result.deleted_count == 0:
                 failed_reasons = [item.reason for item in result.failed]
                 message = f"删除失败：{'; '.join(failed_reasons)}"
             else:
                 failed_details = [f"{item.name or item.id}：{item.reason}" for item in result.failed]
-                message = f"批量删除完成：成功删除 {result.deleted_count} 个，失败 {result.failed_count} 个部门。失败原因：{'; '.join(failed_details)}"
+                message = f"批量删除完成：成功{deletion_label} {result.deleted_count} 个，失败 {result.failed_count} 个部门。失败原因：{'; '.join(failed_details)}"
 
             return formatter.success(data=result.model_dump(), message=message, resource_type="departments")
 
@@ -1019,8 +1031,12 @@ async def delete_department(
             dept.del_flag = "2"
             await dept.save()
 
+        await permission_cache_manager.clear_all_permission_cache()
+
         # 构建删除结果数据（与批量删除格式一致）
         deleted_department = {"id": dept.id, "name": dept.dept_name, "deletion_type": deletion_type}
+
+        success_message = "部门已永久删除" if force else "部门已删除（软删除）"
 
         return formatter.success(
             data={
@@ -1032,7 +1048,7 @@ async def delete_department(
                     "failed_ids": [],
                 },
             },
-            message=f"Department successfully {deletion_type}ly deleted",
+            message=success_message,
             resource_id=str(dept_id),
             resource_type="departments",
         )

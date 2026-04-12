@@ -3,7 +3,8 @@
  * 解决用户登录状态丢失和权限加载问题
  */
 
-import { useUserStore, usePermissionStore } from "@/store";
+import { useUserStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { getToken, removeToken } from "@/utils/auth/token";
 
 /**
@@ -13,7 +14,7 @@ export async function checkAndFixAuthState() {
   console.log("🔍 开始检查认证状态...");
 
   const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
 
   // 检查是否正在登出，如果是则跳过认证状态检查
   if (userStore.isLoggingOut) {
@@ -65,16 +66,9 @@ export async function checkAndFixAuthState() {
     }
   }
 
-  // 检查权限是否存在
+  // 权限初始化交由动态路由与登录主链路统一处理
   if (!permissionStore.apis || permissionStore.apis.length === 0) {
-    console.log("⚠️ 权限信息缺失，尝试重新获取...");
-    try {
-      await permissionStore.getAccessApis();
-      console.log(`✅ 权限信息获取成功: ${permissionStore.apis.length} 个权限`);
-    } catch (error) {
-      console.log("❌ 权限信息获取失败:", error);
-      return { success: false, reason: "PERMISSION_FAILED" };
-    }
+    console.log("ℹ️ 权限信息尚未初始化，等待统一权限引导链路处理");
   }
 
   console.log("✅ 认证状态检查完成，一切正常");
@@ -82,6 +76,8 @@ export async function checkAndFixAuthState() {
     success: true,
     user: userStore.userInfo,
     permissions: permissionStore.apis.length,
+    permissionBootstrapRequired:
+      !permissionStore.apis || permissionStore.apis.length === 0,
   };
 }
 
@@ -92,10 +88,11 @@ export function forceRelogin() {
   console.log("🔄 强制重新登录...");
 
   const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
 
   // 清除所有认证信息
   removeToken();
+  localStorage.removeItem("user_info");
   localStorage.removeItem("userInfo");
   localStorage.removeItem("permissions");
 
@@ -111,7 +108,7 @@ export function forceRelogin() {
  * 修复权限加载状态
  */
 export function fixPermissionLoadingState() {
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
 
   // 如果权限正在加载但实际上没有在加载，重置状态
   if (
@@ -245,7 +242,7 @@ export function watchAuthState() {
  */
 export function getAuthStateSummary() {
   const userStore = useUserStore();
-  const permissionStore = usePermissionStore();
+  const permissionStore = useEnhancedPermissionStore();
   const token = getToken();
 
   return {

@@ -7,7 +7,13 @@ import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { useUserStore } from "@/store/modules/user";
-import { dynamicRouteManager } from "@/router/dynamic-routes";
+import {
+  dynamicRouteManager,
+  getRouteStats as getDynamicRouteStats,
+  initializeDynamicRoutes,
+  refreshDynamicRoutes,
+  resetDynamicRoutes,
+} from "@/router/dynamic-routes";
 
 /**
  * 路由权限管理Hook
@@ -45,7 +51,7 @@ export function useRoutePermission() {
    * 路由统计信息
    */
   const routeStats = computed(() => {
-    return dynamicRouteManager.getRouteStats();
+    return getDynamicRouteStats();
   });
 
   /**
@@ -112,7 +118,7 @@ export function useRoutePermission() {
       isRouteLoading.value = true;
       routeError.value = null;
 
-      await dynamicRouteManager.refreshDynamicRoutes();
+      await refreshDynamicRoutes();
 
       console.log("路由刷新成功");
     } catch (error) {
@@ -129,7 +135,7 @@ export function useRoutePermission() {
    */
   const resetRoutes = () => {
     try {
-      dynamicRouteManager.resetDynamicRoutes();
+      resetDynamicRoutes();
       console.log("路由重置成功");
     } catch (error) {
       console.error("路由重置失败:", error);
@@ -146,7 +152,7 @@ export function useRoutePermission() {
       isRouteLoading.value = true;
       routeError.value = null;
 
-      await dynamicRouteManager.initialize();
+      await initializeDynamicRoutes();
 
       console.log("路由初始化成功");
     } catch (error) {

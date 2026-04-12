@@ -97,7 +97,7 @@ onMounted(() => {
   padding: 0 16px;
   /* 确保header内容不会超出容器 */
   max-width: 100%;
-  overflow: hidden;
+  overflow: visible;
   box-sizing: border-box;
   /* 添加平滑过渡动画 - 与布局同步 */
   transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -121,6 +121,10 @@ onMounted(() => {
     min-width: 0;
     /* 添加过渡动画 - 与布局同步 */
     transition: all 0.25s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    /* 允许搜索建议面板溢出显示 */
+    overflow: visible;
+    /* 确保搜索框有相对定位上下文 */
+    position: relative;
 
     @media (max-width: 768px) {
       max-width: 300px;

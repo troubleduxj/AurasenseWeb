@@ -15,7 +15,7 @@ export async function quickSystemDiagnosis() {
 
   // 检查基础环境
   const token = localStorage.getItem("access_token");
-  const userInfo = localStorage.getItem("userInfo");
+  const userInfo = localStorage.getItem("user_info") || localStorage.getItem("userInfo");
 
   console.log("📋 基础环境检查:");
   console.log("- Token存在:", !!token);

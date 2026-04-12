@@ -10,6 +10,7 @@ import {
   PermissionMode,
 } from "@/store/modules/permission/enhanced-permission-store";
 import { useUserStore } from "@/store/modules/user";
+import { initializeDynamicRoutes } from "@/router/dynamic-routes";
 
 /**
  * 权限管理Hook
@@ -118,14 +119,8 @@ export function usePermission() {
    */
   const initPermissions = async () => {
     try {
-      console.log("初始化权限数据");
-
-      // 并行获取权限数据
-      await Promise.all([
-        permissionStore.getUserMenus(),
-        permissionStore.getAccessApis(),
-      ]);
-
+      console.log("初始化权限数据，统一走动态路由公开入口");
+      await initializeDynamicRoutes();
       console.log("权限数据初始化完成");
     } catch (error) {
       console.error("初始化权限数据失败:", error);

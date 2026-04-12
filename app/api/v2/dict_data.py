@@ -15,7 +15,7 @@ from app.models.system import SysDictData as DictData, SysDictType as DictType
 from app.models.admin import User
 from tortoise.exceptions import DoesNotExist, IntegrityError
 from fastapi.exceptions import HTTPException
-from app.core.dependency import DependAuth
+from app.core.dependency import DependAuthPermission as DependAuth
 from app.core.response_formatter_v2 import ResponseFormatterV2, APIv2ErrorDetail
 from app.core.batch_delete_decorators import require_batch_delete_permission
 from app.schemas.base import BatchDeleteRequest

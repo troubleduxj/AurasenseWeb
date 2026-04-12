@@ -113,7 +113,7 @@ export const deviceDataApi = {
 
   // 兼容统计页面：在线率统计
   getOnlineRateStatistics: wrapApiWithErrorHandler(async (params = {}) => {
-    const result = await apiV2Client.get("/statistics/online-rate", params);
+    const result = await apiV2Client.get("/devices/statistics/online-rate", params);
     if (Array.isArray(result)) return result;
     if (Array.isArray(result?.data)) return result.data;
     return [];
@@ -121,7 +121,7 @@ export const deviceDataApi = {
 
   // 兼容统计页面：焊接时长统计
   getWeldTimeStatistics: wrapApiWithErrorHandler(async (params = {}) => {
-    const result = await apiV2Client.get("/statistics/welding-time", params);
+    const result = await apiV2Client.get("/devices/statistics/weld-time", params);
     if (Array.isArray(result)) return result;
     if (Array.isArray(result?.data)) return result.data;
     return [];
@@ -129,7 +129,7 @@ export const deviceDataApi = {
 
   // 兼容统计页面：焊接记录统计
   getWeldingRecords: wrapApiWithErrorHandler((params = {}) => {
-    return apiV2Client.get("/statistics/welding-records", params);
+    return apiV2Client.get("/devices/statistics/use-record/list", params);
   }),
 };
 

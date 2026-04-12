@@ -5,6 +5,11 @@ import enhancedPermissionDirectives from "./enhanced-permission";
 export function setupDirectives(app) {
   console.log("📋 开始设置指令系统...");
 
+  // P2-1 指令策略：
+  // 1. `v-permission` 作为主权限指令入口
+  // 2. `v-enhanced-*` 保留为兼容包装层，避免历史页面一次性重构
+  // 3. 新页面/新组件优先使用 `v-permission`
+
   try {
     console.log("🔒 设置基础权限指令...");
     setupPermissionDirective(app);

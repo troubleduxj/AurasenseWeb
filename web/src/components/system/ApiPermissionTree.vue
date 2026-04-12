@@ -130,7 +130,7 @@ const filteredApiTree = computed(() => {
  * 计算属性：总接口数量
  */
 const totalApiCount = computed(() => {
-  return countTreeNodes(props.apiData);
+  return countLeafApiNodes(props.apiData);
 });
 
 /**
@@ -177,6 +177,23 @@ function countTreeNodes(data) {
       nodeCount += countTreeNodes(node.children);
     }
     return count + nodeCount;
+  }, 0);
+}
+
+/**
+ * 统计真实API叶子节点数量（不包含分组节点）
+ * @param {Array} data - 树数据
+ * @returns {number} 真实API节点总数
+ */
+function countLeafApiNodes(data) {
+  if (!data || !Array.isArray(data)) return 0;
+
+  return data.reduce((count, node) => {
+    if (node.children && Array.isArray(node.children) && node.children.length > 0) {
+      return count + countLeafApiNodes(node.children);
+    }
+
+    return node.unique_id ? count + 1 : count;
   }, 0);
 }
 
@@ -323,7 +340,7 @@ function handleExpandedKeysChange(expandedKeysParam) {
  * 全选操作
  */
 function selectAll() {
-  const allKeys = getAllNodeKeys(props.apiData);
+  const allKeys = getAllNodeKeys(props.apiData, true);
   checkedKeys.value = allKeys;
   indeterminateKeys.value = [];
   emit("update:selectedApis", allKeys);
@@ -378,14 +395,15 @@ function collapseAll() {
  * @param {Array} data - 树数据
  * @returns {Array} 所有节点的键值列表
  */
-function getAllNodeKeys(data) {
+function getAllNodeKeys(data, leafOnly = false) {
   if (!data || !Array.isArray(data)) return [];
 
   const keys = [];
 
   function traverse(nodes) {
     nodes.forEach((node) => {
-      if (node.unique_id) {
+      const hasChildren = node.children && Array.isArray(node.children) && node.children.length > 0;
+      if (node.unique_id && (!leafOnly || !hasChildren)) {
         keys.push(node.unique_id);
       }
       if (node.children && Array.isArray(node.children)) {

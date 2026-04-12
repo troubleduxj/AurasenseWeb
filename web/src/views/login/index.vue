@@ -68,7 +68,8 @@ import { lStorage, setToken } from "@/utils";
 import { setTokenEnhanced } from "@/utils/auth-enhanced";
 import bgImg from "@/assets/images/login_bg.webp";
 import { apiV2 } from "@/api/v2";
-import { addDynamicRoutes } from "@/router";
+import { resetRouter } from "@/router";
+import { initializeDynamicRoutes } from "@/router/dynamic-routes";
 import { useI18n } from "vue-i18n";
 import { useUserStore } from "@/store";
 
@@ -121,7 +122,8 @@ async function handleLogin() {
 
     // 保持兼容性，同时调用原来的setToken
     setToken(res.data.access_token);
-    await addDynamicRoutes();
+    await resetRouter();
+    await initializeDynamicRoutes();
     if (query.redirect) {
       const path = query.redirect;
       console.log("path", { path, query });

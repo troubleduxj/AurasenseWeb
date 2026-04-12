@@ -1,238 +1,172 @@
-# Deployment 部署工具
+﻿# Deployment 部署工具
 
-本目录包含项目的离线打包和版本管理工具。
+本目录用于维护项目的离线打包、离线验收和版本管理脚本。
 
-## 📁 文件列表
+## 核心脚本
 
-### 🚀 核心脚本
-
-| 文件 | 用途 | 说明 |
+| 文件 | 作用 | 说明 |
 |------|------|------|
-| **离线打包.bat** | 创建离线部署包 | 支持版本号和时间戳 |
-| **管理打包版本.bat** | 版本管理工具 | 列表/删除/清理/压缩 |
-| **release_automation.py** | 发布自动化 | 自动化发布流程 |
-| **setup_git_hooks.py** | Git 钩子配置 | 代码提交规范 |
+| `离线打包.bat` | 生成离线部署包 | 自动递增版本号、生成本地 Git tag、输出离线发布目录 |
+| `离线验收.bat` | 验收离线部署包 | 检查关键文件、目录和哈希是否完整 |
+| `管理打包版本.bat` | 管理历史离线包 | 支持查看、删除、清理、压缩 |
+| `release_automation.py` | 自动化发布辅助 | 适合进一步扩展发布流水线 |
+| `setup_git_hooks.py` | 安装 Git Hooks | 约束提交流程 |
 
-### 📚 文档
+## 当前版本规则
 
-| 文件 | 内容 |
-|------|------|
-| **README.md** | 主文档（本文件） |
-| **快速开始.md** | 一分钟上手指南 |
-| **使用指南.md** | 完整使用说明 |
-| **故障排除.md** | 常见问题解决 |
+`离线打包.bat` 已改为自动版本模式：
 
-### ⚙️ 配置文件
+- 默认起始版本是 `v0.01`
+- 每次打包自动在最新 tag 基础上递增 `0.01`
+- 例如：`v0.01 -> v0.02 -> v0.03`
+- 打包时会自动创建本地 Git tag
+- 打包前会检查 Git 工作区是否干净
+- 如果存在未提交修改，脚本会中止，避免错误打 tag
 
-| 文件 | 用途 |
-|------|------|
-| **deploy_exclude.txt** | 部署排除列表 |
-| **exclude_packages.txt** | 包排除列表 |
+说明：
 
-## 🎯 快速开始
+- 当前只自动创建本地 tag，不自动推送远程
+- 如需推送远程，请手动执行 `git push origin --tags`
 
-### 1. 创建离线部署包
+## 快速开始
+
+### 1. 生成离线部署包
 
 ```cmd
 scripts\deployment\离线打包.bat
 ```
 
-**输出**：`releases/offline_deploy_{版本号}_{时间戳}/`
+输出目录格式：
 
-### 2. 管理历史版本
+```text
+releases\offline_deploy_{版本号}_{时间戳}\
+```
+
+示例：
+
+```text
+releases\offline_deploy_0.01_20260412_141500\
+releases\offline_deploy_0.02_20260412_153000\
+```
+
+### 2. 验收离线部署包
+
+默认验收最新离线包：
+
+```cmd
+scripts\deployment\离线验收.bat
+```
+
+验收指定离线包：
+
+```cmd
+scripts\deployment\离线验收.bat offline_deploy_0.02_20260412_153000
+```
+
+验收内容包括：
+
+- `VERSION_INFO.txt`
+- `PACKAGE_MANIFEST.txt`
+- `CHECKSUMS.txt`
+- `完整部署.bat`
+- `启动前端.bat`
+- `启动后端.bat`
+- `.env.example`
+- `requirements.txt`
+- `offline_packages/`
+- `web/dist/index.html`
+- 前端依赖压缩包哈希一致性
+
+### 3. 管理历史版本
 
 ```cmd
 scripts\deployment\管理打包版本.bat
 ```
 
-**功能**：
-- 列出所有版本
-- 查看版本详情
+支持：
+
+- 查看已有离线包
+- 查看离线包详情
 - 删除指定版本
 - 清理旧版本
-- 压缩版本
-- 计算大小
+- 压缩归档
+- 统计空间占用
 
-### 3. 配置 Git 版本号
+## 当前离线发布流程
 
-```bash
-# 创建版本标签
-git tag -a v1.0.0 -m "Initial release"
-git push origin v1.0.0
+推荐流程如下：
 
-# 再次打包（会使用 v1.0.0）
-scripts\deployment\离线打包.bat
-```
+1. 提交代码，确保 `git status` 干净
+2. 执行 `scripts\deployment\离线打包.bat`
+3. 执行 `scripts\deployment\离线验收.bat`
+4. 将生成的 `releases\offline_deploy_xxx\` 目录整体复制到目标服务器
+5. 在目标服务器运行 `完整部署.bat`
+6. 按需运行 `启动后端.bat` 和 `启动前端.bat`
 
-## 📊 版本命名规则
+## 离线包主要内容
 
-### 格式
+离线包目录中通常包含：
 
-```
-offline_deploy_{版本号}_{时间戳}
-```
+- `app/` 后端代码
+- `web/` 前端代码和构建产物
+- `packages/` 共享代码
+- `migrations/` 数据迁移文件
+- `offline_packages/` Python 离线依赖
+- `web_node_modules.tar.gz` 或 `web_node_modules.zip`
+- `完整部署.bat`
+- `启动后端.bat`
+- `启动前端.bat`
+- `VERSION_INFO.txt`
+- `PACKAGE_MANIFEST.txt`
+- `CHECKSUMS.txt`
 
-### 示例
+## 打包前提
 
-```
-offline_deploy_1.0.0_20251118_143052
-offline_deploy_1.2.3_20251118_150230
-offline_deploy_2.0.0_20251119_091500
-```
+执行 `离线打包.bat` 前，建议确认：
 
-### 组成部分
+- 已安装 Python 虚拟环境 `.venv`
+- 已安装 Node.js 18+
+- 当前目录是 Git 仓库
+- 当前工作区没有未提交修改
 
-- **版本号**：从 Git 标签获取（如 `v1.0.0`），无标签时使用 `v1.0.0`
-- **时间戳**：`YYYYMMDD_HHMMSS` 格式
+脚本会自动检查其中大部分条件，并在不满足时直接终止。
 
-## 🔍 当前项目状态
+## 常见命令
 
-**Git 标签**：❌ 无标签  
-**默认版本**：v1.0.0  
-**打包名称**：`offline_deploy_1.0.0_{时间戳}`
-
-**建议**：立即创建第一个版本标签！
-
-```bash
-git tag -a v1.0.0 -m "设备监控系统 v1.0.0 - 首个正式版本"
-git push origin v1.0.0
-```
-
-## 📖 文档导航
-
-### 快速入门
-
-1. **[快速开始](快速开始.md)** - 一分钟上手，快速创建第一个部署包
-2. **[使用指南](使用指南.md)** - 完整的使用说明和最佳实践
-3. **[故障排除](故障排除.md)** - 常见问题和解决方案
-
-## 💡 使用场景
-
-### 场景 1：首次打包
-
-```cmd
-# 1. 创建版本标签（可选但推荐）
-git tag -a v1.0.0 -m "Initial release"
-git push origin v1.0.0
-
-# 2. 运行打包
-scripts\deployment\离线打包.bat
-
-# 3. 输出
-releases\offline_deploy_1.0.0_20251118_143052\
-```
-
-### 场景 2：版本迭代
+查看 tag：
 
 ```bash
-# 修复 Bug
-git tag -a v1.0.1 -m "Bug fixes"
-git push origin v1.0.1
-scripts\deployment\离线打包.bat
-# 输出: offline_deploy_1.0.1_20251118_150000
-
-# 新增功能
-git tag -a v1.1.0 -m "New features"
-git push origin v1.1.0
-scripts\deployment\离线打包.bat
-# 输出: offline_deploy_1.1.0_20251118_160000
+git tag --sort=-v:refname
 ```
 
-### 场景 3：版本管理
-
-```cmd
-# 查看所有版本
-管理打包版本.bat → [1] 列出所有版本
-
-# 清理旧版本（保留最近5个）
-管理打包版本.bat → [4] 清理旧版本 → 输入 5
-
-# 压缩归档
-管理打包版本.bat → [5] 压缩指定版本
-```
-
-## 🛠️ 高级功能
-
-### 发布自动化
+推送 tag：
 
 ```bash
-# 自动化发布流程
-python scripts\deployment\release_automation.py release --type minor
-
-# 功能：
-# - 自动更新版本号
-# - 生成变更日志
-# - 创建 Git 标签
-# - 运行测试
-# - 构建项目
-# - 推送到远程
+git push origin --tags
 ```
 
-### Git 钩子配置
+查看工作区状态：
 
 ```bash
-# 配置 Git 钩子
-python scripts\deployment\setup_git_hooks.py install
-
-# 功能：
-# - 提交消息验证
-# - 代码检查
-# - 预推送测试
+git status --short
 ```
 
-## 📁 目录结构
+## 相关文档
 
-```
-deployment/
-├── 📜 核心脚本
-│   ├── 离线打包.bat                # 主打包脚本
-│   ├── 管理打包版本.bat            # 版本管理工具
-│   ├── release_automation.py      # 发布自动化
-│   └── setup_git_hooks.py         # Git 钩子
-├── 📚 文档
-│   ├── README.md                  # 主文档（本文件）
-│   ├── 快速开始.md                # 快速入门
-│   ├── 使用指南.md                # 完整说明
-│   └── 故障排除.md                # 问题解决
-└── ⚙️ 配置
-    ├── deploy_exclude.txt         # 排除配置
-    └── exclude_packages.txt       # 包排除配置
-```
+- [快速开始](d:/Cursor/Project/DeviceMonitorV3-HLZG/scripts/deployment/快速开始.md)
+- [使用指南](d:/Cursor/Project/DeviceMonitorV3-HLZG/scripts/deployment/使用指南.md)
+- [故障排除](d:/Cursor/Project/DeviceMonitorV3-HLZG/scripts/deployment/故障排除.md)
+- [项目根 README](d:/Cursor/Project/DeviceMonitorV3-HLZG/README.md)
 
-## ⚠️ 注意事项
+## 备注
 
-1. **版本号管理**
-   - 使用 Git 标签管理版本
-   - 遵循语义化版本规范
-   - 标签必须以 'v' 开头
+当前方案重点是“离线可用、可校验、可复制”，不是轻量化发布。
 
-2. **磁盘空间**
-   - 每个版本约 200-500 MB
-   - 定期清理旧版本
-   - 重要版本可压缩归档
+在服务器无法连接外网的前提下，保留以下内容是必要的：
 
-3. **版本保留**
-   - 开发环境：保留 3-5 个版本
-   - 生产环境：保留当前 + 上一个稳定版
+- Python 离线依赖包
+- 前端离线依赖包
+- 本地部署脚本
+- 校验清单
 
-4. **Git 配置**
-   - `releases/` 已添加到 .gitignore
-   - 不会提交到版本库
-
-## 🔗 相关链接
-
-- [项目主文档](../../README.md)
-- [部署指南](../../docs/DEPLOYMENT.md)
-- [Scripts 目录](../README.md)
-
-## 📞 技术支持
-
-如遇问题：
-1. 查看相关文档
-2. 检查错误日志
-3. 联系开发团队
-
----
-
-**最后更新**: 2025-11-18  
-**维护者**: DeviceMonitor 开发团队
+后续如果要继续优化，建议优先做“模拟部署验收”，在打包机上自动验证离线包是否真的能完成安装步骤。

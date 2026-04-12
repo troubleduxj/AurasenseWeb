@@ -563,37 +563,37 @@ export function createBatchDeleteComposable(resourceName, permission) {
 // 预定义的批量删除组合函数
 export const useApiBatchDelete = createBatchDeleteComposable(
   "API",
-  "api:batch_delete"
+  "DELETE /api/v2/apis/batch"
 );
 export const useDictTypeBatchDelete = createBatchDeleteComposable(
   "字典类型",
-  "dict_type:batch_delete"
+  "DELETE /api/v2/dict-types/batch"
 );
 export const useDictDataBatchDelete = createBatchDeleteComposable(
   "字典数据",
-  "dict_data:batch_delete"
+  "DELETE /api/v2/dict-data/batch"
 );
 export const useSystemParamBatchDelete = createBatchDeleteComposable(
   "系统参数",
-  "system_param:batch_delete"
+  "DELETE /api/v2/system-params/batch"
 );
 export const useApiGroupBatchDelete = createBatchDeleteComposable(
   "API分组",
-  "api_group:batch_delete"
+  "DELETE /api/v2/api-groups/batch"
 );
 export const useDepartmentBatchDelete = createBatchDeleteComposable(
   "部门",
-  "department:batch_delete"
+  "DELETE /api/v2/departments/batch"
 );
 export const useRoleBatchDelete = createBatchDeleteComposable(
   "角色",
-  "role:batch_delete"
+  "DELETE /api/v2/roles/batch"
 );
 export const useUserBatchDelete = createBatchDeleteComposable(
   "用户",
-  "user:batch_delete"
+  "DELETE /api/v2/users/batch"
 );
 export const useMenuBatchDelete = createBatchDeleteComposable(
   "菜单",
-  "menu:batch_delete"
+  "DELETE /api/v2/menus/batch"
 );

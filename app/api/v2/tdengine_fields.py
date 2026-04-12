@@ -76,12 +76,14 @@ async def get_stable_fields(request: Request, device_type_code: str, current_use
             # 如果有数据源配置，使用数据源的数据库；否则使用默认连接
             if datasource and datasource.connection_config:
                 config = datasource.connection_config
+                from app.settings import settings
+
                 connector = TDengineConnector(
                     host=config.get("host"),
                     port=config.get("port", 6041),
                     user=config.get("user", "root"),
                     password=config.get("password", "taosdata"),
-                    database=config.get("database", "hlzg_db"),
+                    database=config.get("database", settings.TDENGINE_DATABASE),
                 )
                 logger.info(f"使用数据源配置: {datasource.name}, 数据库: {config.get('database')}")
             else:

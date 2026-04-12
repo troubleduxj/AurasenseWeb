@@ -97,49 +97,58 @@ export const PERMISSION_CONFIG_V2 = {
 
   // 统计分析模块
   statistics: {
-    "online-rate": "GET /api/v2/statistics/online-rate",
-    "weld-records": "GET /api/v2/statistics/weld-records",
-    "weld-time": "GET /api/v2/statistics/weld-time",
-    "welding-reports": "GET /api/v2/statistics/welding-reports",
+    read: "GET /api/v2/devices/statistics",
+    "online-rate": "GET /api/v2/devices/statistics/online-rate",
+    "weld-records": "GET /api/v2/devices/statistics/use-record/list",
+    "weld-time": "GET /api/v2/devices/statistics/weld-time",
+    "welding-reports": "GET /api/v2/devices/statistics/daily-report/detail",
     dashboard: "GET /api/v2/statistics/dashboard",
     "custom-report": "POST /api/v2/statistics/custom-report",
   },
 
   // 统计分析具体资源配置
   online_rate_statistics: {
-    read: "GET /api/v2/statistics/online-rate",
-    export: "GET /api/v2/statistics/online-rate/export",
+    read: "GET /api/v2/devices/statistics",
+    export: "GET /api/v2/devices/statistics",
   },
 
   weld_record: {
-    read: "GET /api/v2/statistics/weld-records",
-    export: "GET /api/v2/statistics/weld-records/export",
+    read: "GET /api/v2/devices/statistics",
+    export: "GET /api/v2/devices/statistics",
   },
 
   weld_time: {
-    read: "GET /api/v2/statistics/weld-time",
-    export: "GET /api/v2/statistics/weld-time/export",
+    read: "GET /api/v2/devices/statistics",
+    export: "GET /api/v2/devices/statistics",
   },
 
   welding_report: {
-    read: "GET /api/v2/statistics/welding-reports",
-    export: "GET /api/v2/statistics/welding-reports/export",
+    read: "GET /api/v2/devices/statistics",
+    export: "GET /api/v2/devices/statistics",
   },
 
   // 系统参数配置
   system_param: {
-    read: "GET /api/v2/system/params",
-    create: "POST /api/v2/system/params",
-    update: "PUT /api/v2/system/params/{id}",
-    delete: "DELETE /api/v2/system/params/{id}",
+    read: "GET /api/v2/system-params",
+    create: "POST /api/v2/system-params",
+    update: "PUT /api/v2/system-params/{id}",
+    delete: "DELETE /api/v2/system-params/{id}",
+  },
+
+  // 字典类型配置
+  dict_type: {
+    read: "GET /api/v2/dict-types",
+    create: "POST /api/v2/dict-types",
+    update: "PUT /api/v2/dict-types/{id}",
+    delete: "DELETE /api/v2/dict-types/{id}",
   },
 
   // 字典数据配置
   dict_data: {
-    read: "GET /api/v2/system/dict-data",
-    create: "POST /api/v2/system/dict-data",
-    update: "PUT /api/v2/system/dict-data/{id}",
-    delete: "DELETE /api/v2/system/dict-data/{id}",
+    read: "GET /api/v2/dict-data",
+    create: "POST /api/v2/dict-data",
+    update: "PUT /api/v2/dict-data/{id}",
+    delete: "DELETE /api/v2/dict-data/{id}",
   },
 
   // API管理配置
@@ -177,6 +186,9 @@ export const PAGE_PERMISSION_MAP_V2 = {
   "/system/role": "roles",
   "/system/menu": "menus",
   "/system/dept": "departments",
+  "/system/param": "system_param",
+  "/system/dict": "dict_type",
+  "/system/dict/data": "dict_data",
   "/system/api/groups": "api-groups",
 
   // 设备管理页面
@@ -199,7 +211,26 @@ export const PAGE_PERMISSION_MAP_V2 = {
   "/dashboard": "dashboard",
 };
 
-export const PERMISSION_MIGRATION_MAP_V2 = {};
+export const PERMISSION_MIGRATION_MAP_V2 = {
+  "api:batch_delete": "DELETE /api/v2/apis/batch",
+  "api_group:batch_delete": "DELETE /api/v2/api-groups/batch",
+  "dict_type:batch_delete": "DELETE /api/v2/dict-types/batch",
+  "dict_data:batch_delete": "DELETE /api/v2/dict-data/batch",
+  "system_param:batch_delete": "DELETE /api/v2/system-params/batch",
+  "dept:batch_delete": "DELETE /api/v2/departments/batch",
+  "department:batch_delete": "DELETE /api/v2/departments/batch",
+  "user:batch_delete": "DELETE /api/v2/users/batch",
+  "role:batch_delete": "DELETE /api/v2/roles/batch",
+  "menu:batch_delete": "DELETE /api/v2/menus/batch",
+  "GET /api/v2/dict/types": "GET /api/v2/dict-types",
+  "POST /api/v2/dict/types": "POST /api/v2/dict-types",
+  "PUT /api/v2/dict/types/{id}": "PUT /api/v2/dict-types/{id}",
+  "DELETE /api/v2/dict/types/{id}": "DELETE /api/v2/dict-types/{id}",
+  "GET /api/v2/dict/data": "GET /api/v2/dict-data",
+  "POST /api/v2/dict/data": "POST /api/v2/dict-data",
+  "PUT /api/v2/dict/data/{id}": "PUT /api/v2/dict-data/{id}",
+  "DELETE /api/v2/dict/data/{id}": "DELETE /api/v2/dict-data/{id}",
+};
 
 /**
  * 权限配置管理器类

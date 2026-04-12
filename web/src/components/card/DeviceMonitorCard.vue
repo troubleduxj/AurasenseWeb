@@ -226,6 +226,7 @@ const emit = defineEmits([
   "view-details",
   "view-history",
   "view-maintenance",
+  "view-data",
   "action",
 ]);
 
@@ -474,8 +475,9 @@ function handleClick(event) {
 function handleAction(action) {
   emit("action", action, displayData.value);
 
-  // 实时数据按钮 - 触发详情弹窗
+  // 实时数据按钮 - 跳转到数据监控页，并兼容旧的详情事件
   if (action === "realtime") {
+    emit("view-data", displayData.value);
     emit("view-details", displayData.value);
   }
   // 历史查询按钮 - 触发历史查询

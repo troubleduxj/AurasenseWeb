@@ -14,9 +14,9 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from "vue";
+import { computed } from "vue";
 import { NButton } from "naive-ui";
-import { useEnhancedPermissionStore } from "@/store/modules/permission";
+import { usePermission } from "@/composables/usePermission";
 import { usePermissionButtonMode } from "@/composables/usePermissionButtonMode";
 
 // 直接定义权限模式，避免循环导入
@@ -124,13 +124,7 @@ const props = defineProps({
 
 const emit = defineEmits(["click", "confirm", "cancel"]);
 
-// 使用权限Store
-let permissionStore = null;
-try {
-  permissionStore = useEnhancedPermissionStore();
-} catch (error) {
-  console.warn("PermissionButton: useEnhancedPermissionStore failed:", error);
-}
+const { hasPermission } = usePermission();
 
 // 使用权限按钮显示模式配置
 const {
@@ -139,10 +133,7 @@ const {
   loadConfig,
 } = usePermissionButtonMode();
 
-// 组件挂载时加载配置
-onMounted(() => {
-  loadConfig();
-});
+loadConfig();
 
 // 权限检查 - 添加缓存和错误处理
 const hasAuth = computed(() => {
@@ -151,140 +142,10 @@ const hasAuth = computed(() => {
       return true;
     }
 
-    // 如果权限Store不存在，尝试重新获取
-    if (!permissionStore) {
-      try {
-        permissionStore = useEnhancedPermissionStore();
-      } catch (error) {
-        console.error(
-          "PermissionButton: Cannot get permission store, denying access for security"
-        );
-        return false; // 🔒 默认拒绝，确保安全
-      }
-    }
-
-    // 如果权限检查方法不存在，返回默认值
-    if (!permissionStore || !permissionStore.hasPermission) {
-      console.error(
-        "PermissionButton: hasPermission method not available, denying access for security"
-      );
-      return false; // 🔒 默认拒绝，确保安全
-    }
-
-    const result = permissionStore.hasPermission(
-      props.permission,
-      props.permissionMode
-    );
-
-    // 详细的权限检查日志
-    console.group(`🔍 PermissionButton: 权限检查详情 - "${props.permission}"`);
-    console.log(`📊 检查结果: ${result ? "✅ 有权限" : "❌ 无权限"}`);
-    console.log(`🔧 检查模式: ${props.permissionMode}`);
-
-    // 显示Store中的所有权限数据
-    if (permissionStore.accessApis) {
-      console.log(
-        `📋 Store中API权限总数: ${permissionStore.accessApis.length}`
-      );
-      console.log(
-        `📋 Store中API权限数据类型: ${
-          Array.isArray(permissionStore.accessApis)
-            ? "Array"
-            : typeof permissionStore.accessApis
-        }`
-      );
-
-      if (permissionStore.accessApis.length > 0) {
-        console.log(
-          `📋 前10个API权限:`,
-          permissionStore.accessApis.slice(0, 10)
-        );
-
-        // 查找维修记录相关权限
-        const repairPermissions = permissionStore.accessApis.filter(
-          (api) =>
-            (typeof api === "string" &&
-              (api.includes("repair-records") ||
-                api.includes("maintenance"))) ||
-            (api &&
-              api.path &&
-              (api.path.includes("repair-records") ||
-                api.path.includes("maintenance")))
-        );
-        console.log(
-          `🔧 维修记录相关权限 (${repairPermissions.length}个):`,
-          repairPermissions
-        );
-
-        // 检查是否包含当前权限
-        const directMatch = permissionStore.accessApis.includes(
-          props.permission
-        );
-        console.log(`🎯 直接匹配 "${props.permission}": ${directMatch}`);
-
-        // 检查路径参数匹配
-        if (props.permission.includes("{id}")) {
-          const normalizedPermission = props.permission.replace(
-            /\/\{[^}]+\}/g,
-            "/*"
-          );
-          const paramMatch =
-            permissionStore.accessApis.includes(normalizedPermission);
-          console.log(
-            `🎯 路径参数匹配 "${normalizedPermission}": ${paramMatch}`
-          );
-        }
-      }
-    } else {
-      console.log(`❌ Store中没有accessApis数据`);
-    }
-
-    // 显示allPermissions
-    if (permissionStore.allPermissions) {
-      console.log(
-        `📋 allPermissions总数: ${permissionStore.allPermissions.length}`
-      );
-      const allRepairPermissions = permissionStore.allPermissions.filter(
-        (perm) =>
-          perm.includes("repair-records") || perm.includes("maintenance")
-      );
-      console.log(`🔧 allPermissions中维修相关权限:`, allRepairPermissions);
-
-      const inAllPermissions = permissionStore.allPermissions.includes(
-        props.permission
-      );
-      console.log(`🎯 在allPermissions中: ${inAllPermissions}`);
-    }
-
-    // 显示用户信息
-    try {
-      const userStore =
-        permissionStore._userStore ||
-        window.__VUE_APP__?.config?.globalProperties?.$pinia?._s?.get("user");
-      if (userStore) {
-        console.log(`👤 用户信息:`);
-        console.log(
-          `  用户名: ${
-            userStore.userInfo?.username || userStore.username || "未知"
-          }`
-        );
-        console.log(
-          `  超级用户: ${
-            userStore.isSuperUser || userStore.is_superuser || false
-          }`
-        );
-        console.log(`  Token存在: ${!!userStore.token}`);
-      }
-    } catch (error) {
-      console.log(`👤 无法获取用户信息: ${error.message}`);
-    }
-
-    console.groupEnd();
-
-    return result;
+    return hasPermission(props.permission, props.permissionMode);
   } catch (error) {
     console.error("PermissionButton: Error checking permission:", error);
-    return true; // 出错时默认允许
+    return false;
   }
 });
 

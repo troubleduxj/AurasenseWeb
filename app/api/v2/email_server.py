@@ -12,11 +12,12 @@ from pydantic import BaseModel, EmailStr
 from tortoise.exceptions import DoesNotExist, IntegrityError
 
 from app.models.email import EmailServer
+from app.core.dependency import DependAuthPermission
 from app.core.response_formatter_v2 import create_formatter
 from app.core.pagination import get_pagination_params, create_pagination_response
 from app.log import logger
 
-router = APIRouter(tags=["邮件服务器配置"])
+router = APIRouter(tags=["邮件服务器配置"], dependencies=[DependAuthPermission])
 
 
 class EmailServerCreate(BaseModel):

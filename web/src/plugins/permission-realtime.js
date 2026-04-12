@@ -222,12 +222,16 @@ class PermissionRealtimeManager {
    * 刷新权限
    */
   async refreshPermissions(source = "unknown") {
-    try {
-      const token =
-        localStorage.getItem("access_token") || localStorage.getItem("token");
-      if (!token) {
+      try {
+        const token = localStorage.getItem("access_token");
+        if (!token) {
+          return;
+        }
+
+      if (window.location.pathname === "/login") {
         return;
       }
+
       if (this.config.debugMode) {
         console.log(`🔄 刷新权限数据 (来源: ${source})`);
       }
@@ -236,6 +240,13 @@ class PermissionRealtimeManager {
       const permissionStore = await this.getPermissionStore();
       if (!permissionStore) {
         throw new Error("无法获取权限Store");
+      }
+
+      if (permissionStore.isLoading) {
+        if (this.config.debugMode) {
+          console.log(`⏳ 权限数据正在加载中，跳过重复刷新 (来源: ${source})`);
+        }
+        return;
       }
 
       // 刷新权限数据
@@ -281,13 +292,21 @@ class PermissionRealtimeManager {
    */
   async checkAndRefreshPermissions(source) {
     try {
-      const token =
-        localStorage.getItem("access_token") || localStorage.getItem("token");
+      const token = localStorage.getItem("access_token");
       if (!token) {
         return;
       }
+
+      if (window.location.pathname === "/login") {
+        return;
+      }
+
       const permissionStore = await this.getPermissionStore();
       if (!permissionStore) {
+        return;
+      }
+
+      if (permissionStore.isLoading) {
         return;
       }
 

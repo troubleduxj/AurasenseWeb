@@ -179,11 +179,11 @@
               </div>
             </n-card>
           </n-gi>
-          <n-gi v-if="hasWorkbenchModulePermission('/device-monitoring')">
+          <n-gi v-if="hasWorkbenchModulePermission('/device-monitor')">
             <n-card
               class="module-card monitoring"
               hoverable
-              @click="handleCardClick('/device-monitoring')"
+              @click="handleCardClick('/device-monitor')"
             >
               <div class="module-header">
                 <div class="module-icon">
@@ -349,11 +349,13 @@
 
 <script setup>
 import { onMounted, computed } from "vue";
-import { useUserStore, usePermissionStore } from "@/store";
+import { useUserStore } from "@/store";
+import { useEnhancedPermissionStore } from "@/store/modules/permission";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { Icon } from "@iconify/vue";
 import { getCachedConfig } from "@/api/index.js";
+import { dynamicRouteManager } from "@/router/dynamic-routes";
 
 // 获取菜单的第一个可访问子菜单路径
 const getFirstChildMenuPath = (modulePath) => {
@@ -471,13 +473,18 @@ const getFirstChildMenuPath = (modulePath) => {
     return null;
   };
 
+  const menuTree =
+    permissionStore.userMenus && permissionStore.userMenus.length > 0
+      ? permissionStore.userMenus
+      : permissionStore.menus;
+
   // 如果没有菜单数据，直接返回原路径
-  if (!permissionStore.menus || permissionStore.menus.length === 0) {
+  if (!menuTree || menuTree.length === 0) {
     console.log(`⚠️ 菜单数据未加载，使用默认路径: ${modulePath}`);
     return modulePath;
   }
 
-  const foundPath = findMenu(permissionStore.menus, possiblePaths);
+  const foundPath = findMenu(menuTree, possiblePaths);
   if (!foundPath) {
     console.log(`⚠️ 未找到匹配的菜单，使用默认路径: ${modulePath}`);
   }
@@ -505,7 +512,7 @@ const router = useRouter();
 // 菜单数据和处理函数已移至 UnifiedChatContainer 组件中
 
 const userStore = useUserStore();
-const permissionStore = usePermissionStore();
+const permissionStore = useEnhancedPermissionStore();
 
 // 检查是否有任何模块权限
 const hasAnyModulePermission = computed(() => {
@@ -518,7 +525,7 @@ const hasAnyModulePermission = computed(() => {
   const modulePermissions = [
     "/dashboard",
     "/device",
-    "/device-monitoring",
+    "/device-monitor",
     "/device-maintenance",
     "/statistics",
     "/alarm",
@@ -535,21 +542,17 @@ const hasAnyModulePermission = computed(() => {
 const refreshPermissions = async () => {
   try {
     console.log("🔄 刷新权限数据...");
-    await Promise.all([
-      permissionStore.generateRoutes(),
-      permissionStore.getAccessApis(),
-    ]);
+    await dynamicRouteManager.refreshDynamicRoutes();
     console.log("✅ 权限数据刷新成功");
   } catch (error) {
     console.error("❌ 权限数据刷新失败:", error);
   }
 };
 
-// 权限检查方法 - 增强版本，支持多种匹配模式
-const hasMenuPermission = (menuPath) => {
+// 权限检查方法 - 仅基于一级菜单判断，保持与侧边栏一致
+const hasTopLevelMenuPermission = (menuPath) => {
   // 超级管理员拥有所有权限
   if (userStore.isSuperUser) {
-    console.log(`🔓 超级用户权限: ${menuPath} - 允许访问`);
     return true;
   }
 
@@ -558,108 +561,26 @@ const hasMenuPermission = (menuPath) => {
     userStore.role &&
     userStore.role.some((r) => r.name === "管理员" || r.name === "admin")
   ) {
-    console.log(`👑 管理员角色权限: ${menuPath} - 允许访问`);
     return true;
   }
 
+  const menuTree =
+    permissionStore.userMenus && permissionStore.userMenus.length > 0
+      ? permissionStore.userMenus
+      : permissionStore.menus;
+
   // 检查权限数据是否已加载
-  if (!permissionStore.menus || permissionStore.menus.length === 0) {
-    console.log(`⚠️ 菜单权限数据未加载: ${menuPath} - 拒绝访问`);
+  if (!menuTree || menuTree.length === 0) {
     return false;
   }
 
-  // 递归检查菜单权限 - 支持多种匹配模式
-  const checkMenuAccess = (menus, targetPath) => {
-    for (const menu of menus) {
-      // 1. 精确匹配路径
-      if (menu.path === targetPath) {
-        console.log(`✅ 精确匹配: ${menu.path} === ${targetPath}`);
-        return true;
-      }
-
-      // 2. 匹配组件路径
-      if (menu.component === targetPath) {
-        console.log(`✅ 组件匹配: ${menu.component} === ${targetPath}`);
-        return true;
-      }
-
-      // 3. 路径包含匹配（处理带前缀的路径）
-      if (menu.path && targetPath) {
-        // 移除开头的斜杠进行比较
-        const menuPathClean = menu.path.replace(/^\/+/, "");
-        const targetPathClean = targetPath.replace(/^\/+/, "");
-
-        if (menuPathClean === targetPathClean) {
-          console.log(
-            `✅ 清理路径匹配: ${menuPathClean} === ${targetPathClean}`
-          );
-          return true;
-        }
-
-        // 检查是否为子路径
-        if (
-          targetPathClean.startsWith(menuPathClean + "/") ||
-          menuPathClean.startsWith(targetPathClean + "/")
-        ) {
-          console.log(`✅ 子路径匹配: ${menuPathClean} <-> ${targetPathClean}`);
-          return true;
-        }
-      }
-
-      // 4. 菜单名称匹配（处理中文菜单名）
-      if (menu.name || menu.title) {
-        const menuName = menu.name || menu.title;
-        if (
-          menuName.includes("设备维护") &&
-          targetPath.includes("device-maintenance")
-        ) {
-          console.log(`✅ 名称匹配: ${menuName} 匹配 ${targetPath}`);
-          return true;
-        }
-        if (menuName.includes("设备管理") && targetPath.includes("device")) {
-          console.log(`✅ 名称匹配: ${menuName} 匹配 ${targetPath}`);
-          return true;
-        }
-        if (menuName.includes("监测看板") && targetPath.includes("dashboard")) {
-          console.log(`✅ 名称匹配: ${menuName} 匹配 ${targetPath}`);
-          return true;
-        }
-      }
-
-      // 5. 递归检查子菜单
-      if (menu.children && menu.children.length > 0) {
-        if (checkMenuAccess(menu.children, targetPath)) {
-          console.log(
-            `✅ 子菜单匹配: 在 ${
-              menu.path || menu.name
-            } 的子菜单中找到 ${targetPath}`
-          );
-          return true;
-        }
-      }
-    }
-    return false;
-  };
-
-  const hasAccess = checkMenuAccess(permissionStore.menus, menuPath);
-  console.log(
-    `🔍 菜单权限检查: ${menuPath} - ${hasAccess ? "允许" : "拒绝"}访问`
-  );
-
-  // 如果没有找到匹配，输出调试信息
-  if (!hasAccess) {
-    console.log(
-      `🔍 调试信息 - 用户菜单列表:`,
-      permissionStore.menus?.map((m) => ({
-        path: m.path,
-        name: m.name || m.meta?.title,
-        component: m.component,
-        children: m.children?.length || 0,
-      }))
-    );
-  }
-
-  return hasAccess;
+  return menuTree.some((menu) => {
+    const menuPathValue = typeof menu.path === "string" ? menu.path : "";
+    const normalizedMenuPath = menuPathValue.startsWith("/")
+      ? menuPathValue
+      : `/${menuPathValue}`;
+    return normalizedMenuPath === menuPath;
+  });
 };
 
 // 工作台模块权限检查 - 专门处理工作台功能模块的权限匹配
@@ -669,107 +590,7 @@ const hasWorkbenchModulePermission = (modulePath) => {
     return true;
   }
 
-  // 定义模块路径的多种可能匹配方式
-  const modulePathMappings = {
-    "/dashboard": [
-      "dashboard",
-      "/dashboard",
-      "monitoring-dashboard",
-      "monitor-dashboard",
-      "监测看板",
-      "仪表板",
-      "dashboard-weld",
-      "dashboard-test",
-      "dashboard-cut",
-    ],
-    "/device": [
-      "device",
-      "/device",
-      "device-management",
-      "device/baseinfo",
-      "device/type",
-      "设备管理",
-      "设备信息管理",
-      "设备分类管理",
-    ],
-    "/device-monitoring": [
-      "device-monitoring",
-      "/device-monitoring",
-      "device-monitor",
-      "/device-monitor",
-      "device-monitor/monitor",
-      "device-monitor/history",
-      "设备监测",
-      "设备实时监测",
-    ],
-    "/device-maintenance": [
-      "device-maintenance",
-      "/device-maintenance",
-      "device-maintenance/repair-records",
-      "设备维护",
-      "维修记录",
-      "设备维护管理",
-    ],
-    "/statistics": [
-      "statistics",
-      "/statistics",
-      "data-statistics",
-      "statistics/online-rate",
-      "statistics/weld-time",
-      "statistics/welding-report",
-      "statistics/weld-record",
-      "数据统计",
-      "统计分析",
-    ],
-    "/alarm": [
-      "alarm",
-      "/alarm",
-      "alarm-center",
-      "alarm/alarm-info",
-      "alarm/alarm-analysis",
-      "告警中心",
-      "报警信息",
-      "报警分析",
-    ],
-    "/notification": [
-      "notification",
-      "/notification",
-      "notification/list",
-      "notification/email-server",
-      "notification/email-template",
-      "notification/send-config",
-      "系统通知",
-      "通知管理",
-    ],
-    "/system": [
-      "system",
-      "/system",
-      "system-management",
-      "system/user",
-      "system/role",
-      "system/menu",
-      "system/api",
-      "系统管理",
-      "用户管理",
-      "角色管理",
-    ],
-  };
-
-  // 获取当前模块的所有可能路径
-  const possiblePaths = modulePathMappings[modulePath] || [modulePath];
-
-  // 检查是否有任何一个可能的路径匹配用户权限
-  for (const path of possiblePaths) {
-    if (hasMenuPermission(path)) {
-      console.log(
-        `✅ 工作台模块权限匹配: ${modulePath} 通过路径 ${path} 匹配成功`
-      );
-      return true;
-    }
-  }
-
-  console.log(`❌ 工作台模块权限检查失败: ${modulePath}`);
-  return false;
+  return hasTopLevelMenuPermission(modulePath);
 };
 
 // 确保在workbench页面中显示边栏触发器
@@ -782,20 +603,6 @@ onMounted(async () => {
       await userStore.getUserInfo();
     } catch (error) {
       console.warn("Failed to fetch user info:", error);
-    }
-  }
-
-  // 确保权限数据已加载
-  if (hasToken) {
-    try {
-      if (
-        !permissionStore.accessRoutes ||
-        permissionStore.accessRoutes.length === 0
-      ) {
-        await permissionStore.generateRoutes();
-      }
-    } catch (error) {
-      console.warn("Failed to load permission routes:", error);
     }
   }
 
