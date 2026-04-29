@@ -20,6 +20,7 @@ BOOTSTRAP_ADMIN_ID = UUID("77777777-7777-7777-7777-777777777777")
 ADMIN_ROLE_ID = UUID("88888888-8888-8888-8888-888888888888")
 
 SYSTEM_MENU_IDS = {
+    "home": UUID("91000000-0000-0000-0000-000000000020"),
     "system_root": UUID("91000000-0000-0000-0000-000000000000"),
     "platform_root": UUID("91000000-0000-0000-0000-000000000010"),
     "system_user": UUID("91000000-0000-0000-0000-000000000001"),
@@ -92,6 +93,25 @@ SYSTEM_AUDIT_LOG_IDS = {
 }
 
 SYSTEM_MENU_DEFINITIONS: list[tuple[UUID, dict[str, object]]] = [
+    (
+        SYSTEM_MENU_IDS["home"],
+        {
+            "parent_id": None,
+            "code": "home",
+            "title": "首页",
+            "path": "/home",
+            "route_name": "Home",
+            "component": None,
+            "redirect": None,
+            "icon": "home",
+            "permission_code": "home:dashboard:view",
+            "menu_type": "page",
+            "sort": 0,
+            "is_visible": True,
+            "is_enabled": True,
+            "description": "Home dashboard page.",
+        },
+    ),
     (
         SYSTEM_MENU_IDS["system_root"],
         {

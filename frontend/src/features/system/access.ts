@@ -88,6 +88,11 @@ function flattenMenuPaths(
 export function resolveFirstAccessiblePath(): string {
   const accessStore = useAccessStore(pinia);
 
+  // 0. 优先跳转到首页（最高优先级默认入口）
+  if (hasPermission("home:dashboard:view")) {
+    return "/home";
+  }
+
   // 1. 从动态路由注册表获取路径（支持新插件系统）
   const dynamicPaths = generatePrioritizedPaths();
   const dynamicMatch = dynamicPaths.find((item) => hasPermission(item.permissionCode));

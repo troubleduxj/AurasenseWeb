@@ -180,6 +180,54 @@ const zhCN = {
       },
     },
   },
+  home: {
+    pages: {
+      dashboard: {
+        title: "首页",
+        description: "系统总览与快捷入口",
+      },
+    },
+    section: {
+      title: "首页",
+      description: "系统运行总览",
+    },
+    greeting: {
+      morning: "早上好",
+      afternoon: "下午好",
+      evening: "晚上好",
+    },
+    welcome: {
+      subtitle: "欢迎回到设备监测平台",
+    },
+    stats: {
+      onlineDevices: "在线设备",
+      pendingAlarms: "待处理告警",
+      uptimeDays: "系统运行天数",
+    },
+    metrics: {
+      totalDevices: "设备总数",
+      totalDevicesNote: "平台已接入的设备总量",
+      onlineDevices: "在线设备",
+      onlineDevicesNote: "当前状态为在线的设备数量",
+      todayAlarms: "今日告警",
+      todayAlarmsNote: "今日产生的告警事件数量",
+      datasources: "数据源",
+      datasourcesNote: "已配置的数据采集源数量",
+    },
+    charts: {
+      alarmTrend: "告警趋势",
+      alarmTrendDescription: "近7天告警数量变化趋势",
+      deviceStatus: "设备状态分布",
+      deviceStatusDescription: "当前设备各状态占比",
+      total: "总计",
+    },
+    status: {
+      online: "在线",
+      offline: "离线",
+      maintenance: "维护",
+      alarm: "告警",
+    },
+  },
   system: {
     section: {
       title: "系统设置",

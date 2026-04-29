@@ -184,6 +184,54 @@ const enUS = {
       },
     },
   },
+  home: {
+    pages: {
+      dashboard: {
+        title: "Home",
+        description: "System overview and quick access",
+      },
+    },
+    section: {
+      title: "Home",
+      description: "System runtime overview",
+    },
+    greeting: {
+      morning: "Good morning",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+    },
+    welcome: {
+      subtitle: "Welcome back to Device Monitor",
+    },
+    stats: {
+      onlineDevices: "Online Devices",
+      pendingAlarms: "Pending Alarms",
+      uptimeDays: "System Uptime (Days)",
+    },
+    metrics: {
+      totalDevices: "Total Devices",
+      totalDevicesNote: "Total devices connected to the platform",
+      onlineDevices: "Online Devices",
+      onlineDevicesNote: "Devices currently online",
+      todayAlarms: "Today's Alarms",
+      todayAlarmsNote: "Alarm events generated today",
+      datasources: "Data Sources",
+      datasourcesNote: "Configured data collection sources",
+    },
+    charts: {
+      alarmTrend: "Alarm Trend",
+      alarmTrendDescription: "Alarm count trend over the last 7 days",
+      deviceStatus: "Device Status Distribution",
+      deviceStatusDescription: "Current device status breakdown",
+      total: "Total",
+    },
+    status: {
+      online: "Online",
+      offline: "Offline",
+      maintenance: "Maintenance",
+      alarm: "Alarm",
+    },
+  },
   system: {
     section: {
       title: "System",
