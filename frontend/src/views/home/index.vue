@@ -65,45 +65,7 @@
           </div>
         </div>
         <div class="chart-body">
-          <svg class="line-chart" viewBox="0 0 400 180" preserveAspectRatio="none">
-            <!-- 网格线 -->
-            <g class="chart-grid">
-              <line x1="0" y1="0" x2="400" y2="0" />
-              <line x1="0" y1="45" x2="400" y2="45" />
-              <line x1="0" y1="90" x2="400" y2="90" />
-              <line x1="0" y1="135" x2="400" y2="135" />
-              <line x1="0" y1="180" x2="400" y2="180" />
-            </g>
-            <!-- 折线 -->
-            <polyline
-              class="line-chart-line"
-              fill="none"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              :points="loginTrendPoints"
-            />
-            <!-- 数据点 -->
-            <circle
-              v-for="(point, index) in loginTrendPointsList"
-              :key="index"
-              class="line-chart-dot"
-              :cx="point.x"
-              :cy="point.y"
-              r="3.5"
-            />
-            <!-- X轴标签 -->
-            <g class="chart-labels">
-              <text
-                v-for="(label, index) in loginTrendLabels"
-                :key="index"
-                class="chart-label"
-                :x="(index / (loginTrendLabels.length - 1)) * 380 + 10"
-                y="176"
-                text-anchor="middle"
-              >{{ label }}</text>
-            </g>
-          </svg>
+          <v-chart class="trend-chart" :option="lineOption" autoresize />
         </div>
       </section>
 
@@ -114,43 +76,8 @@
             <p>{{ t('home.charts.moduleDistributionDescription') }}</p>
           </div>
         </div>
-        <div class="chart-body donut-chart-body">
-          <svg class="donut-chart" viewBox="0 0 160 160">
-            <!-- 背景圆环 -->
-            <circle
-              cx="80"
-              cy="80"
-              r="60"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="20"
-              opacity="0.08"
-            />
-            <!-- 各状态段 -->
-            <circle
-              v-for="(segment, index) in donutSegments"
-              :key="index"
-              cx="80"
-              cy="80"
-              r="60"
-              fill="none"
-              :stroke="segment.color"
-              stroke-width="20"
-              :stroke-dasharray="segment.dashArray"
-              :stroke-dashoffset="segment.dashOffset"
-              transform="rotate(-90 80 80)"
-            />
-            <!-- 中心文字 -->
-            <text x="80" y="74" text-anchor="middle" class="donut-center-value">{{ totalModules }}</text>
-            <text x="80" y="94" text-anchor="middle" class="donut-center-label">{{ t('home.charts.total') }}</text>
-          </svg>
-          <div class="donut-legend">
-            <div v-for="(item, index) in donutLegend" :key="index" class="donut-legend-item">
-              <span class="donut-legend-dot" :style="{ background: item.color }" />
-              <span class="donut-legend-label">{{ item.label }}</span>
-              <span class="donut-legend-value">{{ item.value }}</span>
-            </div>
-          </div>
+        <div class="chart-body">
+          <v-chart class="donut-chart-echarts" :option="pieOption" autoresize />
         </div>
       </section>
     </div>
@@ -161,7 +88,18 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Icon } from "@iconify/vue";
+import { use } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+import { LineChart, PieChart } from "echarts/charts";
+import {
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+} from "echarts/components";
+import VChart from "vue-echarts";
 import { useAuthStore } from "@/store/auth";
+
+use([CanvasRenderer, LineChart, PieChart, GridComponent, TooltipComponent, LegendComponent]);
 
 const { t } = useI18n();
 const authStore = useAuthStore();
@@ -180,11 +118,9 @@ const userCount = 12;
 const roleCount = 5;
 const menuCount = 28;
 const configCount = 16;
-const totalModules = 4;
 
-// 近7天登录趋势（通用框架级模拟数据）
-const loginTrendData = [8, 12, 6, 15, 10, 18, 11];
-const loginTrendLabels = computed(() => {
+// 近7天日期标签
+const trendLabels = computed(() => {
   const days: string[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -194,54 +130,72 @@ const loginTrendLabels = computed(() => {
   return days;
 });
 
-const loginTrendPointsList = computed(() => {
-  const max = Math.max(...loginTrendData, 1);
-  const width = 400;
-  const height = 180;
-  const paddingX = 10;
-  const chartWidth = width - paddingX * 2;
-  const chartHeight = height - 20;
+const trendValues = [8, 12, 6, 15, 10, 18, 11];
 
-  return loginTrendData.map((value, index) => {
-    const x = paddingX + (index / (loginTrendData.length - 1)) * chartWidth;
-    const y = chartHeight - (value / max) * chartHeight + 2;
-    return { x, y };
-  });
-});
+const lineOption = computed(() => ({
+  grid: { top: 16, right: 16, bottom: 24, left: 40 },
+  tooltip: { trigger: "axis" },
+  xAxis: {
+    type: "category",
+    data: trendLabels.value,
+    axisLine: { lineStyle: { color: "var(--color-text-muted)" } },
+    axisLabel: { color: "var(--color-text-secondary)" },
+  },
+  yAxis: {
+    type: "value",
+    splitLine: { lineStyle: { color: "var(--color-border-default)" } },
+    axisLabel: { color: "var(--color-text-secondary)" },
+  },
+  series: [
+    {
+      type: "line",
+      data: trendValues,
+      smooth: true,
+      symbol: "circle",
+      symbolSize: 8,
+      lineStyle: { color: "var(--color-primary)", width: 3 },
+      itemStyle: { color: "var(--color-primary)" },
+      areaStyle: {
+        color: {
+          type: "linear",
+          x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: "color-mix(in srgb, var(--color-primary) 30%, transparent)" },
+            { offset: 1, color: "color-mix(in srgb, var(--color-primary) 4%, transparent)" },
+          ],
+        },
+      },
+    },
+  ],
+}));
 
-const loginTrendPoints = computed(() =>
-  loginTrendPointsList.value.map((p) => `${p.x},${p.y}`).join(" "),
-);
-
-// 环形图数据（系统模块分布 - 通用框架级）
-const moduleDistributionData = [
-  { label: t("home.modules.system"), value: 8, color: "var(--color-primary)" },
-  { label: t("home.modules.monitor"), value: 6, color: "var(--color-success)" },
-  { label: t("home.modules.platform"), value: 4, color: "var(--color-info)" },
-  { label: t("home.modules.plugin"), value: 2, color: "var(--color-warning)" },
-];
-
-const totalDistribution = moduleDistributionData.reduce((sum, item) => sum + item.value, 0);
-const circumference = 2 * Math.PI * 60;
-
-const donutSegments = computed(() => {
-  let offset = 0;
-  return moduleDistributionData.map((item) => {
-    const ratio = item.value / totalDistribution;
-    const dashArray = `${circumference * ratio} ${circumference * (1 - ratio)}`;
-    const dashOffset = -offset;
-    offset += circumference * ratio;
-    return { dashArray, dashOffset, color: item.color };
-  });
-});
-
-const donutLegend = computed(() =>
-  moduleDistributionData.map((item) => ({
-    label: item.label,
-    value: item.value,
-    color: item.color,
-  })),
-);
+const pieOption = computed(() => ({
+  tooltip: { trigger: "item" },
+  legend: {
+    orient: "vertical",
+    right: 10,
+    top: "center",
+    textStyle: { color: "var(--color-text-secondary)" },
+  },
+  series: [
+    {
+      type: "pie",
+      radius: ["50%", "75%"],
+      center: ["35%", "50%"],
+      avoidLabelOverlap: false,
+      label: { show: false },
+      emphasis: {
+        label: { show: true, fontSize: 16, fontWeight: "bold", color: "var(--color-text-primary)" },
+      },
+      data: [
+        { value: 8, name: t("home.modules.system"), itemStyle: { color: "var(--color-primary)" } },
+        { value: 6, name: t("home.modules.monitor"), itemStyle: { color: "var(--color-success)" } },
+        { value: 4, name: t("home.modules.platform"), itemStyle: { color: "var(--color-info)" } },
+        { value: 2, name: t("home.modules.plugin"), itemStyle: { color: "var(--color-warning)" } },
+      ],
+    },
+  ],
+}));
 </script>
 
 <style scoped>
@@ -408,89 +362,16 @@ const donutLegend = computed(() =>
 }
 
 .chart-body {
-  min-height: 200px;
+  min-height: 260px;
 }
 
-/* 折线图 */
-.line-chart {
+.trend-chart {
   width: 100%;
-  height: 200px;
-  overflow: visible;
+  height: 260px;
 }
 
-.chart-grid line {
-  stroke: var(--chart-grid-color);
-  stroke-width: 1;
-}
-
-.line-chart-line {
-  stroke: var(--chart-line-color);
-}
-
-.line-chart-dot {
-  fill: var(--chart-dot-color);
-  stroke: var(--color-bg-surface);
-  stroke-width: 2;
-}
-
-.chart-label {
-  fill: var(--color-text-muted);
-  font-size: 11px;
-}
-
-/* 环形图 */
-.donut-chart-body {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-
-.donut-chart {
-  width: 160px;
-  height: 160px;
-  flex-shrink: 0;
-}
-
-.donut-center-value {
-  fill: var(--color-text-primary);
-  font-size: 22px;
-  font-weight: 800;
-}
-
-.donut-center-label {
-  fill: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.donut-legend {
-  display: grid;
-  gap: 10px;
-  min-width: 140px;
-}
-
-.donut-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
-
-.donut-legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.donut-legend-label {
-  color: var(--color-text-secondary);
-  flex: 1;
-}
-
-.donut-legend-value {
-  color: var(--color-text-primary);
-  font-weight: 700;
+.donut-chart-echarts {
+  width: 100%;
+  height: 260px;
 }
 </style>
