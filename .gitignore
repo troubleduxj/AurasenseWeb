@@ -46,3 +46,6 @@ backup/legacy-system/.ruff_cache/
 backup/legacy-system/build_temp/
 backup/legacy-system/web_npm_temp/
 backup/legacy-system/.npm-cache/
+
+# External reference projects (not part of this repo)
+soybean-admin-main/
