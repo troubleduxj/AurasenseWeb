@@ -184,6 +184,11 @@ export const freshPreset: ThemePreset = {
     "--topbar-action-danger-hover-bg": "rgba(191, 74, 49, 0.08)",
     "--topbar-action-danger-hover-color": "#dc2626",
 
+    // Breadcrumb tokens
+    "--breadcrumb-color": "var(--color-primary)",
+    "--breadcrumb-hover-color": "var(--color-primary-strong)",
+    "--breadcrumb-current-color": "var(--color-text-primary)",
+
     // ═══════════════════════════════════════
     // 6. Derived gradient tokens
     // ═══════════════════════════════════════

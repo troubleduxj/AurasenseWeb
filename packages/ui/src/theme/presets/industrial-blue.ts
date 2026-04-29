@@ -83,6 +83,11 @@ export const industrialBluePreset: ThemePreset = {
     "--input-focus-border": "rgba(47, 108, 174, 0.42)",
     "--input-focus-ring": "0 0 0 4px rgba(47, 108, 174, 0.08)",
 
+    // Breadcrumb tokens
+    "--breadcrumb-color": "var(--color-primary)",
+    "--breadcrumb-hover-color": "var(--color-primary-strong)",
+    "--breadcrumb-current-color": "var(--color-text-primary)",
+
     // Sidebar tokens (dark industrial style)
     "--sidebar-bg": "linear-gradient(180deg, rgba(26, 47, 69, 0.98) 0%, rgba(18, 36, 55, 0.99) 100%)",
     "--sidebar-foreground": "rgba(236, 244, 251, 0.9)",

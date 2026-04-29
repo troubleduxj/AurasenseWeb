@@ -120,6 +120,11 @@ export const contrastPreset: ThemePreset = {
     "--topbar-action-danger-hover-bg": "#ffe6e6",
     "--topbar-action-danger-hover-color": "#cc0000",
 
+    // Breadcrumb tokens
+    "--breadcrumb-color": "var(--color-primary)",
+    "--breadcrumb-hover-color": "var(--color-primary-strong)",
+    "--breadcrumb-current-color": "var(--color-text-primary)",
+
     // Derived gradient tokens (高对比度下使用实色替代渐变)
     "--brand-gradient-start": "#0044cc",
     "--brand-gradient-end": "#0033aa",

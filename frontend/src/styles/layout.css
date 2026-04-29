@@ -271,18 +271,18 @@
 }
 
 .topbar-breadcrumb-link {
-  color: var(--color-primary);
+  color: var(--breadcrumb-color, var(--color-primary));
   font-size: 12px;
   font-weight: 700;
 }
 
 .topbar-breadcrumb-link:hover {
-  color: var(--color-primary-strong);
+  color: var(--breadcrumb-hover-color, var(--color-primary-strong));
   background: var(--topbar-breadcrumb-hover-bg, rgba(47, 108, 174, 0.08));
 }
 
 .topbar-breadcrumb-current {
-  color: var(--color-text-primary);
+  color: var(--breadcrumb-current-color, var(--color-text-primary));
   font-size: 12px;
   font-weight: 600;
 }

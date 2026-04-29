@@ -118,6 +118,11 @@ export const darkPreset: ThemePreset = {
     "--topbar-action-danger-hover-bg": "rgba(191, 74, 49, 0.08)",
     "--topbar-action-danger-hover-color": "var(--color-danger-strong)",
 
+    // Breadcrumb tokens
+    "--breadcrumb-color": "var(--color-primary)",
+    "--breadcrumb-hover-color": "var(--color-primary-strong)",
+    "--breadcrumb-current-color": "var(--color-text-primary)",
+
     // Derived gradient tokens (暗色版)
     "--brand-gradient-start": "#4a8fd4",
     "--brand-gradient-end": "#1d4f82",
