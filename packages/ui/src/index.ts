@@ -32,6 +32,11 @@ export {
   spacingTokensToCssVars,
 } from "./theme/tokens/spacing";
 export {
+  defaultComponentTokens,
+  componentTokensToCssVars,
+  type ComponentTokens,
+} from "./theme/tokens/components";
+export {
   mix,
   primaryMix,
   dangerMix,
@@ -60,7 +65,6 @@ export type {
   ThemeEngineConfig,
   SemanticMapping,
   LayoutTokens,
-  ComponentTokens,
 } from "./theme/types";
 export type { ColorScale, Palette, PaletteOptions } from "./theme/tokens/colors";
 export type { SpacingTokens } from "./theme/tokens/spacing";
