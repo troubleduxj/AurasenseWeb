@@ -4,12 +4,13 @@
  *
  * 功能：
  * 1. 色相滑块实时预览主色变化
- * 2. 预设选择（Industrial Blue / Dark）
+ * 2. 预设选择（Industrial Blue / Dark / Contrast / Fresh）
  * 3. 模式切换（Light / Dark / Auto）
- * 4. 保存到 localStorage（后端 theme.settings 对接预留）
+ * 4. 保存到后端 theme.settings（system_config_entries）
+ * 5. 导入/导出主题配置 JSON
  */
 
-import { computed, ref, watch, onBeforeUnmount } from "vue";
+import { computed, ref, watch, onBeforeUnmount, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   useTheme,
@@ -29,21 +30,58 @@ const { t } = useI18n();
 const theme = useTheme();
 const platformSettingsStore = usePlatformSettingsStore();
 
+// ── 从后端/本地存储同步的「基准状态」──
+const savedState = ref({
+  mode: "auto" as "light" | "dark" | "auto",
+  preset: "industrial-blue" as string,
+  hue: 215,
+  saturation: 0.85,
+  allowUserOverride: true,
+});
+
 // ── 本地编辑状态 ──
-const editingHue = ref(215);
-const editingSaturation = ref(0.85);
-const editingMode = ref(theme.mode.value);
-const editingPreset = ref(theme.preset.value);
+const editingHue = ref(savedState.value.hue);
+const editingSaturation = ref(savedState.value.saturation);
+const editingMode = ref(savedState.value.mode);
+const editingPreset = ref(savedState.value.preset);
+const editingAllowUserOverride = ref(savedState.value.allowUserOverride);
 const previewContainerRef = ref<HTMLDivElement | null>(null);
 
-// 标记是否有未保存变更
+// 标记是否有未保存变更（与 savedState 比较）
 const hasChanges = computed(() => {
   return (
-    editingHue.value !== 215 ||
-    editingSaturation.value !== 0.85 ||
-    editingMode.value !== theme.mode.value ||
-    editingPreset.value !== theme.preset.value
+    editingHue.value !== savedState.value.hue ||
+    editingSaturation.value !== savedState.value.saturation ||
+    editingMode.value !== savedState.value.mode ||
+    editingPreset.value !== savedState.value.preset ||
+    editingAllowUserOverride.value !== savedState.value.allowUserOverride
   );
+});
+
+function syncEditingFromSaved() {
+  const s = savedState.value;
+  editingHue.value = s.hue;
+  editingSaturation.value = s.saturation;
+  editingMode.value = s.mode;
+  editingPreset.value = s.preset;
+  editingAllowUserOverride.value = s.allowUserOverride;
+}
+
+function syncSavedFromStore() {
+  const s = platformSettingsStore.theme;
+  savedState.value = {
+    mode: s.mode,
+    preset: s.preset,
+    hue: s.primary_hue ?? 215,
+    saturation: 0.85,
+    allowUserOverride: s.allow_user_override ?? true,
+  };
+  syncEditingFromSaved();
+}
+
+onMounted(async () => {
+  await platformSettingsStore.ensureLoaded();
+  syncSavedFromStore();
 });
 
 // ── 实时预览 ──
@@ -56,7 +94,6 @@ const previewPreset = computed<ThemePreset>(() => {
   });
 });
 
-// 将预览 CSS 注入到预览容器
 let previewStyleTag: HTMLStyleElement | null = null;
 
 function updatePreview() {
@@ -75,19 +112,25 @@ watch([editingHue, editingSaturation, editingPreset], updatePreview, {
   immediate: true,
 });
 
-// ── 全局实时预览（可选：应用到整个页面预览）──
-let globalPreviewActive = false;
+// ── 全局实时预览 ──
+const globalPreviewActive = ref(false);
 
 function startGlobalPreview() {
-  globalPreviewActive = true;
+  globalPreviewActive.value = true;
   applyPreview(previewPreset.value);
 }
 
 function stopGlobalPreview() {
-  if (globalPreviewActive) {
+  if (globalPreviewActive.value) {
     removePreview();
-    globalPreviewActive = false;
+    globalPreviewActive.value = false;
   }
+}
+
+function toggleGlobalPreview(ev: Event) {
+  const checked = (ev.target as HTMLInputElement).checked;
+  if (checked) startGlobalPreview();
+  else stopGlobalPreview();
 }
 
 // ── 保存 ──
@@ -102,9 +145,11 @@ async function handleSave() {
     theme.setMode(editingMode.value);
     theme.setPreset(editingPreset.value);
 
-    // 如果色相偏移较大，注册为自定义预设并应用
     const base = getPreset(editingPreset.value) ?? getPreset("industrial-blue")!;
-    if (editingHue.value !== base.baseHue || editingSaturation.value !== base.saturationScale) {
+    if (
+      editingHue.value !== base.baseHue ||
+      editingSaturation.value !== base.saturationScale
+    ) {
       const custom = createCustomPreset(base, {
         baseHue: editingHue.value,
         saturationScale: editingSaturation.value,
@@ -117,8 +162,17 @@ async function handleSave() {
       mode: editingMode.value,
       preset: editingPreset.value,
       primary_hue: editingHue.value,
-      allow_user_override: true,
+      allow_user_override: editingAllowUserOverride.value,
     });
+
+    // 保存成功后重置基准状态，使 hasChanges 变为 false
+    savedState.value = {
+      mode: editingMode.value,
+      preset: editingPreset.value,
+      hue: editingHue.value,
+      saturation: editingSaturation.value,
+      allowUserOverride: editingAllowUserOverride.value,
+    };
   } catch {
     saveError.value = t("platform.theme.saveError");
   } finally {
@@ -127,10 +181,8 @@ async function handleSave() {
 }
 
 function handleReset() {
-  editingHue.value = 215;
-  editingSaturation.value = 0.85;
-  editingMode.value = "auto";
-  editingPreset.value = "industrial-blue";
+  syncEditingFromSaved();
+  stopGlobalPreview();
 }
 
 // ── 导入/导出 ──
@@ -176,7 +228,7 @@ function handleFileChange(event: Event) {
         editingMode.value = mode as "light" | "dark" | "auto";
       }
       importError.value = "";
-    } catch (err) {
+    } catch {
       importError.value = t("platform.theme.importError");
     }
   };
@@ -194,7 +246,6 @@ onBeforeUnmount(() => {
 
 // ── 色相环颜色 ──
 function hueToHex(hue: number): string {
-  // 简化的 HSL -> Hex，仅用于滑块 thumb 颜色
   const s = 0.7;
   const l = 0.5;
   const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -268,10 +319,18 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
       </div>
     </div>
 
-    <div v-if="importError" class="theme-import-error" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;">
+    <div
+      v-if="importError"
+      class="theme-import-error"
+      style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;"
+    >
       <span>{{ importError }}</span>
     </div>
-    <div v-if="saveError" class="theme-import-error" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;">
+    <div
+      v-if="saveError"
+      class="theme-import-error"
+      style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;"
+    >
       <span>{{ saveError }}</span>
     </div>
 
@@ -367,6 +426,23 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
           </div>
         </section>
 
+        <!-- 允许用户覆盖 -->
+        <section class="schema-form-section" style="padding: 0; border: none;">
+          <div class="form-checkbox">
+            <input
+              id="allow-user-override"
+              v-model="editingAllowUserOverride"
+              type="checkbox"
+            />
+            <div class="base-checkbox-copy">
+              <strong>{{ t("platform.theme.allowUserOverrideLabel") }}</strong>
+              <span class="base-checkbox-description">
+                {{ t("platform.theme.allowUserOverrideHint") }}
+              </span>
+            </div>
+          </div>
+        </section>
+
         <!-- 全局预览开关 -->
         <section class="schema-form-section" style="padding: 0; border: none;">
           <div class="form-checkbox">
@@ -374,7 +450,7 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
               id="global-preview"
               type="checkbox"
               :checked="globalPreviewActive"
-              @change="globalPreviewActive ? stopGlobalPreview() : startGlobalPreview()"
+              @change="toggleGlobalPreview"
             />
             <div class="base-checkbox-copy">
               <strong>{{ t("platform.theme.globalPreviewLabel") }}</strong>
