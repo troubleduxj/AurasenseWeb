@@ -175,7 +175,22 @@
 
     <div class="workspace-shell">
       <header class="workspace-topbar">
-        <nav class="topbar-breadcrumb" :aria-label="t('layout.breadcrumbAriaLabel')">
+        <div class="topbar-left">
+          <button
+            class="topbar-sidebar-toggle"
+            type="button"
+            :aria-expanded="String(!sidebarCollapsed)"
+            :aria-label="sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')"
+            :title="sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')"
+            @click="toggleSidebar"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
+          </button>
+          <nav class="topbar-breadcrumb" :aria-label="t('layout.breadcrumbAriaLabel')">
           <template v-for="(item, index) in breadcrumbItems" :key="`${item.label}-${index}`">
             <RouterLink v-if="item.to" class="topbar-breadcrumb-link" :to="item.to">
               {{ item.label }}
@@ -184,6 +199,7 @@
             <span v-if="index < breadcrumbItems.length - 1" class="topbar-divider">/</span>
           </template>
         </nav>
+        </div>
 
         <div class="topbar-pill-row">
           <NotificationBell
@@ -239,6 +255,7 @@
               <span class="topbar-user-badge">
                 {{ userInitial }}
               </span>
+              <span class="topbar-user-name">{{ authStore.displayName }}</span>
             </button>
 
             <div v-if="userMenuOpen" class="topbar-user-panel">
