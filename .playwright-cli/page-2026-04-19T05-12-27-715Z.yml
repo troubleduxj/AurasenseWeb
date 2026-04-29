@@ -1,0 +1,116 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: DM
+      - generic [ref=e7]:
+        - generic [ref=e8]: Device Monitor
+        - paragraph [ref=e9]: 工业设备监测重构版控制台
+    - generic [ref=e10]:
+      - generic [ref=e11]: Overview
+      - navigation [ref=e12]:
+        - link "Dashboard 运行概览" [ref=e13] [cursor=pointer]:
+          - /url: /monitor/dashboard
+          - generic [ref=e14]: Dashboard
+          - generic [ref=e15]: 运行概览
+        - link "Realtime 实时监测" [ref=e16] [cursor=pointer]:
+          - /url: /monitor/realtime
+          - generic [ref=e17]: Realtime
+          - generic [ref=e18]: 实时监测
+        - link "History 历史追溯" [ref=e19] [cursor=pointer]:
+          - /url: /monitor/history
+          - generic [ref=e20]: History
+          - generic [ref=e21]: 历史追溯
+    - generic [ref=e22]:
+      - generic [ref=e23]: Master Data
+      - navigation [ref=e24]:
+        - link "Devices 设备台账" [ref=e25] [cursor=pointer]:
+          - /url: /monitor/device/list
+          - generic [ref=e26]: Devices
+          - generic [ref=e27]: 设备台账
+        - link "Device Types 类型模板" [ref=e28] [cursor=pointer]:
+          - /url: /monitor/device/type
+          - generic [ref=e29]: Device Types
+          - generic [ref=e30]: 类型模板
+        - link "Fields 监测字段" [ref=e31] [cursor=pointer]:
+          - /url: /monitor/device/field
+          - generic [ref=e32]: Fields
+          - generic [ref=e33]: 监测字段
+        - link "Datasources 采集数据源" [ref=e34] [cursor=pointer]:
+          - /url: /monitor/datasource
+          - generic [ref=e35]: Datasources
+          - generic [ref=e36]: 采集数据源
+    - generic [ref=e37]:
+      - generic [ref=e38]: Events
+      - navigation [ref=e39]:
+        - link "Alarms 告警监控" [ref=e40] [cursor=pointer]:
+          - /url: /monitor/alarm/monitoring
+          - generic [ref=e41]: Alarms
+          - generic [ref=e42]: 告警监控
+        - link "Alarm Rules 规则策略" [ref=e43] [cursor=pointer]:
+          - /url: /monitor/alarm/rules
+          - generic [ref=e44]: Alarm Rules
+          - generic [ref=e45]: 规则策略
+        - link "Alarm Records 事件记录" [ref=e46] [cursor=pointer]:
+          - /url: /monitor/alarm/records
+          - generic [ref=e47]: Alarm Records
+          - generic [ref=e48]: 事件记录
+        - link "Statistics 统计分析" [ref=e49] [cursor=pointer]:
+          - /url: /monitor/statistics
+          - generic [ref=e50]: Statistics
+          - generic [ref=e51]: 统计分析
+    - generic [ref=e52]:
+      - generic [ref=e53]: Rebuild V1
+      - generic [ref=e54]: PostgreSQL Ready
+  - generic [ref=e55]:
+    - banner [ref=e56]:
+      - generic [ref=e57]:
+        - generic [ref=e58]: 告警与事件
+        - heading "Alarm Records" [level=1] [ref=e59]
+      - generic [ref=e60]:
+        - generic [ref=e61]: 2026年4月19日周日
+        - generic [ref=e62]: Industrial Console
+    - main [ref=e63]:
+      - generic [ref=e64]:
+        - generic [ref=e65]:
+          - generic [ref=e66]:
+            - generic [ref=e67]: Alarm
+            - heading "Alarm Records" [level=1] [ref=e68]
+            - paragraph [ref=e69]: 告警记录承接现场异常的发生、确认与恢复过程，是运维追溯、班组交接与后续统计分析的重要依据。 当前页面已具备最小闭环的状态流转能力。
+          - generic [ref=e70]:
+            - generic [ref=e71]:
+              - generic [ref=e72]: Event Ledger
+              - strong [ref=e73]: 0 alarm records
+              - generic [ref=e74]: 支持查看详情、确认告警与解决告警
+            - button "Refresh" [disabled] [ref=e76]
+        - generic [ref=e77]:
+          - article [ref=e78]:
+            - text: 记录总数
+            - strong [ref=e79]: "0"
+            - paragraph [ref=e80]: 当前告警事件台账中的记录数量
+          - article [ref=e81]:
+            - text: 活动中
+            - strong [ref=e82]: "0"
+            - paragraph [ref=e83]: 状态为 active 的告警记录
+          - article [ref=e84]:
+            - text: 严重级别
+            - strong [ref=e85]: "0"
+            - paragraph [ref=e86]: 等级为 critical 的告警事件
+        - generic [ref=e87]:
+          - generic [ref=e88]:
+            - generic [ref=e89]:
+              - heading "告警事件列表" [level=2] [ref=e90]
+              - paragraph [ref=e91]: "当前读取 `/api/v1/alarm-records`，并提供确认、解决与详情查看入口。"
+            - generic [ref=e92]: 0 records
+          - generic [ref=e93]: Loading alarm records...
+          - table [ref=e95]:
+            - rowgroup [ref=e96]:
+              - row "Message Device Level Status Current Value Triggered At Resolved At Actions" [ref=e97]:
+                - columnheader "Message" [ref=e98]
+                - columnheader "Device" [ref=e99]
+                - columnheader "Level" [ref=e100]
+                - columnheader "Status" [ref=e101]
+                - columnheader "Current Value" [ref=e102]
+                - columnheader "Triggered At" [ref=e103]
+                - columnheader "Resolved At" [ref=e104]
+                - columnheader "Actions" [ref=e105]
+            - rowgroup

@@ -1,0 +1,8 @@
+pyproject.toml
+src/device_monitor_plugin/__init__.py
+src/device_monitor_plugin.egg-info/PKG-INFO
+src/device_monitor_plugin.egg-info/SOURCES.txt
+src/device_monitor_plugin.egg-info/dependency_links.txt
+src/device_monitor_plugin.egg-info/entry_points.txt
+src/device_monitor_plugin.egg-info/requires.txt
+src/device_monitor_plugin.egg-info/top_level.txt

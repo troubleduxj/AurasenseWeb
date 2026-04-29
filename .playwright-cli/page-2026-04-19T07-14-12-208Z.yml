@@ -1,0 +1,228 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e6]:
+      - generic [ref=e7]: DM
+      - generic [ref=e8]:
+        - generic [ref=e9]: Device Monitor
+        - paragraph [ref=e10]: Industrial monitoring rebuild console
+    - generic [ref=e11]:
+      - generic [ref=e12]:
+        - generic [ref=e13]:
+          - generic [ref=e14]:
+            - generic [ref=e15]: Overview
+            - paragraph [ref=e16]: Runtime cockpit
+          - generic [ref=e17]: "3"
+        - navigation [ref=e18]:
+          - link "DB Dashboard Operations snapshot ›" [ref=e19] [cursor=pointer]:
+            - /url: /monitor/dashboard
+            - generic [ref=e20]: DB
+            - generic [ref=e21]:
+              - generic [ref=e22]: Dashboard
+              - generic [ref=e23]: Operations snapshot
+            - generic [ref=e24]: ›
+          - link "RT Realtime Live device runtime ›" [ref=e25] [cursor=pointer]:
+            - /url: /monitor/realtime
+            - generic [ref=e26]: RT
+            - generic [ref=e27]:
+              - generic [ref=e28]: Realtime
+              - generic [ref=e29]: Live device runtime
+            - generic [ref=e30]: ›
+          - link "HS History Trace and replay ›" [ref=e31] [cursor=pointer]:
+            - /url: /monitor/history
+            - generic [ref=e32]: HS
+            - generic [ref=e33]:
+              - generic [ref=e34]: History
+              - generic [ref=e35]: Trace and replay
+            - generic [ref=e36]: ›
+      - generic [ref=e37]:
+        - generic [ref=e38]:
+          - generic [ref=e39]:
+            - generic [ref=e40]: Master Data
+            - paragraph [ref=e41]: Asset modeling
+          - generic [ref=e42]: "4"
+        - navigation [ref=e43]:
+          - link "DV Devices Asset ledger ›" [ref=e44] [cursor=pointer]:
+            - /url: /monitor/device/list
+            - generic [ref=e45]: DV
+            - generic [ref=e46]:
+              - generic [ref=e47]: Devices
+              - generic [ref=e48]: Asset ledger
+            - generic [ref=e49]: ›
+          - link "TP Device Types Type templates ›" [ref=e50] [cursor=pointer]:
+            - /url: /monitor/device/type
+            - generic [ref=e51]: TP
+            - generic [ref=e52]:
+              - generic [ref=e53]: Device Types
+              - generic [ref=e54]: Type templates
+            - generic [ref=e55]: ›
+          - link "FD Fields Field definitions ›" [ref=e56] [cursor=pointer]:
+            - /url: /monitor/device/field
+            - generic [ref=e57]: FD
+            - generic [ref=e58]:
+              - generic [ref=e59]: Fields
+              - generic [ref=e60]: Field definitions
+            - generic [ref=e61]: ›
+          - link "DS Datasources Collection links ›" [ref=e62] [cursor=pointer]:
+            - /url: /monitor/datasource
+            - generic [ref=e63]: DS
+            - generic [ref=e64]:
+              - generic [ref=e65]: Datasources
+              - generic [ref=e66]: Collection links
+            - generic [ref=e67]: ›
+      - generic [ref=e68]:
+        - generic [ref=e69]:
+          - generic [ref=e70]:
+            - generic [ref=e71]: Events
+            - paragraph [ref=e72]: Alarm response
+          - generic [ref=e73]: "4"
+        - navigation [ref=e74]:
+          - link "AL Alarms Open event queue ›" [ref=e75] [cursor=pointer]:
+            - /url: /monitor/alarm/monitoring
+            - generic [ref=e76]: AL
+            - generic [ref=e77]:
+              - generic [ref=e78]: Alarms
+              - generic [ref=e79]: Open event queue
+            - generic [ref=e80]: ›
+          - link "AR Alarm Rules Rule posture ›" [ref=e81] [cursor=pointer]:
+            - /url: /monitor/alarm/rules
+            - generic [ref=e82]: AR
+            - generic [ref=e83]:
+              - generic [ref=e84]: Alarm Rules
+              - generic [ref=e85]: Rule posture
+            - generic [ref=e86]: ›
+          - link "RC Alarm Records Lifecycle ledger ›" [ref=e87] [cursor=pointer]:
+            - /url: /monitor/alarm/records
+            - generic [ref=e88]: RC
+            - generic [ref=e89]:
+              - generic [ref=e90]: Alarm Records
+              - generic [ref=e91]: Lifecycle ledger
+            - generic [ref=e92]: ›
+          - link "ST Statistics Insight summary ›" [ref=e93] [cursor=pointer]:
+            - /url: /monitor/statistics
+            - generic [ref=e94]: ST
+            - generic [ref=e95]:
+              - generic [ref=e96]: Statistics
+              - generic [ref=e97]: Insight summary
+            - generic [ref=e98]: ›
+    - generic [ref=e99]:
+      - generic [ref=e100]: Monitor Rebuild
+      - generic [ref=e101]: PostgreSQL Ready
+      - generic [ref=e102]: Vue + FastAPI
+  - generic [ref=e103]:
+    - banner [ref=e104]:
+      - generic [ref=e105]:
+        - generic [ref=e106]:
+          - generic [ref=e107]: Overview
+          - generic [ref=e108]: /
+          - generic [ref=e109]: Monitoring Overview
+        - generic [ref=e110]:
+          - heading "Dashboard" [level=1] [ref=e111]
+          - generic [ref=e112]: DB · Dashboard
+      - generic [ref=e113]:
+        - generic [ref=e114]: 2026年4月19日周日
+        - generic [ref=e115]: Industrial Console
+    - main [ref=e116]:
+      - generic [ref=e117]:
+        - generic [ref=e118]:
+          - generic [ref=e119]:
+            - generic [ref=e120]: Monitor
+            - heading "Monitoring Dashboard" [level=1] [ref=e121]
+            - paragraph [ref=e122]: 面向设备监测重构版的运行总览首页，用于快速判断设备在线状态、采集链路可用性与当前告警压力。
+            - generic [ref=e123]:
+              - generic [ref=e124]: FastAPI + Vue 3
+              - generic [ref=e125]: Industrial Console
+              - generic [ref=e126]: PostgreSQL Ready
+          - generic [ref=e127]:
+            - generic [ref=e128]:
+              - generic [ref=e129]: Current Scope
+              - strong [ref=e130]: 0 devices / 0 unresolved alarms
+              - generic [ref=e131]: 聚焦现场监测、规则处置与运行可视化三条主线
+            - button "Refresh" [disabled] [ref=e133]
+        - generic [ref=e134]: Loading dashboard data...
+        - generic [ref=e135]:
+          - article [ref=e136]:
+            - generic [ref=e137]: 在线设备
+            - strong [ref=e138]: "0"
+            - paragraph [ref=e139]: 当前状态为 online 的设备数量
+          - article [ref=e140]:
+            - generic [ref=e141]: 启用数据源
+            - strong [ref=e142]: "0"
+            - paragraph [ref=e143]: 当前可参与采集的连接数量
+          - article [ref=e144]:
+            - generic [ref=e145]: 监测字段
+            - strong [ref=e146]: "0"
+            - paragraph [ref=e147]: 已进入模型管理的监测字段总数
+          - article [ref=e148]:
+            - generic [ref=e149]: 待处理告警
+            - strong [ref=e150]: "0"
+            - paragraph [ref=e151]: 状态不是 resolved 的事件数量
+        - generic [ref=e152]:
+          - generic [ref=e154]:
+            - generic [ref=e155]:
+              - heading "运行概览" [level=2] [ref=e156]
+              - paragraph [ref=e157]: 按设备维度汇总当前运行态、关联数据源与未解决告警数量。
+            - generic [ref=e158]: 0 items
+          - generic [ref=e160]:
+            - generic [ref=e161]:
+              - heading "最新事件" [level=2] [ref=e162]
+              - paragraph [ref=e163]: 聚合最近告警记录，帮助值班人员快速进入处置路径。
+            - generic [ref=e164]: 0 items
+        - generic [ref=e165]:
+          - generic [ref=e166]:
+            - generic [ref=e167]:
+              - generic [ref=e168]:
+                - heading "链路准备度" [level=2] [ref=e169]
+                - paragraph [ref=e170]: 从数据源与模型结构判断当前平台基础配置是否完整。
+              - generic [ref=e171]: 4 indicators
+            - generic [ref=e172]:
+              - article [ref=e173]:
+                - generic [ref=e174]:
+                  - strong [ref=e175]: Device Types
+                  - generic [ref=e176]: "0"
+                - paragraph [ref=e177]: 当前已经建立的设备类型模板数量。
+              - article [ref=e178]:
+                - generic [ref=e179]:
+                  - strong [ref=e180]: Datasources
+                  - generic [ref=e181]: "0"
+                - paragraph [ref=e182]: 当前监测平台中已经登记的数据源数量。
+              - article [ref=e183]:
+                - generic [ref=e184]:
+                  - strong [ref=e185]: Alarm Rules
+                  - generic [ref=e186]: "0"
+                - paragraph [ref=e187]: 当前事件台账中 critical 级别记录数量，可反映高优先级风险。
+              - article [ref=e188]:
+                - generic [ref=e189]:
+                  - strong [ref=e190]: Coverage
+                  - generic [ref=e191]: bootstrapping
+                - paragraph [ref=e192]: 用设备、字段和数据源三类主数据衡量当前重构覆盖度。
+          - generic [ref=e193]:
+            - generic [ref=e194]:
+              - generic [ref=e195]:
+                - heading "快速入口" [level=2] [ref=e196]
+                - paragraph [ref=e197]: 围绕值班巡检、告警处置和主数据维护设计的常用跳转。
+              - generic [ref=e198]: 4 shortcuts
+            - generic [ref=e199]:
+              - link "Realtime Go 查看设备实时运行态和单设备详情。" [ref=e200] [cursor=pointer]:
+                - /url: /monitor/realtime
+                - generic [ref=e201]:
+                  - strong [ref=e202]: Realtime
+                  - generic [ref=e203]: Go
+                - paragraph [ref=e204]: 查看设备实时运行态和单设备详情。
+              - link "Alarm Center Go 查看未解决事件并直接确认或处理。" [ref=e205] [cursor=pointer]:
+                - /url: /monitor/alarm/monitoring
+                - generic [ref=e206]:
+                  - strong [ref=e207]: Alarm Center
+                  - generic [ref=e208]: Go
+                - paragraph [ref=e209]: 查看未解决事件并直接确认或处理。
+              - link "Devices Go 维护设备台账、位置和运行状态。" [ref=e210] [cursor=pointer]:
+                - /url: /monitor/device/list
+                - generic [ref=e211]:
+                  - strong [ref=e212]: Devices
+                  - generic [ref=e213]: Go
+                - paragraph [ref=e214]: 维护设备台账、位置和运行状态。
+              - link "Datasources Go 维护采集连接、轮询周期和接入说明。" [ref=e215] [cursor=pointer]:
+                - /url: /monitor/datasource
+                - generic [ref=e216]:
+                  - strong [ref=e217]: Datasources
+                  - generic [ref=e218]: Go
+                - paragraph [ref=e219]: 维护采集连接、轮询周期和接入说明。

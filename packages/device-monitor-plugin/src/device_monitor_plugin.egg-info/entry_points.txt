@@ -1,0 +1,2 @@
+[monitor_platform.plugins]
+monitor = device_monitor_plugin:MonitorPlugin

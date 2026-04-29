@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: device-monitor-plugin
+Version: 0.1.0
+Summary: Device monitoring plugin for the monitor platform
+Requires-Python: >=3.10
+Requires-Dist: monitor-platform-core>=0.1.0

@@ -1,0 +1,1134 @@
+@import './legacy-tokens.css';
+.app-layout {
+}
+
+
+.app-layout-sidebar-collapsed {
+}
+
+
+.shell-sidebar radial-gradient(circle at top left, rgba(124, 188, 241, 0.22), transparent 28%), radial-gradient(circle at bottom left, rgba(62, 114, 163, 0.22), transparent 34%), linear-gradient(180deg, rgba(26, 47, 69, 0.98) 0%, rgba(18, 36, 55, 0.99) 100%); {
+}
+
+
+.sidebar-hero {
+}
+
+
+.brand-panel inset 0 1px 0 var(--brand-panel-background-1);.16), inset 0 1px 0 rgba(255, 255, 255, 0.06); {
+}
+
+
+.brand-mark linear-gradient(160deg, #3c84cf 0%, #20496f 100%); {
+}
+
+
+.brand-toggle {
+}
+
+
+.brand-toggle:hover {
+}
+
+
+.brand-title {
+}
+
+
+.brand-subtitle {
+}
+
+
+.brand-copy {
+}
+
+
+.shell-sidebar-scroll {
+}
+
+
+.nav-group-head {
+}
+
+
+.nav-group-toggle {
+}
+
+
+.nav-caption {
+}
+
+
+.nav-caption-note {
+}
+
+
+.nav-count {
+}
+
+
+.nav-toggle-arrow {
+}
+
+
+.nav-toggle-arrow-expanded {
+}
+
+
+.nav-list {
+}
+
+
+inset 0 1px 0 var(--nav-link-hover-box-shadow-1);0.24); {
+}
+
+.nav-link-icon {
+}
+
+
+.nav-link.router-link-active .nav-link-icon {
+}
+
+
+.nav-link-body {
+}
+
+
+.nav-link-title {
+}
+
+
+.app-layout-hide-nav-icons .nav-link {
+}
+
+
+.app-layout-hide-nav-icons .nav-link:hover {
+}
+
+
+.app-layout-hide-nav-groups .nav-group {
+}
+
+
+.shell-sidebar-collapsed .brand-panel {
+}
+
+
+.shell-sidebar-collapsed .shell-sidebar-scroll {
+}
+
+
+.shell-sidebar-collapsed .nav-group {
+}
+
+
+.shell-sidebar-collapsed .nav-list {
+}
+
+
+.shell-sidebar-collapsed .nav-link {
+}
+
+
+.shell-sidebar-footer {
+}
+
+
+.shell-chip {
+}
+
+
+.shell-chip-muted {
+}
+
+
+.workspace-shell {
+}
+
+
+.workspace-topbar {
+}
+
+
+.topbar-breadcrumb {
+}
+
+
+.topbar-breadcrumb-link, {
+}
+
+.topbar-breadcrumb-current {
+}
+
+
+.topbar-breadcrumb-link {
+}
+
+
+.topbar-breadcrumb-link:hover {
+}
+
+
+.topbar-divider {
+}
+
+
+.topbar-breadcrumb-current {
+}
+
+
+.topbar-locale-menu {
+}
+
+
+.locale-switch-trigger 0 10px 22px var(--locale-switch-trigger-hover-locale-switch-trigger-aria-expanded-true-box-shado);or-text-primary); {
+}
+
+
+.locale-switch-trigger[aria-expanded="true"] {
+}
+
+
+.locale-switch-panel radial-gradient(circle at top right, rgba(84, 146, 212, 0.1), transparent 34%), linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(245, 248, 252, 0.98) 100%); {
+}
+
+
+.locale-switch-option-active {
+}
+
+
+.topbar-user-trigger {
+}
+
+
+.topbar-user-badge {
+}
+
+
+.topbar-user-trigger[aria-expanded="true"] .topbar-user-badge {
+}
+
+
+.topbar-session-button {
+}
+
+
+.topbar-user-panel {
+}
+
+
+.topbar-user-panel-name {
+}
+
+
+.topbar-user-panel-note {
+}
+
+
+.topbar-user-panel-actions {
+}
+
+
+.topbar-user-action {
+}
+
+
+.topbar-session-button:hover {
+}
+
+
+.theme-toggle-button {
+}
+
+
+.theme-toggle-button:hover {
+}
+
+
+.content {
+}
+
+
+.page-card, {
+}
+
+.panel-card linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%); {
+}
+
+
+.base-panel {
+}
+
+
+.base-panel-page, {
+}
+
+.base-panel-panel linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 250, 252, 0.98) 100%); {
+}
+
+
+.base-panel-subtle {
+}
+
+
+.page-eyebrow {
+}
+
+
+.page-title {
+}
+
+
+.module-header {
+}
+
+
+.module-actions {
+}
+
+
+.module-chip-row, {
+}
+
+.summary-strip {
+}
+
+
+.summary-card {
+}
+
+
+linear-gradient(180deg, var(--base-card-warning-base-card-metric-base-card-warning-background-1) 0%, var(--base-card-warning-base-card-metric-base-card-warning-background-2) 100%);base-card {
+}
+
+
+.base-card-metric {
+}
+
+
+.base-card-accent, {
+}
+
+.base-card-metric.base-card-accent radial-gradient(circle at top right, rgba(61, 122, 190, 0.16), transparent 34%), linear-gradient(180deg, #f8fbfe 0%, #eef4fb 100%); {
+}
+
+
+.base-card-warning, {
+}
+
+.base-card-metric.base-card-warning radial-gradient(circle at top right, rgba(237, 159, 41, 0.14), transparent 34%), linear-gradient(180deg, #fff9f1 0%, #fffdf8 100%); {
+}
+
+
+.base-card-danger radial-gradient(circle at top right, rgba(191, 74, 49, 0.14), transparent 34%), {
+}
+
+
+.summary-card .metric-value {
+}
+
+
+.summary-card label, {
+}
+
+.summary-card .metric-label {
+}
+
+
+.summary-card p {
+}
+
+
+.summary-card-accent radial-gradient(circle at top right, rgba(61, 122, 190, 0.16), transparent 34%), linear-gradient(180deg, var(--metric-card-alert-background-1) 0%, var(--brand-mark-color) 100%);ent 34%), linear-gradient(180deg, #fff9f1 0%, #fffdf8 100%); {
+}
+
+
+.base-metric-card-label {
+}
+
+
+.base-metric-card-value {
+}
+
+
+.base-metric-card-description {
+}
+
+
+.dashboard-shell {
+}
+
+
+.dashboard-hero {
+}
+
+
+.dashboard-hero-copy {
+}
+
+
+.dashboard-hero-note {
+}
+
+
+.dashboard-hero-note .shell-chip {
+}
+
+
+.hero-chip, {
+}
+
+.info-chip radial-gradient(circle at top left, rgba(86, 159, 233, 0.22), transparent 36%), {
+}
+
+
+.hero-chip-label, {
+}
+
+.info-chip-label {
+}
+
+
+.info-chip span:last-child {
+}
+
+
+.metric-grid {
+}
+
+
+.metric-card {
+}
+
+
+.metric-card-alert radial-gradient(circle at top right, rgba(228, 112, 83, 0.15), transparent 34%), linear-gradient(180deg, #fff6f2 0%, #ffffff 100%); {
+}
+
+
+.metric-label {
+}
+
+
+.metric-value {
+}
+
+
+.metric-note {
+}
+
+
+.content-grid {
+}
+
+
+min-; {
+}
+
+
+.section-heading h2 {
+}
+
+
+.section-heading span, {
+}
+
+.section-heading p {
+}
+
+
+.base-empty-state, {
+}
+
+.state-banner {
+}
+
+
+.base-banner {
+}
+
+
+.base-banner-copy {
+}
+
+
+.base-banner-copy strong {
+}
+
+
+.base-banner-copy span, {
+}
+
+.base-banner-copy p {
+}
+
+
+.base-banner-copy p {
+}
+
+
+.base-banner-actions {
+}
+
+
+.base-banner-compact {
+}
+
+
+.base-empty-state {
+}
+
+
+.base-empty-state-body {
+}
+
+
+.base-empty-state-body strong {
+}
+
+
+.base-empty-state-body span, {
+}
+
+.base-empty-state-body p {
+}
+
+
+.base-empty-state-body p {
+}
+
+
+.base-empty-state-compact {
+}
+
+
+.base-empty-state-warning, {
+}
+
+.state-banner-warning {
+}
+
+
+.base-empty-state-danger, {
+}
+
+.state-banner-success {
+}
+
+
+.base-empty-state-muted {
+}
+
+
+.base-banner-muted {
+}
+
+
+.status-list, {
+}
+
+.catalog-grid {
+}
+
+
+.status-row, {
+}
+
+.catalog-card {
+}
+
+
+.status-row {
+}
+
+
+.inline-status {
+}
+
+
+.inline-status-note {
+}
+
+
+.status-row strong, {
+}
+
+.catalog-card strong {
+}
+
+
+.status-row p, {
+}
+
+.catalog-card p {
+}
+
+
+.base-status-pill, {
+}
+
+.catalog-tag {
+}
+
+
+.alarm-level::before {
+}
+
+
+.status-pill[data-status="online"] {
+}
+
+
+.base-status-pill[data-status="offline"], {
+}
+
+.status-pill[data-status="offline"] {
+}
+
+
+.base-status-pill[data-status="warning"], {
+}
+
+.status-pill[data-status="warning"] {
+}
+
+
+.base-status-pill[data-status="alarm"], {
+}
+
+.status-pill[data-status="alarm"] {
+}
+
+
+.base-status-pill[data-status="maintenance"], {
+}
+
+.status-pill[data-status="maintenance"] {
+}
+
+
+.base-status-pill-tag, {
+}
+
+.catalog-tag {
+}
+
+
+.alarm-topline, {
+}
+
+.catalog-topline {
+}
+
+
+.catalog-topline-main {
+}
+
+
+.catalog-topline-side {
+}
+
+
+.alarm-level[data-level="critical"] {
+}
+
+
+.alarm-level[data-level="warning"] {
+}
+
+
+.alarm-level[data-level="info"] {
+}
+
+
+.catalog-tag {
+}
+
+
+.session-status-stack {
+}
+
+
+.catalog-meta {
+}
+
+
+.catalog-meta dt {
+}
+
+
+.catalog-meta dd {
+}
+
+
+.catalog-meta-secondary {
+}
+
+
+.distribution-list {
+}
+
+
+.distribution-row {
+}
+
+
+.distribution-head {
+}
+
+
+.distribution-head strong {
+}
+
+
+.distribution-head span {
+}
+
+
+.distribution-track {
+}
+
+
+.distribution-fill {
+}
+
+
+.distribution-fill-success {
+}
+
+
+.distribution-fill-info {
+}
+
+
+.distribution-fill-warning {
+}
+
+
+.distribution-fill-danger {
+}
+
+
+.distribution-fill-muted {
+}
+
+
+.base-button, {
+}
+
+.danger-button {
+}
+
+
+.base-button {
+}
+
+
+.base-button-sm {
+}
+
+
+.base-button-md {
+}
+
+
+.base-button-block {
+}
+
+
+.base-button-ghost, {
+}
+
+.ghost-button {
+}
+
+
+.base-button-primary, {
+}
+
+.primary-button {
+}
+
+
+.base-button-secondary, {
+}
+
+.secondary-button {
+}
+
+
+.base-button-danger, {
+}
+
+.danger-button {
+}
+
+
+.ghost-button:hover {
+}
+
+
+.danger-button:hover {
+}
+
+
+.ghost-button:active {
+}
+
+
+.ghost-button:disabled {
+}
+
+
+.page-toolbar, {
+}
+
+.form-actions {
+}
+
+
+.detail-toolbar {
+}
+
+
+.schema-action-modal, {
+}
+
+.schema-crud-modal {
+}
+
+
+.detail-state-banner {
+}
+
+
+.timeline-actions {
+}
+
+
+.editor-shell {
+}
+
+
+.editor-header {
+}
+
+
+.editor-header h2 {
+}
+
+
+.editor-note, {
+}
+
+.table-meta {
+}
+
+
+.schema-cell-center {
+}
+
+
+.schema-cell-right {
+}
+
+
+.form-grid {
+}
+
+
+.schema-form-shell {
+}
+
+
+.schema-filter-shell {
+}
+
+
+.schema-filter-bar {
+}
+
+
+.schema-filter-fields {
+}
+
+
+.schema-filter-advanced {
+}
+
+
+.schema-filter-field {
+}
+
+
+.schema-filter-field-full {
+}
+
+
+.schema-filter-label {
+}
+
+
+.schema-filter-actions {
+}
+
+
+.schema-filter-actions .base-button {
+}
+
+
+.schema-filter-action-button.base-button {
+}
+
+
+.schema-filter-action-icon {
+}
+
+
+.schema-filter-action-icon svg {
+}
+
+
+.schema-form-section {
+}
+
+
+.schema-form-section + .schema-form-section {
+}
+
+
+.schema-form-section-header {
+}
+
+
+.schema-form-section-header h3 {
+}
+
+
+.schema-form-section-header p {
+}
+
+
+.form-field {
+}
+
+
+.base-field-shell {
+}
+
+
+.base-field-shell-full {
+}
+
+
+.base-field-shell-label {
+}
+
+
+.base-field-shell-control {
+}
+
+
+.base-field-shell-hint {
+}
+
+
+.base-field-shell-error {
+}
+
+
+.base-field-shell-checkbox {
+}
+
+
+.form-field-full {
+}
+
+
+.form-label {
+}
+
+
+.form-input, {
+}
+
+.form-textarea {
+}
+
+
+.base-input, {
+}
+
+.base-select {
+}
+
+
+.form-input, {
+}
+
+.base-select {
+}
+
+
+.base-select:focus {
+}
+
+
+.form-textarea {
+}
+
+
+.base-input-textarea {
+}
+
+
+.form-select[multiple] {
+}
+
+
+.base-select[multiple] {
+}
+
+
+.form-textarea-code {
+}
+
+
+.form-custom-empty {
+}
+
+
+.form-control-error {
+}
+
+
+.base-input-invalid, {
+}
+
+.base-select-invalid {
+}
+
+
+.form-error {
+}
+
+
+.inline-control {
+}
+
+
+.compact-select {
+}
+
+
+.form-checkbox {
+}
+
+
+.base-checkbox {
+}
+
+
+.base-checkbox input {
+}
+
+
+.base-checkbox-copy {
+}
+
+
+.base-checkbox-copy strong {
+}
+
+
+.base-checkbox-description {
+}
+
+
+.base-checkbox-invalid {
+}
+
+
+.base-checkbox-disabled {
+}
+
+
+.schema-table {
+}
+
+
+.schema-table thead th {
+}
+
+
+.schema-table tbody td {
+}
+
+
+.schema-table tbody tr:hover {
+}
+
+
+.schema-table-pagination {
+}
+
+
+.schema-pagination-controls {
+}
+
+
+.schema-pagination-button {
+}
+
+
+.schema-pagination-button:hover {
+}
+
+
+.schema-pagination-button-active {
+}
+
+
+.schema-pagination-button:disabled {
+}
+
+
+.schema-pagination-info {
+}
+
+
+.catalog-detail-grid {
+}
+
+
+.catalog-detail-field {
+}
+
+
+.catalog-detail-label {
+}
+
+
+.catalog-detail-value {
+}
+
+
+.empty-list-state {
+}
+
+
+.empty-list-state-icon {
+}
+
+
+.empty-list-state-title {
+}
+
+
+.empty-list-state-description {
+}
+
+
+/*
+* 暗黑模式样式已由 themeEngine 运行时注入。
+* 如需纯 CSS 回退，请在对应预设的 overrides 中声明。
+*/

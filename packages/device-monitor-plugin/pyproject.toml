@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "device-monitor-plugin"
+version = "0.1.0"
+description = "Device monitoring plugin for the monitor platform"
+requires-python = ">=3.10"
+dependencies = [
+  "monitor-platform-core>=0.1.0",
+]
+
+[project.entry-points."monitor_platform.plugins"]
+monitor = "device_monitor_plugin:MonitorPlugin"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["device_monitor_plugin*"]
+
+[tool.setuptools.package-data]
+device_monitor_plugin = ["py.typed"]

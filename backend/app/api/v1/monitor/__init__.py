@@ -1,0 +1,1 @@
+"""Monitor domain API endpoints."""

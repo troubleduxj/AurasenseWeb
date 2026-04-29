@@ -1,0 +1,12 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.5 [39m[90mD:/Cursor/Project/DeviceMonitorV3-HLZG/frontend[39m
+
+(node:65000) MaxListenersExceededWarning: Possible EventTarget memory leak detected. 11 abort listeners added to [AbortSignal]. MaxListeners is 10. Use events.setMaxListeners() to increase limit
+(Use `node --trace-warnings ...` to show where the warning was created)
+ [32m✓[39m src/api/__tests__/httpClient.spec.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 283[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m20 passed[39m[22m[90m (20)[39m
+[2m   Start at [22m 20:01:32
+[2m   Duration [22m 3.71s[2m (transform 593ms, setup 0ms, import 1.01s, tests 283ms, environment 2.05s)[22m
+

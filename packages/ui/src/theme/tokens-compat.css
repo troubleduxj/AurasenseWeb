@@ -1,0 +1,55 @@
+/**
+ * Tokens 兼容映射层
+ *
+ * 将旧版 @monitor-platform/ui 变量名映射到新版主题系统变量名。
+ * 此文件由 packages/ui/src/styles/tokens.css 引用，供外部消费者使用。
+ *
+ * ⚠️ 本文件将在阶段四移除，所有消费者应逐步迁移到新变量名。
+ */
+
+:root {
+  /* ── Surface ── */
+  --surface-base: var(--color-bg-surface, #ffffff);
+  --surface-card: var(--color-bg-surface-alt, #f8fafc);
+  --surface-elevated: var(--color-bg-surface, #ffffff);
+
+  /* ── Text ── */
+  --text-primary: var(--color-text-primary, #142535);
+  --text-secondary: var(--color-text-secondary, #607286);
+  --text-muted: var(--color-text-muted, #94a3b8);
+  --text-inverse: var(--color-text-inverse, #ecf3fa);
+
+  /* ── Border ── */
+  --border-default: var(--color-border-default, rgba(22, 44, 66, 0.12));
+  --border-focus: var(--color-action-primary, #2f6cae);
+  --border-danger: var(--color-action-danger, #bf4a31);
+
+  /* ── Status tones（旧命名 → 新语义色阶 500） ── */
+  --tone-primary-bg: var(--color-primary-500, #2f6cae);
+  --tone-primary-text: #ffffff;
+  --tone-success-bg: var(--color-success-500, #1c7c4d);
+  --tone-success-text: #ffffff;
+  --tone-warning-bg: var(--color-warning-500, #b27407);
+  --tone-warning-text: #ffffff;
+  --tone-danger-bg: var(--color-danger-500, #bf4a31);
+  --tone-danger-text: #ffffff;
+  --tone-info-bg: var(--color-info-500, #2665b2);
+  --tone-info-text: #ffffff;
+
+  /* ── Spacing（旧命名 → 新命名） ── */
+  --space-1: var(--space-2xs, 8px);
+  --space-2: var(--space-xs, 10px);
+  --space-3: var(--space-sm, 12px);
+  --space-4: var(--space-md, 14px);
+  --space-5: var(--space-lg, 16px);
+  --space-6: var(--space-xl, 18px);
+
+  /* ── Radius（旧命名 → 新命名） ── */
+  --radius-sm: var(--radius-sm, 12px);
+  --radius-md: var(--radius-md, 16px);
+  --radius-lg: var(--radius-lg, 20px);
+
+  /* ── Shadow（旧命名 → 新命名） ── */
+  --shadow-sm: var(--shadow-soft, 0 10px 30px rgba(10, 32, 52, 0.05));
+  --shadow-md: var(--shadow-panel, 0 18px 50px rgba(10, 32, 52, 0.08));
+}

@@ -1,0 +1,389 @@
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: DM
+      - generic [ref=e7]:
+        - generic [ref=e8]: Device Monitor
+        - paragraph [ref=e9]: 工业设备监测重构版控制台
+    - generic [ref=e10]:
+      - generic [ref=e11]: Overview
+      - navigation [ref=e12]:
+        - link "Dashboard 运行概览" [ref=e13] [cursor=pointer]:
+          - /url: /monitor/dashboard
+          - generic [ref=e14]: Dashboard
+          - generic [ref=e15]: 运行概览
+        - link "Realtime 实时监测" [ref=e16] [cursor=pointer]:
+          - /url: /monitor/realtime
+          - generic [ref=e17]: Realtime
+          - generic [ref=e18]: 实时监测
+        - link "History 历史追溯" [ref=e19] [cursor=pointer]:
+          - /url: /monitor/history
+          - generic [ref=e20]: History
+          - generic [ref=e21]: 历史追溯
+    - generic [ref=e22]:
+      - generic [ref=e23]: Master Data
+      - navigation [ref=e24]:
+        - link "Devices 设备台账" [ref=e25] [cursor=pointer]:
+          - /url: /monitor/device/list
+          - generic [ref=e26]: Devices
+          - generic [ref=e27]: 设备台账
+        - link "Device Types 类型模板" [ref=e28] [cursor=pointer]:
+          - /url: /monitor/device/type
+          - generic [ref=e29]: Device Types
+          - generic [ref=e30]: 类型模板
+        - link "Fields 监测字段" [ref=e31] [cursor=pointer]:
+          - /url: /monitor/device/field
+          - generic [ref=e32]: Fields
+          - generic [ref=e33]: 监测字段
+        - link "Datasources 采集数据源" [ref=e34] [cursor=pointer]:
+          - /url: /monitor/datasource
+          - generic [ref=e35]: Datasources
+          - generic [ref=e36]: 采集数据源
+    - generic [ref=e37]:
+      - generic [ref=e38]: Events
+      - navigation [ref=e39]:
+        - link "Alarms 告警监控" [ref=e40] [cursor=pointer]:
+          - /url: /monitor/alarm/monitoring
+          - generic [ref=e41]: Alarms
+          - generic [ref=e42]: 告警监控
+        - link "Alarm Rules 规则策略" [ref=e43] [cursor=pointer]:
+          - /url: /monitor/alarm/rules
+          - generic [ref=e44]: Alarm Rules
+          - generic [ref=e45]: 规则策略
+        - link "Alarm Records 事件记录" [ref=e46] [cursor=pointer]:
+          - /url: /monitor/alarm/records
+          - generic [ref=e47]: Alarm Records
+          - generic [ref=e48]: 事件记录
+        - link "Statistics 统计分析" [ref=e49] [cursor=pointer]:
+          - /url: /monitor/statistics
+          - generic [ref=e50]: Statistics
+          - generic [ref=e51]: 统计分析
+    - generic [ref=e52]:
+      - generic [ref=e53]: Rebuild V1
+      - generic [ref=e54]: PostgreSQL Ready
+  - generic [ref=e55]:
+    - banner [ref=e56]:
+      - generic [ref=e57]:
+        - generic [ref=e58]: 监测运行
+        - heading "History Query" [level=1] [ref=e59]
+      - generic [ref=e60]:
+        - generic [ref=e61]: 2026年4月19日周日
+        - generic [ref=e62]: Industrial Console
+    - main [ref=e63]:
+      - generic [ref=e64]:
+        - generic [ref=e65]:
+          - generic [ref=e66]:
+            - generic [ref=e67]: Monitor
+            - heading "History Query" [level=1] [ref=e68]
+            - paragraph [ref=e69]: Trace-oriented workspace for narrowing device scope, setting a time window, and pivoting around alarm anchors with a live backend telemetry query.
+          - generic [ref=e70]:
+            - generic [ref=e71]:
+              - generic [ref=e72]: History Workspace
+              - strong [ref=e73]: 1 visible anchors
+              - generic [ref=e74]: Device filters, field filters, and time windows stay readable for handoff and review.
+            - button "Refresh" [ref=e76] [cursor=pointer]
+        - generic [ref=e77]:
+          - article [ref=e78]:
+            - text: Device Scope
+            - strong [ref=e79]: "1"
+            - paragraph [ref=e80]: Devices that can be used as trace targets.
+          - article [ref=e81]:
+            - text: Field Scope
+            - strong [ref=e82]: "2"
+            - paragraph [ref=e83]: Fields available for event-centered tracing.
+          - article [ref=e84]:
+            - text: Alarm Anchors
+            - strong [ref=e85]: "1"
+            - paragraph [ref=e86]: Alarm records available as trace anchors.
+        - generic [ref=e88]:
+          - generic [ref=e89]:
+            - generic [ref=e90]:
+              - heading "Trace Query Console" [level=2] [ref=e91]
+              - paragraph [ref=e92]: Lock the target device, field, status, datasource, and time window before drilling into anchors.
+            - generic [ref=e93]: 2026年4月18日 20:15 -> 2026年4月19日 04:15
+          - generic [ref=e94]:
+            - generic [ref=e95]:
+              - generic [ref=e96]: Device
+              - combobox "Device" [ref=e97]:
+                - option "All devices" [selected]
+                - option "HLZG Host 001"
+            - generic [ref=e98]:
+              - generic [ref=e99]: Field
+              - combobox "Field" [ref=e100]:
+                - option "All fields" [selected]
+                - option "Temperature"
+                - option "Pressure"
+            - generic [ref=e101]:
+              - generic [ref=e102]: Alarm Status
+              - combobox "Alarm Status" [ref=e103]:
+                - option "All status" [selected]
+                - option "active"
+                - option "acknowledged"
+                - option "resolved"
+                - option "suppressed"
+            - generic [ref=e104]:
+              - generic [ref=e105]: Datasource
+              - combobox "Datasource" [ref=e106]:
+                - option "All datasources" [selected]
+                - option "Main TDengine Collector"
+          - generic [ref=e107]:
+            - generic [ref=e108]:
+              - button "Recent 2h" [ref=e109] [cursor=pointer]
+              - button "Recent 8h" [ref=e110] [cursor=pointer]
+              - button "Recent 24h" [ref=e111] [cursor=pointer]
+              - button "Alarm +/- 30m" [ref=e112] [cursor=pointer]
+              - button "Alarm +/- 2h" [ref=e113] [cursor=pointer]
+            - generic [ref=e114]:
+              - generic [ref=e115]:
+                - generic [ref=e116]: Start Time
+                - textbox "Start Time" [ref=e117]: 2026-04-18T20:15
+              - generic [ref=e118]:
+                - generic [ref=e119]: End Time
+                - textbox "End Time" [ref=e120]: 2026-04-19T04:15
+        - generic [ref=e121]:
+          - generic [ref=e122]:
+            - generic [ref=e123]:
+              - generic [ref=e124]:
+                - heading "Trace Dimensions" [level=2] [ref=e125]
+                - paragraph [ref=e126]: Current filter context translated into readable trace dimensions.
+              - generic [ref=e127]: 3 cards
+            - generic [ref=e128]:
+              - article [ref=e129]:
+                - generic [ref=e130]:
+                  - strong [ref=e131]: Device Scope
+                  - generic [ref=e132]: "1"
+                - paragraph [ref=e133]: Devices currently included in the trace query context.
+              - article [ref=e134]:
+                - generic [ref=e135]:
+                  - strong [ref=e136]: Field Scope
+                  - generic [ref=e137]: "2"
+                - paragraph [ref=e138]: Fields available for trending or event detail review under the active query.
+              - article [ref=e139]:
+                - generic [ref=e140]:
+                  - strong [ref=e141]: Event Anchors
+                  - generic [ref=e142]: "1"
+                - paragraph [ref=e143]: Alarm records that can be used as the starting point for history tracing.
+          - generic [ref=e144]:
+            - generic [ref=e145]:
+              - generic [ref=e146]:
+                - heading "Query Context" [level=2] [ref=e147]
+                - paragraph [ref=e148]: A readable summary suitable for shift handoff and trace review.
+              - generic [ref=e149]: 1 anchors
+            - generic [ref=e150]:
+              - article [ref=e151]:
+                - generic [ref=e152]: Scope
+                - strong [ref=e153]: All devices
+                - paragraph [ref=e154]: All fields / All datasources
+              - article [ref=e155]:
+                - generic [ref=e156]: Window
+                - strong [ref=e157]: 2026年4月18日 20:15 -> 2026年4月19日 04:15
+                - paragraph [ref=e158]: Finite trace window covering 8 hour(s) around the selected history scope.
+              - article [ref=e159]:
+                - generic [ref=e160]: Anchor Mode
+                - strong [ref=e161]: Recent history window
+                - paragraph [ref=e162]: The board is currently looking at a rolling recent-history slice.
+              - article [ref=e163]:
+                - generic [ref=e164]: Status Scope
+                - strong [ref=e165]: All status
+                - paragraph [ref=e166]: 1 record(s) currently match the query.
+              - article [ref=e167]:
+                - generic [ref=e168]: Telemetry Target
+                - strong [ref=e169]: HLZG Host 001
+                - paragraph [ref=e170]: Backend timeseries query runs against the focused device and currently returns 2 field window(s).
+        - generic [ref=e171]:
+          - generic [ref=e172]:
+            - generic [ref=e173]:
+              - heading "Telemetry Window Result" [level=2] [ref=e174]
+              - paragraph [ref=e175]: Actual backend query result for the current trace window and telemetry target device.
+            - generic [ref=e176]: 2 fields
+          - generic [ref=e208]:
+            - article [ref=e209]:
+              - generic [ref=e210]:
+                - generic [ref=e211]:
+                  - generic [ref=e212]: temperature
+                  - heading "Temperature" [level=3] [ref=e213]
+                - generic [ref=e214]: Alarm active
+              - generic [ref=e215]:
+                - strong [ref=e216]: "86.97"
+                - generic [ref=e217]: C
+              - paragraph [ref=e218]: 49 points / polling / telemetry.temperature
+              - generic [ref=e219]:
+                - generic [ref=e220]: Alarm enabled
+                - generic [ref=e221]: Avg 73.191 C
+                - generic [ref=e222]: 68.77 - 86.97 C
+              - generic [ref=e223]:
+                - generic [ref=e224]:
+                  - term [ref=e225]: Window
+                  - definition [ref=e226]: 2026年4月18日 20:15 -> 2026年4月19日 04:15
+                - generic [ref=e227]:
+                  - term [ref=e228]: Sampling
+                  - definition [ref=e229]: 600s interval
+                - generic [ref=e230]:
+                  - term [ref=e231]: Latest Quality
+                  - definition [ref=e232]: Alarm active
+                - generic [ref=e233]:
+                  - term [ref=e234]: Latest Samples
+                  - definition [ref=e235]: 2026年4月19日 03:55 84.54 / 2026年4月19日 04:05 85.72 / 2026年4月19日 04:15 86.97
+            - article [ref=e236]:
+              - generic [ref=e237]:
+                - generic [ref=e238]:
+                  - generic [ref=e239]: pressure
+                  - heading "Pressure" [level=3] [ref=e240]
+                - generic [ref=e241]: Stable
+              - generic [ref=e242]:
+                - strong [ref=e243]: "4.7"
+                - generic [ref=e244]: bar
+              - paragraph [ref=e245]: 49 points / polling / telemetry.pressure
+              - generic [ref=e246]:
+                - generic [ref=e247]: Alarm enabled
+                - generic [ref=e248]: Avg 4.957 bar
+                - generic [ref=e249]: 2.6 - 7.11 bar
+              - generic [ref=e250]:
+                - generic [ref=e251]:
+                  - term [ref=e252]: Window
+                  - definition [ref=e253]: 2026年4月18日 20:15 -> 2026年4月19日 04:15
+                - generic [ref=e254]:
+                  - term [ref=e255]: Sampling
+                  - definition [ref=e256]: 600s interval
+                - generic [ref=e257]:
+                  - term [ref=e258]: Latest Quality
+                  - definition [ref=e259]: Stable
+                - generic [ref=e260]:
+                  - term [ref=e261]: Latest Samples
+                  - definition [ref=e262]: 2026年4月19日 03:55 5.01 / 2026年4月19日 04:05 4.83 / 2026年4月19日 04:15 4.7
+        - generic [ref=e178]:
+          - generic [ref=e179]:
+            - generic [ref=e180]:
+              - heading "History Event Anchors" [level=2] [ref=e181]
+              - paragraph [ref=e182]: Trace begins from anchor timestamps and then expands into a human-readable window.
+            - generic [ref=e183]: 1 items
+          - table [ref=e185]:
+            - rowgroup [ref=e186]:
+              - row "Message Device Field Status Triggered At Trace Window Actions" [ref=e187]:
+                - columnheader "Message" [ref=e188]
+                - columnheader "Device" [ref=e189]
+                - columnheader "Field" [ref=e190]
+                - columnheader "Status" [ref=e191]
+                - columnheader "Triggered At" [ref=e192]
+                - columnheader "Trace Window" [ref=e193]
+                - columnheader "Actions" [ref=e194]
+            - rowgroup [ref=e263]:
+              - row "HLZG Host 001 temperature exceeded threshold. Current 87.4 HLZG Host 001 Temperature active 2026年4月19日 04:15 2026年4月18日 20:15 -> 2026年4月19日 04:15 Details" [ref=e264]:
+                - cell "HLZG Host 001 temperature exceeded threshold. Current 87.4" [ref=e265]:
+                  - strong [ref=e266]: HLZG Host 001 temperature exceeded threshold.
+                  - generic [ref=e267]: Current 87.4
+                - cell "HLZG Host 001" [ref=e268]
+                - cell "Temperature" [ref=e269]
+                - cell "active" [ref=e270]:
+                  - generic [ref=e271]: active
+                - cell "2026年4月19日 04:15" [ref=e272]
+                - cell "2026年4月18日 20:15 -> 2026年4月19日 04:15" [ref=e273]
+                - cell "Details" [ref=e274]:
+                  - button "Details" [active] [ref=e276] [cursor=pointer]
+        - generic [ref=e195]:
+          - generic [ref=e196]:
+            - generic [ref=e197]:
+              - generic [ref=e198]:
+                - heading "Trace Windows" [level=2] [ref=e199]
+                - paragraph [ref=e200]: Event-centered windows that can later feed trend charts and export queries.
+              - generic [ref=e201]: 1 cards
+            - article [ref=e278]:
+              - generic [ref=e279]:
+                - strong [ref=e280]: HLZG Host 001 temperature exceeded threshold.
+                - generic [ref=e281]: alarm
+              - paragraph [ref=e282]: HLZG Host 001 / Temperature
+              - generic [ref=e283]: 2026年4月18日 20:15 -> 2026年4月19日 04:15
+              - generic [ref=e284]:
+                - generic [ref=e285]: Query-aligned window
+                - generic [ref=e286]: 8h window
+          - generic [ref=e202]:
+            - generic [ref=e203]:
+              - generic [ref=e204]:
+                - heading "Device Trace Entry" [level=2] [ref=e205]
+                - paragraph [ref=e206]: Bring filtered history results back to device dimension for next-step investigation.
+              - generic [ref=e207]: 1 rows
+            - generic [ref=e288]:
+              - generic [ref=e289]:
+                - strong [ref=e290]: HLZG Host 001
+                - paragraph [ref=e291]: Host Machine / Main TDengine Collector / 2 fields
+              - generic [ref=e292]:
+                - generic [ref=e293]: online
+                - generic [ref=e294]: 1 event anchors
+        - generic [ref=e296]:
+          - generic [ref=e297]:
+            - generic [ref=e298]:
+              - generic [ref=e299]: History Anchor
+              - heading "HLZG Host 001 temperature exceeded threshold." [level=2] [ref=e300]
+              - paragraph [ref=e301]: Window summary, event context, and anchor timeline for the selected record.
+            - button "Close" [ref=e302] [cursor=pointer]
+          - generic [ref=e303]:
+            - generic [ref=e304]:
+              - article [ref=e305]:
+                - text: Device
+                - strong [ref=e306]: HLZG Host 001
+              - article [ref=e307]:
+                - text: Field
+                - strong [ref=e308]: Temperature
+              - article [ref=e309]:
+                - text: Status
+                - strong [ref=e310]: active
+              - article [ref=e311]:
+                - text: Current Value
+                - strong [ref=e312]: "87.4"
+            - generic [ref=e313]:
+              - generic [ref=e314]:
+                - heading "Timeline" [level=3] [ref=e315]
+                - generic [ref=e316]:
+                  - generic [ref=e317]:
+                    - term [ref=e318]: First Triggered
+                    - definition [ref=e319]: 2026年4月19日 04:15
+                  - generic [ref=e320]:
+                    - term [ref=e321]: Last Triggered
+                    - definition [ref=e322]: 2026年4月19日 04:29
+                  - generic [ref=e323]:
+                    - term [ref=e324]: Acknowledged At
+                    - definition [ref=e325]: "-"
+                  - generic [ref=e326]:
+                    - term [ref=e327]: Resolved At
+                    - definition [ref=e328]: "-"
+              - generic [ref=e329]:
+                - heading "Trace Window" [level=3] [ref=e330]
+                - generic [ref=e331]:
+                  - generic [ref=e332]:
+                    - term [ref=e333]: Query Window
+                    - definition [ref=e334]: 2026年4月18日 20:15 -> 2026年4月19日 04:15
+                  - generic [ref=e335]:
+                    - term [ref=e336]: Window Strategy
+                    - definition [ref=e337]: Recent history window
+                  - generic [ref=e338]:
+                    - term [ref=e339]: Scope Narrative
+                    - definition [ref=e340]: Finite trace window covering 8 hour(s) around the selected history scope.
+                  - generic [ref=e341]:
+                    - term [ref=e342]: Datasource
+                    - definition [ref=e343]: All datasources
+            - generic [ref=e344]:
+              - heading "Window Stats" [level=3] [ref=e345]
+              - generic [ref=e346]:
+                - generic [ref=e347]:
+                  - term [ref=e348]: Current Value
+                  - definition [ref=e349]: "86.97"
+                - generic [ref=e350]:
+                  - term [ref=e351]: Range
+                  - definition [ref=e352]: 68.77 - 86.97 C
+                - generic [ref=e353]:
+                  - term [ref=e354]: Average
+                  - definition [ref=e355]: Avg 73.191 C
+                - generic [ref=e356]:
+                  - term [ref=e357]: Recent Samples
+                  - definition [ref=e358]: 2026年4月19日 03:55 84.54 / 2026年4月19日 04:05 85.72 / 2026年4月19日 04:15 86.97
+            - generic [ref=e359]:
+              - heading "Event Context" [level=3] [ref=e360]
+              - generic [ref=e361]:
+                - generic [ref=e362]:
+                  - term [ref=e363]: Threshold Snapshot
+                  - definition [ref=e364]:
+                    - generic [ref=e365]: "{ \"threshold_value\": 85, \"recovery_value\": 80 }"
+                - generic [ref=e366]:
+                  - term [ref=e367]: Detail
+                  - definition [ref=e368]:
+                    - generic [ref=e369]: "{ \"datasource_code\": \"tdg-main\", \"source_path\": \"telemetry.temperature\" }"

@@ -1,0 +1,10 @@
+/**
+ * @monitor-platform/ui – Legacy Design Tokens
+ *
+ * ⚠️ 此文件已弃用，将在阶段四被移除。
+ * 请改用 @monitor-platform/ui 的主题引擎（themeEngine）管理 Token。
+ *
+ * 当前保留仅为向后兼容，所有变量已由 legacy-tokens.css 接管。
+ */
+
+@import "../theme/tokens-compat.css";

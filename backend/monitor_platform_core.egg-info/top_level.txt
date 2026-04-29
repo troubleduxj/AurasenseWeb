@@ -1,0 +1,2 @@
+app
+monitor_platform_core

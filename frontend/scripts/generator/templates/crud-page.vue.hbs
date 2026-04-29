@@ -1,0 +1,241 @@
+<template>
+  <section class="module-stack">
+    <MonitorPageHeader
+      title="{{pageTitle}}"
+      description="{{pageDescription}}"
+    >
+      <template #actions>
+        <div class="page-toolbar">
+          <button class="ghost-button" type="button" :disabled="loading" @click="loadItems">
+            {{ loading ? "加载中..." : "刷新" }}
+          </button>
+          <button v-if="canCreate" class="primary-button" type="button" @click="openCreateDialog">新增</button>
+        </div>
+      </template>
+    </MonitorPageHeader>
+
+    <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
+
+    <SchemaListSection
+      :columns="tableColumns"
+      :rows="items"
+      :loading="loading"
+      :error-message="errorMessage"
+      loading-text="正在加载数据..."
+      empty-text="暂无数据。"
+      :row-key="(item) => item.id"
+      paginated
+      :page="page"
+      :page-size="pageSize"
+      :page-size-options="[10, 20, 50]"
+      @update:page="page = $event"
+      @update:page-size="handlePageSizeChange"
+      headerless
+    />
+
+    <SchemaCrudModal
+      :open="modalOpen"
+      :loading="submitting"
+      :is-editing="isEditing"
+      :model-value="form"
+      :sections="formSections"
+      :errors="fieldErrors"
+      :error-message="submitError"
+      eyebrow="{{entityLabel}}"
+      create-title="新增{{entityLabel}}"
+      edit-title="编辑{{entityLabel}}"
+      create-description="创建新的{{entityLabel}}。"
+      edit-description="更新{{entityLabel}}信息。"
+      create-submit-label="创建"
+      edit-submit-label="保存修改"
+      create-loading-label="正在创建..."
+      edit-loading-label="正在保存..."
+      @update:model-value="updateFormModel"
+      @submit="submitForm"
+      @reset="resetForm"
+      @close="closeDialog"
+    />
+  </section>
+</template>
+
+<script setup lang="ts">
+import { onMounted, ref } from "vue";
+
+import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
+import SchemaListSection from "@/components/common/SchemaListSection.vue";
+import type { SchemaTableColumn } from "@/components/common/displaySchema";
+import type { SchemaFormSection } from "@/components/common/formSchema";
+import { useCrudDialog } from "@/composables/useCrudDialog";
+import { hasPermission } from "@/features/system/access";
+import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
+import { toOptionalString } from "@/utils/monitorForms";
+
+interface {{entityName}} {
+  id: string;
+  {{#each fields}}
+  {{key}}: {{tsType}};
+  {{/each}}
+}
+
+interface {{entityName}}FormState {
+  {{#each formFields}}
+  {{key}}: {{tsType}};
+  {{/each}}
+}
+
+// API functions
+import {
+  fetch{{entityName}}List,
+  create{{entityName}},
+  update{{entityName}},
+  delete{{entityName}},
+} from "@/api/{{apiModule}}";
+
+// Permission codes
+const VIEW_PERM = "{{permissionPrefix}}:view";
+const CREATE_PERM = "{{permissionPrefix}}:create";
+const UPDATE_PERM = "{{permissionPrefix}}:update";
+const DELETE_PERM = "{{permissionPrefix}}:delete";
+
+const canCreate = hasPermission(CREATE_PERM);
+const canUpdate = hasPermission(UPDATE_PERM);
+const canDelete = hasPermission(DELETE_PERM);
+
+const items = ref<{{entityName}}[]>([]);
+const loading = ref(false);
+const errorMessage = ref("");
+const page = ref(1);
+const pageSize = ref(20);
+
+const {
+  modalOpen,
+  isEditing,
+  form,
+  fieldErrors,
+  submitError,
+  submitSuccess,
+  submitting,
+  openCreateDialog,
+  openEditDialog,
+  closeDialog,
+  updateFormModel,
+  resetForm,
+  beginSubmit,
+  endSubmit,
+  setSubmitSuccess,
+  setSubmitError,
+  setFieldErrors,
+} = useCrudDialog<{{entityName}}FormState>({
+  initialState: () => ({
+    {{#each formFields}}
+    {{key}}: {{defaultValue}},
+    {{/each}}
+  }),
+});
+
+const tableColumns = ref<SchemaTableColumn<{{entityName}}>[]>([
+  {{#each tableColumns}}
+  {
+    key: "{{key}}",
+    label: "{{label}}",
+    {{#if kind}}kind: "{{kind}}",{{/if}}
+    {{#if value}}value: (row) => {{value}},{{/if}}
+  },
+  {{/each}}
+  {
+    key: "actions",
+    label: "操作",
+    kind: "actions",
+    actions: [
+      {
+        key: "edit",
+        label: "编辑",
+        buttonType: "ghost",
+        visible: () => canUpdate,
+        onClick: (item: {{entityName}}) => openEditDialog({
+          id: item.id,
+          {{#each formFields}}
+          {{key}}: item.{{key}},
+          {{/each}}
+        }),
+      },
+      {
+        key: "delete",
+        label: "删除",
+        buttonType: "danger",
+        visible: () => canDelete,
+        onClick: async (item: {{entityName}}) => {
+          if (!confirm("确定要删除吗？")) return;
+          try {
+            await delete{{entityName}}(item.id);
+            await loadItems();
+            setSubmitSuccess("删除成功");
+          } catch {
+            setSubmitError("删除失败");
+          }
+        },
+      },
+    ],
+  },
+]);
+
+const formSections = ref<SchemaFormSection[]>([
+  {
+    key: "main",
+    fields: [
+      {{#each formFields}}
+      {
+        key: "{{key}}",
+        label: "{{label}}",
+        type: "{{formType}}",
+        {{#if required}}required: true,{{/if}}
+        {{#if placeholder}}placeholder: "{{placeholder}}",{{/if}}
+      },
+      {{/each}}
+    ],
+  },
+]);
+
+async function loadItems() {
+  loading.value = true;
+  errorMessage.value = "";
+  try {
+    items.value = await fetch{{entityName}}List();
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : "加载失败";
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handlePageSizeChange(newSize: number) {
+  pageSize.value = newSize;
+  page.value = 1;
+}
+
+async function submitForm() {
+  beginSubmit();
+  try {
+    if (isEditing.value && form.value.id) {
+      await update{{entityName}}(form.value.id, form.value);
+      setSubmitSuccess("更新成功");
+    } else {
+      await create{{entityName}}(form.value);
+      setSubmitSuccess("创建成功");
+    }
+    await loadItems();
+  } catch (err: any) {
+    if (err?.fieldErrors) {
+      setFieldErrors(err.fieldErrors);
+    } else {
+      setSubmitError(err instanceof Error ? err.message : "提交失败");
+    }
+  } finally {
+    endSubmit();
+  }
+}
+
+onMounted(() => {
+  loadItems();
+});
+</script>

@@ -1,0 +1,2 @@
+@echo off
+"%~dp0..\node_modules\.pnpm\@esbuild+win32-x64@0.21.5\node_modules\@esbuild\win32-x64\esbuild.exe" %*
