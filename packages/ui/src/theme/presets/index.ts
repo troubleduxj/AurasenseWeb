@@ -8,6 +8,7 @@
 import type { ThemePreset } from "../types";
 import { industrialBluePreset } from "./industrial-blue";
 import { darkPreset } from "./dark";
+import { contrastPreset } from "./contrast";
 
 const registry = new Map<string, ThemePreset>();
 
@@ -15,6 +16,7 @@ const registry = new Map<string, ThemePreset>();
 export function initDefaultPresets(): void {
   registerPreset(industrialBluePreset);
   registerPreset(darkPreset);
+  registerPreset(contrastPreset);
 }
 
 /** 注册预设 */

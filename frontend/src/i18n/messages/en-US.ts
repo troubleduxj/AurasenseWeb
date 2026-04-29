@@ -1338,6 +1338,7 @@ const enUS = {
       presetHint: "Choose a base visual style",
       "preset.industrial-blue": "Industrial Blue",
       "preset.dark": "Dark Mode",
+      "preset.contrast": "High Contrast",
       modeLabel: "Display Mode",
       modeHint: "Choose system default light/dark mode",
       "mode.light": "Light",

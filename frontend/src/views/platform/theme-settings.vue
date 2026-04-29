@@ -269,7 +269,7 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
           </div>
           <div class="module-actions">
             <button
-              v-for="p in ['industrial-blue', 'dark']"
+              v-for="p in ['industrial-blue', 'dark', 'contrast']"
               :key="p"
               class="base-button base-button-sm"
               :class="{
