@@ -19,6 +19,9 @@
     "test:e2e:debug": "playwright test --debug"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.2",
+    "@dicebear/initials": "^9.4.2",
+    "@dicebear/lorelei": "^9.4.2",
     "@iconify/vue": "^4.3.0",
     "echarts": "^6.0.0",
     "pinia": "^2.3.0",

@@ -4,7 +4,7 @@
     <div class="page-card welcome-card">
       <div class="welcome-left">
         <div class="welcome-avatar">
-          <Icon icon="carbon:user-avatar-filled" width="32" height="32" />
+          <BaseAvatar :seed="displayName" :size="48" fallback="initials" />
         </div>
         <div class="welcome-text">
           <h2 class="welcome-greeting">{{ greeting }}，{{ displayName }}</h2>
@@ -88,6 +88,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { Icon } from "@iconify/vue";
+import BaseAvatar from "@/components/common/BaseAvatar.vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { LineChart, PieChart } from "echarts/charts";
