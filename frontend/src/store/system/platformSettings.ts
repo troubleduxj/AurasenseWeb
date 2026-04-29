@@ -1,6 +1,11 @@
 import { defineStore } from "pinia";
 
-import { fetchSystemConfigs, type SystemConfigEntry } from "@/api/system/operations";
+import {
+  fetchSystemConfigs,
+  updateSystemConfig,
+  type SystemConfigEntry,
+  type SystemConfigUpdatePayload,
+} from "@/api/system/operations";
 import type {
   BrandingSettings,
   FilterSettingItem,
@@ -15,6 +20,7 @@ import type {
   ToolbarMode,
   PageHeaderMode,
   ThemeSettings,
+  ThemeMode,
 } from "@/types/platformSettings";
 
 interface PlatformSettingsState {
@@ -392,6 +398,10 @@ function extractThemeSettings(entries: SystemConfigEntry[]): Required<ThemeSetti
   );
 }
 
+function findThemeEntryId(entries: SystemConfigEntry[]): string | undefined {
+  return findEnabledEntry(entries, "theme.settings")?.id;
+}
+
 export const usePlatformSettingsStore = defineStore("platformSettings", {
   state: (): PlatformSettingsState => ({
     branding: {},
@@ -469,6 +479,28 @@ export const usePlatformSettingsStore = defineStore("platformSettings", {
       } finally {
         this.loading = false;
       }
+    },
+
+    async saveThemeSettings(payload: {
+      mode: ThemeMode;
+      preset: string;
+      primary_hue: number;
+      allow_user_override?: boolean;
+    }) {
+      const entries = await fetchSystemConfigs();
+      const entryId = findThemeEntryId(entries);
+      if (!entryId) {
+        throw new Error("theme.settings config entry not found");
+      }
+
+      const updatePayload: SystemConfigUpdatePayload = {
+        value: JSON.stringify(payload),
+      };
+
+      await updateSystemConfig(entryId, updatePayload);
+
+      // 更新本地状态
+      this.theme = normalizeThemeSettings(payload);
     },
   },
 });

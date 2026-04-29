@@ -23,9 +23,11 @@ import {
   importThemeConfig,
   type ThemePreset,
 } from "@monitor-platform/ui";
+import { usePlatformSettingsStore } from "@/store/system/platformSettings";
 
 const { t } = useI18n();
 const theme = useTheme();
+const platformSettingsStore = usePlatformSettingsStore();
 
 // ── 本地编辑状态 ──
 const editingHue = ref(215);
@@ -89,27 +91,39 @@ function stopGlobalPreview() {
 }
 
 // ── 保存 ──
-function handleSave() {
-  theme.setMode(editingMode.value);
-  theme.setPreset(editingPreset.value);
+const saveLoading = ref(false);
+const saveError = ref("");
 
-  // 如果色相偏移较大，注册为自定义预设并应用
-  const base = getPreset(editingPreset.value) ?? getPreset("industrial-blue")!;
-  if (editingHue.value !== base.baseHue || editingSaturation.value !== base.saturationScale) {
-    const custom = createCustomPreset(base, {
-      baseHue: editingHue.value,
-      saturationScale: editingSaturation.value,
-      name: "custom",
+async function handleSave() {
+  saveLoading.value = true;
+  saveError.value = "";
+
+  try {
+    theme.setMode(editingMode.value);
+    theme.setPreset(editingPreset.value);
+
+    // 如果色相偏移较大，注册为自定义预设并应用
+    const base = getPreset(editingPreset.value) ?? getPreset("industrial-blue")!;
+    if (editingHue.value !== base.baseHue || editingSaturation.value !== base.saturationScale) {
+      const custom = createCustomPreset(base, {
+        baseHue: editingHue.value,
+        saturationScale: editingSaturation.value,
+        name: "custom",
+      });
+      applyTheme(custom);
+    }
+
+    await platformSettingsStore.saveThemeSettings({
+      mode: editingMode.value,
+      preset: editingPreset.value,
+      primary_hue: editingHue.value,
+      allow_user_override: true,
     });
-    applyTheme(custom);
+  } catch {
+    saveError.value = t("platform.theme.saveError");
+  } finally {
+    saveLoading.value = false;
   }
-
-  // TODO: 后端保存 theme.settings
-  // await saveThemeSettings({
-  //   mode: editingMode.value,
-  //   preset: editingPreset.value,
-  //   primaryHue: editingHue.value,
-  // });
 }
 
 function handleReset() {
@@ -246,16 +260,19 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
         <button
           class="base-button base-button-primary base-button-sm"
           type="button"
-          :disabled="!hasChanges"
+          :disabled="!hasChanges || saveLoading"
           @click="handleSave"
         >
-          {{ t("common.save") }}
+          {{ saveLoading ? t("common.saving") : t("common.save") }}
         </button>
       </div>
     </div>
 
     <div v-if="importError" class="theme-import-error" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;">
       <span>{{ importError }}</span>
+    </div>
+    <div v-if="saveError" class="theme-import-error" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;">
+      <span>{{ saveError }}</span>
     </div>
 
     <div class="form-grid" style="gap: 24px;">
