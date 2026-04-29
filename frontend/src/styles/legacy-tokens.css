@@ -1,8 +1,9 @@
 /**
- * Legacy Tokens – 过渡兼容层
+ * @deprecated Legacy Tokens — 过渡兼容层（已废弃）
  *
- * 本文件包含当前所有 CSS 变量的原始定义，来源于历史 main.css 的 :root 区域。
- * 在阶段四主题系统完全落地后，本文件将被移除，所有 Token 由 themeEngine 运行时注入。
+ * 本文件保留作为 CSS 变量的 fallback 默认值，防止 themeEngine 注入前出现无样式闪烁。
+ * 其中 :root 内的大部分 Token 已被 themeEngine.generateTokens() + applyTheme() 运行时覆盖。
+ * 全局 reset 样式（box-sizing、html/body/#app 基础规则）仍在此维护，将在全量验证后迁移到 base.css。
  *
  * ⚠️ 不要在此文件中新增变量，新增 Token 请通过主题预设（preset）管理。
  */
