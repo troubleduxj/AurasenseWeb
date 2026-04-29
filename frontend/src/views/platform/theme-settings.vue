@@ -14,7 +14,7 @@ import { computed, ref, watch, onBeforeUnmount, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   useTheme,
-  generatePreviewCss,
+  generateTokens,
   createCustomPreset,
   getPreset,
   applyPreview,
@@ -94,18 +94,13 @@ const previewPreset = computed<ThemePreset>(() => {
   });
 });
 
-let previewStyleTag: HTMLStyleElement | null = null;
-
 function updatePreview() {
   if (!previewContainerRef.value) return;
-
-  const css = generatePreviewCss(previewPreset.value, ":root");
-
-  if (!previewStyleTag) {
-    previewStyleTag = document.createElement("style");
-    previewContainerRef.value.appendChild(previewStyleTag);
+  const tokens = generateTokens(previewPreset.value);
+  const el = previewContainerRef.value;
+  for (const [key, value] of Object.entries(tokens)) {
+    el.style.setProperty(key, value);
   }
-  previewStyleTag.textContent = css;
 }
 
 watch([editingHue, editingSaturation, editingPreset], updatePreview, {
@@ -238,9 +233,11 @@ function handleFileChange(event: Event) {
 
 onBeforeUnmount(() => {
   stopGlobalPreview();
-  if (previewStyleTag) {
-    previewStyleTag.remove();
-    previewStyleTag = null;
+  if (previewContainerRef.value) {
+    const tokens = generateTokens(previewPreset.value);
+    for (const key of Object.keys(tokens)) {
+      previewContainerRef.value.style.removeProperty(key);
+    }
   }
 });
 
