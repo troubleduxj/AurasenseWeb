@@ -147,7 +147,45 @@ export const freshPreset: ThemePreset = {
     "--input-focus-ring": "0 0 0 4px rgba(34, 197, 94, 0.08)",
 
     // ═══════════════════════════════════════
-    // 5. Derived gradient tokens
+    // 5. Sidebar tokens (清新浅色风格)
+    // ═══════════════════════════════════════
+    "--sidebar-bg": "#ffffff",
+    "--sidebar-foreground": "#252525",
+    "--sidebar-border": "#ebebeb",
+    "--brand-panel-bg": "#fafafa",
+    "--brand-panel-border": "#ebebeb",
+    "--brand-panel-shadow": "0 2px 8px rgba(0, 0, 0, 0.04)",
+    "--brand-title-color": "#252525",
+    "--brand-subtitle-color": "#8e8e8e",
+    "--nav-group-bg": "#fafafa",
+    "--nav-group-border": "#ebebeb",
+    "--nav-group-text": "#8e8e8e",
+    "--nav-group-text-muted": "#8e8e8e",
+    "--nav-group-head-bg": "transparent",
+    "--nav-group-head-border": "transparent",
+    "--nav-link-color": "#252525",
+    "--nav-link-border": "transparent",
+    "--nav-link-hover-bg": "#f7f7f7",
+    "--nav-link-hover-border": "transparent",
+    "--nav-link-active-bg": "rgba(34, 197, 94, 0.12)",
+    "--nav-link-active-border": "rgba(34, 197, 94, 0.18)",
+    "--nav-link-active-shadow": "0 2px 8px rgba(34, 197, 94, 0.08)",
+    "--nav-link-icon-bg": "rgba(0, 0, 0, 0.04)",
+    "--nav-link-icon-stroke": "#252525",
+    "--nav-link-active-icon-bg": "rgba(34, 197, 94, 0.12)",
+    "--nav-link-active-icon-stroke": "#22c55e",
+    "--nav-count-bg": "rgba(0, 0, 0, 0.06)",
+    "--nav-count-color": "#595959",
+    "--nav-arrow-color": "#8e8e8e",
+    "--topbar-breadcrumb-hover-bg": "rgba(34, 197, 94, 0.12)",
+    "--topbar-hover-accent-border": "#22c55e",
+    "--topbar-hover-accent-shadow": "0 4px 12px rgba(34, 197, 94, 0.12)",
+    "--topbar-action-danger-hover-border": "rgba(191, 74, 49, 0.18)",
+    "--topbar-action-danger-hover-bg": "rgba(191, 74, 49, 0.08)",
+    "--topbar-action-danger-hover-color": "#dc2626",
+
+    // ═══════════════════════════════════════
+    // 6. Derived gradient tokens
     // ═══════════════════════════════════════
     "--brand-gradient-start": "#4ade80",
     "--brand-gradient-end": "#16a34a",
@@ -237,12 +275,10 @@ export const freshPreset: ThemePreset = {
     // 11. Sidebar / Card / Popover / Modal (legacy theme.scss mapping)
     // ═══════════════════════════════════════
     "--sidebar": "#fafafa",
-    "--sidebar-foreground": "#252525",
     "--sidebar-primary": "#22c55e",
     "--sidebar-primary-foreground": "#f0fdf4",
     "--sidebar-accent": "#f7f7f7",
     "--sidebar-accent-foreground": "#343434",
-    "--sidebar-border": "#ebebeb",
     "--sidebar-ring": "#22c55e",
 
     "--card": "#ffffff",
