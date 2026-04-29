@@ -1339,6 +1339,7 @@ const enUS = {
       "preset.industrial-blue": "Industrial Blue",
       "preset.dark": "Dark Mode",
       "preset.contrast": "High Contrast",
+      "preset.fresh": "Fresh Modern",
       modeLabel: "Display Mode",
       modeHint: "Choose system default light/dark mode",
       "mode.light": "Light",

@@ -1335,6 +1335,7 @@ const zhCN = {
       "preset.industrial-blue": "工业蓝",
       "preset.dark": "暗黑模式",
       "preset.contrast": "高对比度",
+      "preset.fresh": "清新现代",
       modeLabel: "显示模式",
       modeHint: "选择系统默认的明暗模式",
       "mode.light": "亮色",
