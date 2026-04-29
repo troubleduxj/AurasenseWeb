@@ -4,11 +4,7 @@
     <div class="page-card welcome-card">
       <div class="welcome-left">
         <div class="welcome-avatar">
-          <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
-            <circle cx="24" cy="24" r="23" stroke="currentColor" stroke-width="1.5" opacity="0.2" />
-            <circle cx="24" cy="18" r="8" fill="currentColor" opacity="0.12" />
-            <path d="M10 40c0-7.7 6.3-14 14-14s14 6.3 14 14" stroke="currentColor" stroke-width="1.5" opacity="0.2" />
-          </svg>
+          <Icon icon="carbon:user-avatar-filled" width="32" height="32" />
         </div>
         <div class="welcome-text">
           <h2 class="welcome-greeting">{{ greeting }}，{{ displayName }}</h2>
@@ -17,16 +13,16 @@
       </div>
       <div class="welcome-right">
         <div class="welcome-stat">
-          <span class="welcome-stat-value">{{ onlineDevices }}</span>
-          <span class="welcome-stat-label">{{ t('home.stats.onlineDevices') }}</span>
+          <span class="welcome-stat-value">{{ userCount }}</span>
+          <span class="welcome-stat-label">{{ t('home.stats.users') }}</span>
         </div>
         <div class="welcome-stat">
-          <span class="welcome-stat-value">{{ pendingAlarms }}</span>
-          <span class="welcome-stat-label">{{ t('home.stats.pendingAlarms') }}</span>
+          <span class="welcome-stat-value">{{ roleCount }}</span>
+          <span class="welcome-stat-label">{{ t('home.stats.roles') }}</span>
         </div>
         <div class="welcome-stat">
-          <span class="welcome-stat-value">{{ uptimeDays }}</span>
-          <span class="welcome-stat-label">{{ t('home.stats.uptimeDays') }}</span>
+          <span class="welcome-stat-value">{{ menuCount }}</span>
+          <span class="welcome-stat-label">{{ t('home.stats.menus') }}</span>
         </div>
       </div>
     </div>
@@ -34,24 +30,28 @@
     <!-- 指标卡片 -->
     <div class="metric-grid">
       <article class="metric-card summary-card-accent">
-        <span class="metric-label">{{ t('home.metrics.totalDevices') }}</span>
-        <strong class="metric-value">{{ totalDevices }}</strong>
-        <p class="metric-note">{{ t('home.metrics.totalDevicesNote') }}</p>
+        <Icon icon="carbon:group" width="20" height="20" class="metric-icon" />
+        <span class="metric-label">{{ t('home.metrics.users') }}</span>
+        <strong class="metric-value">{{ userCount }}</strong>
+        <p class="metric-note">{{ t('home.metrics.usersNote') }}</p>
       </article>
       <article class="metric-card">
-        <span class="metric-label">{{ t('home.metrics.onlineDevices') }}</span>
-        <strong class="metric-value">{{ onlineDevices }}</strong>
-        <p class="metric-note">{{ t('home.metrics.onlineDevicesNote') }}</p>
+        <Icon icon="carbon:user-role" width="20" height="20" class="metric-icon" />
+        <span class="metric-label">{{ t('home.metrics.roles') }}</span>
+        <strong class="metric-value">{{ roleCount }}</strong>
+        <p class="metric-note">{{ t('home.metrics.rolesNote') }}</p>
       </article>
       <article class="metric-card metric-card-alert">
-        <span class="metric-label">{{ t('home.metrics.todayAlarms') }}</span>
-        <strong class="metric-value">{{ todayAlarms }}</strong>
-        <p class="metric-note">{{ t('home.metrics.todayAlarmsNote') }}</p>
+        <Icon icon="carbon:menu" width="20" height="20" class="metric-icon" />
+        <span class="metric-label">{{ t('home.metrics.menus') }}</span>
+        <strong class="metric-value">{{ menuCount }}</strong>
+        <p class="metric-note">{{ t('home.metrics.menusNote') }}</p>
       </article>
       <article class="metric-card">
-        <span class="metric-label">{{ t('home.metrics.datasources') }}</span>
-        <strong class="metric-value">{{ datasourceCount }}</strong>
-        <p class="metric-note">{{ t('home.metrics.datasourcesNote') }}</p>
+        <Icon icon="carbon:settings-adjust" width="20" height="20" class="metric-icon" />
+        <span class="metric-label">{{ t('home.metrics.configs') }}</span>
+        <strong class="metric-value">{{ configCount }}</strong>
+        <p class="metric-note">{{ t('home.metrics.configsNote') }}</p>
       </article>
     </div>
 
@@ -60,8 +60,8 @@
       <section class="page-card chart-card">
         <div class="section-heading">
           <div>
-            <h2>{{ t('home.charts.alarmTrend') }}</h2>
-            <p>{{ t('home.charts.alarmTrendDescription') }}</p>
+            <h2>{{ t('home.charts.loginTrend') }}</h2>
+            <p>{{ t('home.charts.loginTrendDescription') }}</p>
           </div>
         </div>
         <div class="chart-body">
@@ -81,11 +81,11 @@
               stroke-width="2.5"
               stroke-linecap="round"
               stroke-linejoin="round"
-              :points="alarmTrendPoints"
+              :points="loginTrendPoints"
             />
             <!-- 数据点 -->
             <circle
-              v-for="(point, index) in alarmTrendPointsList"
+              v-for="(point, index) in loginTrendPointsList"
               :key="index"
               class="line-chart-dot"
               :cx="point.x"
@@ -95,10 +95,10 @@
             <!-- X轴标签 -->
             <g class="chart-labels">
               <text
-                v-for="(label, index) in alarmTrendLabels"
+                v-for="(label, index) in loginTrendLabels"
                 :key="index"
                 class="chart-label"
-                :x="(index / (alarmTrendLabels.length - 1)) * 380 + 10"
+                :x="(index / (loginTrendLabels.length - 1)) * 380 + 10"
                 y="176"
                 text-anchor="middle"
               >{{ label }}</text>
@@ -110,8 +110,8 @@
       <section class="page-card chart-card">
         <div class="section-heading">
           <div>
-            <h2>{{ t('home.charts.deviceStatus') }}</h2>
-            <p>{{ t('home.charts.deviceStatusDescription') }}</p>
+            <h2>{{ t('home.charts.moduleDistribution') }}</h2>
+            <p>{{ t('home.charts.moduleDistributionDescription') }}</p>
           </div>
         </div>
         <div class="chart-body donut-chart-body">
@@ -141,7 +141,7 @@
               transform="rotate(-90 80 80)"
             />
             <!-- 中心文字 -->
-            <text x="80" y="74" text-anchor="middle" class="donut-center-value">{{ totalDevices }}</text>
+            <text x="80" y="74" text-anchor="middle" class="donut-center-value">{{ totalModules }}</text>
             <text x="80" y="94" text-anchor="middle" class="donut-center-label">{{ t('home.charts.total') }}</text>
           </svg>
           <div class="donut-legend">
@@ -160,6 +160,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import { Icon } from "@iconify/vue";
 import { useAuthStore } from "@/store/auth";
 
 const { t } = useI18n();
@@ -174,17 +175,16 @@ const greeting = computed(() => {
   return t("home.greeting.evening");
 });
 
-// 模拟数据
-const totalDevices = 128;
-const onlineDevices = 112;
-const todayAlarms = 7;
-const datasourceCount = 24;
-const pendingAlarms = 3;
-const uptimeDays = 89;
+// 通用框架级模拟数据
+const userCount = 12;
+const roleCount = 5;
+const menuCount = 28;
+const configCount = 16;
+const totalModules = 4;
 
-// 近7天告警趋势（模拟数据）
-const alarmTrendData = [12, 8, 15, 6, 10, 18, 7];
-const alarmTrendLabels = computed(() => {
+// 近7天登录趋势（通用框架级模拟数据）
+const loginTrendData = [8, 12, 6, 15, 10, 18, 11];
+const loginTrendLabels = computed(() => {
   const days: string[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -194,40 +194,40 @@ const alarmTrendLabels = computed(() => {
   return days;
 });
 
-const alarmTrendPointsList = computed(() => {
-  const max = Math.max(...alarmTrendData, 1);
+const loginTrendPointsList = computed(() => {
+  const max = Math.max(...loginTrendData, 1);
   const width = 400;
   const height = 180;
   const paddingX = 10;
   const chartWidth = width - paddingX * 2;
   const chartHeight = height - 20;
 
-  return alarmTrendData.map((value, index) => {
-    const x = paddingX + (index / (alarmTrendData.length - 1)) * chartWidth;
+  return loginTrendData.map((value, index) => {
+    const x = paddingX + (index / (loginTrendData.length - 1)) * chartWidth;
     const y = chartHeight - (value / max) * chartHeight + 2;
     return { x, y };
   });
 });
 
-const alarmTrendPoints = computed(() =>
-  alarmTrendPointsList.value.map((p) => `${p.x},${p.y}`).join(" "),
+const loginTrendPoints = computed(() =>
+  loginTrendPointsList.value.map((p) => `${p.x},${p.y}`).join(" "),
 );
 
-// 环形图数据（设备状态分布）
-const deviceStatusData = [
-  { label: t("home.status.online"), value: 112, color: "var(--color-success)" },
-  { label: t("home.status.offline"), value: 8, color: "var(--color-text-muted)" },
-  { label: t("home.status.maintenance"), value: 5, color: "var(--color-warning)" },
-  { label: t("home.status.alarm"), value: 3, color: "var(--color-danger)" },
+// 环形图数据（系统模块分布 - 通用框架级）
+const moduleDistributionData = [
+  { label: t("home.modules.system"), value: 8, color: "var(--color-primary)" },
+  { label: t("home.modules.monitor"), value: 6, color: "var(--color-success)" },
+  { label: t("home.modules.platform"), value: 4, color: "var(--color-info)" },
+  { label: t("home.modules.plugin"), value: 2, color: "var(--color-warning)" },
 ];
 
-const totalStatus = deviceStatusData.reduce((sum, item) => sum + item.value, 0);
+const totalDistribution = moduleDistributionData.reduce((sum, item) => sum + item.value, 0);
 const circumference = 2 * Math.PI * 60;
 
 const donutSegments = computed(() => {
   let offset = 0;
-  return deviceStatusData.map((item) => {
-    const ratio = item.value / totalStatus;
+  return moduleDistributionData.map((item) => {
+    const ratio = item.value / totalDistribution;
     const dashArray = `${circumference * ratio} ${circumference * (1 - ratio)}`;
     const dashOffset = -offset;
     offset += circumference * ratio;
@@ -236,7 +236,7 @@ const donutSegments = computed(() => {
 });
 
 const donutLegend = computed(() =>
-  deviceStatusData.map((item) => ({
+  moduleDistributionData.map((item) => ({
     label: item.label,
     value: item.value,
     color: item.color,
@@ -302,42 +302,116 @@ const donutLegend = computed(() =>
 .welcome-stat {
   display: grid;
   gap: 2px;
-  text-align: right;
+  text-align: center;
+  min-width: 64px;
 }
 
 .welcome-stat-value {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   color: var(--color-text-primary);
-  line-height: 1.2;
+  line-height: 1.1;
 }
 
 .welcome-stat-label {
   font-size: 12px;
   color: var(--color-text-muted);
-  font-weight: 600;
+  font-weight: 500;
 }
 
+/* 指标卡片 */
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
 }
 
+.metric-card {
+  display: grid;
+  gap: 6px;
+  padding: 18px;
+  border-radius: var(--radius-md, 14px);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  position: relative;
+  overflow: hidden;
+}
+
+.metric-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--color-border-default);
+}
+
+.summary-card-accent::before {
+  background: var(--color-primary);
+}
+
+.metric-card-alert::before {
+  background: var(--color-status-warning, #f59e0b);
+}
+
+.metric-icon {
+  color: var(--color-text-muted);
+  margin-bottom: 4px;
+}
+
+.metric-label {
+  font-size: 13px;
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.metric-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--color-text-primary);
+  line-height: 1.1;
+}
+
+.metric-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+/* 图表区域 */
 .content-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 18px;
+  gap: 16px;
 }
 
 .chart-card {
-  min-width: 0;
+  padding: 20px;
+}
+
+.section-heading {
+  margin-bottom: 16px;
+}
+
+.section-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.section-heading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 
 .chart-body {
-  margin-top: 16px;
+  min-height: 200px;
 }
 
+/* 折线图 */
 .line-chart {
   width: 100%;
   height: 200px;
@@ -354,17 +428,17 @@ const donutLegend = computed(() =>
 }
 
 .line-chart-dot {
-  fill: var(--color-surface);
-  stroke: var(--chart-dot-color);
+  fill: var(--chart-dot-color);
+  stroke: var(--color-bg-surface);
   stroke-width: 2;
 }
 
 .chart-label {
   fill: var(--color-text-muted);
   font-size: 11px;
-  font-weight: 600;
 }
 
+/* 环形图 */
 .donut-chart-body {
   display: flex;
   align-items: center;
@@ -380,7 +454,7 @@ const donutLegend = computed(() =>
 
 .donut-center-value {
   fill: var(--color-text-primary);
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 800;
 }
 
@@ -393,7 +467,6 @@ const donutLegend = computed(() =>
 .donut-legend {
   display: grid;
   gap: 10px;
-  flex: 1;
   min-width: 140px;
 }
 
@@ -407,7 +480,7 @@ const donutLegend = computed(() =>
 .donut-legend-dot {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: 3px;
   flex-shrink: 0;
 }
 
@@ -419,26 +492,5 @@ const donutLegend = computed(() =>
 .donut-legend-value {
   color: var(--color-text-primary);
   font-weight: 700;
-}
-
-@media (max-width: 640px) {
-  .welcome-card {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .welcome-right {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .welcome-stat {
-    text-align: left;
-  }
-
-  .donut-chart-body {
-    flex-direction: column;
-    align-items: center;
-  }
 }
 </style>
