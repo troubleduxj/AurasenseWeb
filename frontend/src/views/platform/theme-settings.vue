@@ -467,6 +467,7 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
         </div>
         <div ref="previewContainerRef" class="theme-preview-box">
           <div class="theme-preview-inner">
+            <!-- 1. 品牌区 -->
             <div class="theme-preview-brand">
               <div class="theme-preview-mark">ASW</div>
               <div>
@@ -474,6 +475,19 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
                 <div class="theme-preview-subtitle">Preview</div>
               </div>
             </div>
+
+            <!-- 2. 状态 Banner -->
+            <div class="theme-preview-banner">
+              <div class="theme-preview-banner-copy">
+                <strong>System Notice</strong>
+                <span>This banner demonstrates status color tokens.</span>
+              </div>
+              <div class="theme-preview-banner-actions">
+                <span class="theme-preview-pill">Info</span>
+              </div>
+            </div>
+
+            <!-- 3. 卡片 -->
             <div class="theme-preview-card">
               <div class="theme-preview-card-title">Card Title</div>
               <div class="theme-preview-card-text">
@@ -486,9 +500,75 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
                 <span class="theme-preview-pill theme-preview-pill-danger">Danger</span>
               </div>
             </div>
+
+            <!-- 4. 表单 -->
             <div class="theme-preview-form">
               <div class="theme-preview-input">Input field preview</div>
-              <div class="theme-preview-button">Button Preview</div>
+              <div class="theme-preview-button-bar">
+                <div class="theme-preview-button theme-preview-button-secondary">Cancel</div>
+                <div class="theme-preview-button">Button Preview</div>
+              </div>
+            </div>
+
+            <!-- 5. 数据表格 -->
+            <div class="theme-preview-table-wrap">
+              <table class="theme-preview-table">
+                <thead>
+                  <tr>
+                    <th>Device</th>
+                    <th>Status</th>
+                    <th>Value</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sensor-A1</td>
+                    <td><span class="theme-preview-pill theme-preview-pill-success">Online</span></td>
+                    <td>42.0</td>
+                  </tr>
+                  <tr>
+                    <td>Sensor-B2</td>
+                    <td><span class="theme-preview-pill theme-preview-pill-warning">Warning</span></td>
+                    <td>38.5</td>
+                  </tr>
+                  <tr>
+                    <td>Sensor-C3</td>
+                    <td><span class="theme-preview-pill theme-preview-pill-danger">Offline</span></td>
+                    <td>—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- 6. 模态框 -->
+            <div class="theme-preview-modal">
+              <div class="theme-preview-modal-header">
+                <strong>Modal Title</strong>
+                <span class="theme-preview-modal-close">×</span>
+              </div>
+              <div class="theme-preview-modal-body">
+                This modal demonstrates surface, border and shadow tokens.
+              </div>
+              <div class="theme-preview-modal-footer">
+                <div class="theme-preview-button theme-preview-button-sm theme-preview-button-secondary">Cancel</div>
+                <div class="theme-preview-button theme-preview-button-sm">Confirm</div>
+              </div>
+            </div>
+
+            <!-- 7. Toast 通知 -->
+            <div class="theme-preview-toast-group">
+              <div class="theme-preview-toast theme-preview-toast-success">
+                <span class="theme-preview-toast-dot"></span>
+                <span>Operation completed successfully</span>
+              </div>
+              <div class="theme-preview-toast theme-preview-toast-warning">
+                <span class="theme-preview-toast-dot"></span>
+                <span>Please check device connectivity</span>
+              </div>
+              <div class="theme-preview-toast theme-preview-toast-danger">
+                <span class="theme-preview-toast-dot"></span>
+                <span>Connection timeout</span>
+              </div>
             </div>
           </div>
         </div>
@@ -655,6 +735,11 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
   font-size: 13px;
 }
 
+.theme-preview-button-bar {
+  display: flex;
+  gap: 8px;
+}
+
 .theme-preview-button {
   display: inline-flex;
   align-items: center;
@@ -667,5 +752,177 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
   color: var(--button-primary-text, #ffffff);
   box-shadow: var(--button-primary-shadow, 0 12px 24px rgba(35, 86, 132, 0.22));
   text-align: center;
+}
+
+.theme-preview-button-secondary {
+  background: var(--button-secondary-bg, rgba(47, 108, 174, 0.08));
+  color: var(--button-secondary-text, var(--color-action-primary-strong));
+  border: 1px solid var(--button-secondary-border, rgba(47, 108, 174, 0.18));
+  box-shadow: none;
+}
+
+.theme-preview-button-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+/* ── Banner ── */
+.theme-preview-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--color-border, rgba(22, 44, 66, 0.12));
+  border-radius: 16px;
+  background: var(--color-bg-surface, #ffffff);
+  box-shadow: var(--shadow-soft, 0 10px 30px rgba(10, 32, 52, 0.05));
+}
+
+.theme-preview-banner-copy strong {
+  display: block;
+  color: var(--color-text-primary, #142535);
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.theme-preview-banner-copy span {
+  color: var(--color-text-secondary, #607286);
+  font-size: 13px;
+}
+
+.theme-preview-banner-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* ── Table ── */
+.theme-preview-table-wrap {
+  border: 1px solid var(--color-border, rgba(22, 44, 66, 0.12));
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--color-bg-surface, #ffffff);
+}
+
+.theme-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.theme-preview-table thead th {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.theme-preview-table tbody td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.theme-preview-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.theme-preview-table tbody tr:hover {
+  background: var(--color-bg-surface-alt);
+}
+
+/* ── Modal ── */
+.theme-preview-modal {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--modal-border-radius, 20px);
+  background: var(--color-bg-surface, #ffffff);
+  box-shadow: var(--shadow-panel, 0 18px 50px rgba(10, 32, 52, 0.08));
+}
+
+.theme-preview-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.theme-preview-modal-header strong {
+  color: var(--color-text-primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.theme-preview-modal-close {
+  color: var(--color-text-muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.theme-preview-modal-body {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.theme-preview-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* ── Toast ── */
+.theme-preview-toast-group {
+  display: grid;
+  gap: 8px;
+}
+
+.theme-preview-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-surface);
+}
+
+.theme-preview-toast-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.theme-preview-toast-success {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  border-color: rgba(28, 124, 77, 0.16);
+}
+
+.theme-preview-toast-warning {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+  border-color: rgba(178, 116, 7, 0.14);
+}
+
+.theme-preview-toast-danger {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border-color: rgba(191, 74, 49, 0.12);
 }
 </style>
