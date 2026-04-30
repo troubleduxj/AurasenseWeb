@@ -84,28 +84,28 @@ const welcomeStats = [
 const metricCards = [
   {
     key: "visitCount",
-    title: t("page.home.visitCount", "访问量"),
+    title: t("home.cards.visitCount", "访问量"),
     value: "9,725",
     icon: "carbon:chart-bar",
     gradient: "linear-gradient(135deg, #ec4786 0%, #b955a4 100%)",
   },
   {
     key: "turnover",
-    title: t("page.home.turnover", "成交额"),
+    title: t("home.cards.turnover", "成交额"),
     value: "$1,026",
     icon: "carbon:currency-yen",
     gradient: "linear-gradient(135deg, #865ec0 0%, #5144b4 100%)",
   },
   {
     key: "downloadCount",
-    title: t("page.home.downloadCount", "下载量"),
+    title: t("home.cards.downloadCount", "下载量"),
     value: "970,925",
     icon: "carbon:document-download",
     gradient: "linear-gradient(135deg, #56cdf3 0%, #719de3 100%)",
   },
   {
     key: "dealCount",
-    title: t("page.home.dealCount", "成交量"),
+    title: t("home.cards.dealCount", "成交量"),
     value: "9,527",
     icon: "carbon:registered-trademark",
     gradient: "linear-gradient(135deg, #fcbc25 0%, #f68057 100%)",
@@ -135,7 +135,7 @@ const lineOption = computed(() => ({
     },
   },
   legend: {
-    data: [t("page.home.downloadCount", "下载量"), t("page.home.registerCount", "注册量")],
+    data: [t("home.charts.downloadCount", "下载量"), t("home.charts.registerCount", "注册量")],
     top: 0,
     textStyle: { color: "#64748b" },
   },
@@ -154,7 +154,7 @@ const lineOption = computed(() => ({
   },
   series: [
     {
-      name: t("page.home.downloadCount", "下载量"),
+      name: t("home.charts.downloadCount", "下载量"),
       type: "line",
       smooth: true,
       stack: "Total",
@@ -176,7 +176,7 @@ const lineOption = computed(() => ({
       data: downloadValues,
     },
     {
-      name: t("page.home.registerCount", "注册量"),
+      name: t("home.charts.registerCount", "注册量"),
       type: "line",
       smooth: true,
       stack: "Total",
@@ -226,10 +226,10 @@ const pieOption = computed(() => ({
       labelLine: { show: false },
       color: ["#5da8ff", "#8e9dff", "#fedc69", "#26deca"],
       data: [
-        { value: 1048, name: "搜索引擎" },
-        { value: 735, name: "直接访问" },
-        { value: 580, name: "邮件营销" },
-        { value: 484, name: "联盟广告" },
+        { value: 1048, name: t("home.pie.searchEngine", "搜索引擎") },
+        { value: 735, name: t("home.pie.directAccess", "直接访问") },
+        { value: 580, name: t("home.pie.emailMarketing", "邮件营销") },
+        { value: 484, name: t("home.pie.affiliateAd", "联盟广告") },
       ],
     },
   ],
@@ -347,6 +347,12 @@ const pieOption = computed(() => ({
   font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
+  color: #ffffff;
+}
+
+.metric-body > svg,
+.metric-body :deep(svg) {
+  color: #ffffff;
 }
 
 /* 图表区域 */

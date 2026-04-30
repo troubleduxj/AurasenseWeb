@@ -921,6 +921,9 @@
 
 /* ── Tab Bar ── */
 .tab-bar {
+  position: sticky;
+  top: var(--layout-topbar-height, 56px);
+  z-index: 25;
   display: flex;
   align-items: center;
   gap: 0;

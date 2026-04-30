@@ -222,12 +222,26 @@ const zhCN = {
       moduleDistribution: "模块分布",
       moduleDistributionDescription: "系统各功能模块占比",
       total: "总计",
+      downloadCount: "下载量",
+      registerCount: "注册量",
     },
     modules: {
       system: "系统管理",
       monitor: "监控中心",
       platform: "平台服务",
       plugin: "插件扩展",
+    },
+    cards: {
+      visitCount: "访问量",
+      turnover: "成交额",
+      downloadCount: "下载量",
+      dealCount: "成交量",
+    },
+    pie: {
+      searchEngine: "搜索引擎",
+      directAccess: "直接访问",
+      emailMarketing: "邮件营销",
+      affiliateAd: "联盟广告",
     },
   },
   system: {

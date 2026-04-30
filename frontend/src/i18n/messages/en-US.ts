@@ -226,12 +226,26 @@ const enUS = {
       moduleDistribution: "Module Distribution",
       moduleDistributionDescription: "System functional module breakdown",
       total: "Total",
+      downloadCount: "Downloads",
+      registerCount: "Registrations",
     },
     modules: {
       system: "System Management",
       monitor: "Monitoring Center",
       platform: "Platform Services",
       plugin: "Plugin Extensions",
+    },
+    cards: {
+      visitCount: "Visits",
+      turnover: "Turnover",
+      downloadCount: "Downloads",
+      dealCount: "Deals",
+    },
+    pie: {
+      searchEngine: "Search Engine",
+      directAccess: "Direct Access",
+      emailMarketing: "Email Marketing",
+      affiliateAd: "Affiliate Ads",
     },
   },
   system: {
