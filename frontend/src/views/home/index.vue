@@ -1,82 +1,45 @@
 <template>
-  <section class="module-stack home-dashboard">
+  <section class="home-dashboard">
     <!-- 欢迎卡片 -->
-    <div class="page-card welcome-card">
+    <div class="home-card welcome-card">
       <div class="welcome-left">
         <BaseAvatar :seed="displayName" :size="56" fallback="initials" />
         <div class="welcome-text">
-          <h2 class="welcome-greeting">{{ greeting }}，{{ displayName }}，今天又是充满活力的一天！</h2>
+          <h2 class="welcome-greeting">{{ greeting }}，{{ displayName }}</h2>
           <p class="welcome-subtitle">{{ t('home.welcome.subtitle') }}</p>
         </div>
       </div>
       <div class="welcome-right">
-        <div class="welcome-stat">
-          <span class="welcome-stat-label">{{ t('home.stats.users') }}</span>
-          <span class="welcome-stat-value">{{ userCount }}</span>
-        </div>
-        <div class="welcome-stat">
-          <span class="welcome-stat-label">{{ t('home.stats.roles') }}</span>
-          <span class="welcome-stat-value">{{ roleCount }}</span>
-        </div>
-        <div class="welcome-stat">
-          <span class="welcome-stat-label">{{ t('home.stats.menus') }}</span>
-          <span class="welcome-stat-value">{{ menuCount }}</span>
+        <div v-for="stat in welcomeStats" :key="stat.label" class="welcome-stat">
+          <span class="welcome-stat-value">{{ stat.value }}</span>
+          <span class="welcome-stat-label">{{ stat.label }}</span>
         </div>
       </div>
     </div>
 
     <!-- 彩色指标卡片 -->
     <div class="metric-grid">
-      <article class="metric-card metric-card-pink">
-        <div class="metric-icon-wrap">
-          <Icon icon="carbon:chart-bar" width="24" height="24" />
-        </div>
-        <div class="metric-info">
-          <span class="metric-label">访问量</span>
-          <strong class="metric-value">9,725</strong>
-        </div>
-      </article>
-      <article class="metric-card metric-card-purple">
-        <div class="metric-icon-wrap">
-          <Icon icon="carbon:currency-yen" width="24" height="24" />
-        </div>
-        <div class="metric-info">
-          <span class="metric-label">成交额</span>
-          <strong class="metric-value">$1,026</strong>
-        </div>
-      </article>
-      <article class="metric-card metric-card-blue">
-        <div class="metric-icon-wrap">
-          <Icon icon="carbon:document-download" width="24" height="24" />
-        </div>
-        <div class="metric-info">
-          <span class="metric-label">下载量</span>
-          <strong class="metric-value">970,925</strong>
-        </div>
-      </article>
-      <article class="metric-card metric-card-orange">
-        <div class="metric-icon-wrap">
-          <Icon icon="carbon:registered-trademark" width="24" height="24" />
-        </div>
-        <div class="metric-info">
-          <span class="metric-label">成交量</span>
-          <strong class="metric-value">9,527</strong>
+      <article
+        v-for="card in metricCards"
+        :key="card.key"
+        class="metric-card"
+        :style="{ background: card.gradient }"
+      >
+        <div class="metric-title">{{ card.title }}</div>
+        <div class="metric-body">
+          <Icon :icon="card.icon" width="28" height="28" />
+          <span class="metric-value">{{ card.value }}</span>
         </div>
       </article>
     </div>
 
     <!-- 图表区域 -->
-    <div class="content-grid">
-      <section class="page-card chart-card">
-        <div class="chart-body">
-          <v-chart class="trend-chart" :option="lineOption" autoresize />
-        </div>
+    <div class="chart-grid">
+      <section class="home-card chart-card">
+        <v-chart class="trend-chart" :option="lineOption" autoresize />
       </section>
-
-      <section class="page-card chart-card">
-        <div class="chart-body">
-          <v-chart class="donut-chart-echarts" :option="pieOption" autoresize />
-        </div>
+      <section class="home-card chart-card">
+        <v-chart class="donut-chart-echarts" :option="pieOption" autoresize />
       </section>
     </div>
   </section>
@@ -112,10 +75,42 @@ const greeting = computed(() => {
   return t("home.greeting.evening");
 });
 
-// 通用框架级模拟数据
-const userCount = 12;
-const roleCount = 5;
-const menuCount = 28;
+const welcomeStats = [
+  { label: t("home.stats.users"), value: 12 },
+  { label: t("home.stats.roles"), value: 5 },
+  { label: t("home.stats.menus"), value: 28 },
+];
+
+const metricCards = [
+  {
+    key: "visitCount",
+    title: t("page.home.visitCount", "访问量"),
+    value: "9,725",
+    icon: "carbon:chart-bar",
+    gradient: "linear-gradient(135deg, #ec4786 0%, #b955a4 100%)",
+  },
+  {
+    key: "turnover",
+    title: t("page.home.turnover", "成交额"),
+    value: "$1,026",
+    icon: "carbon:currency-yen",
+    gradient: "linear-gradient(135deg, #865ec0 0%, #5144b4 100%)",
+  },
+  {
+    key: "downloadCount",
+    title: t("page.home.downloadCount", "下载量"),
+    value: "970,925",
+    icon: "carbon:document-download",
+    gradient: "linear-gradient(135deg, #56cdf3 0%, #719de3 100%)",
+  },
+  {
+    key: "dealCount",
+    title: t("page.home.dealCount", "成交量"),
+    value: "9,527",
+    icon: "carbon:registered-trademark",
+    gradient: "linear-gradient(135deg, #fcbc25 0%, #f68057 100%)",
+  },
+];
 
 // 近7天日期标签
 const trendLabels = computed(() => {
@@ -132,15 +127,22 @@ const downloadValues = [4500, 6200, 5800, 7200, 4900, 6300, 7100];
 const registerValues = [6800, 8200, 9300, 8600, 7200, 7800, 8500];
 
 const lineOption = computed(() => ({
-  grid: { top: 40, right: 20, bottom: 24, left: 50 },
-  tooltip: { trigger: "axis" },
+  tooltip: {
+    trigger: "axis",
+    axisPointer: {
+      type: "cross",
+      label: { backgroundColor: "#6a7985" },
+    },
+  },
   legend: {
-    data: ["下载量", "注册量"],
+    data: [t("page.home.downloadCount", "下载量"), t("page.home.registerCount", "注册量")],
     top: 0,
     textStyle: { color: "#64748b" },
   },
+  grid: { top: 40, right: 20, bottom: 24, left: 50 },
   xAxis: {
     type: "category",
+    boundaryGap: false,
     data: trendLabels.value,
     axisLine: { lineStyle: { color: "#e2e8f0" } },
     axisLabel: { color: "#94a3b8" },
@@ -152,76 +154,82 @@ const lineOption = computed(() => ({
   },
   series: [
     {
-      name: "下载量",
+      name: t("page.home.downloadCount", "下载量"),
       type: "line",
-      data: downloadValues,
       smooth: true,
+      stack: "Total",
       symbol: "circle",
       symbolSize: 6,
-      lineStyle: { color: "#818cf8", width: 2 },
-      itemStyle: { color: "#818cf8" },
+      lineStyle: { color: "#8e9dff", width: 2 },
+      itemStyle: { color: "#8e9dff" },
       areaStyle: {
         color: {
           type: "linear",
           x: 0, y: 0, x2: 0, y2: 1,
           colorStops: [
-            { offset: 0, color: "rgba(129, 140, 248, 0.35)" },
-            { offset: 1, color: "rgba(129, 140, 248, 0.02)" },
+            { offset: 0.25, color: "#8e9dff" },
+            { offset: 1, color: "#fff" },
           ],
         },
       },
+      emphasis: { focus: "series" },
+      data: downloadValues,
     },
     {
-      name: "注册量",
+      name: t("page.home.registerCount", "注册量"),
       type: "line",
-      data: registerValues,
       smooth: true,
+      stack: "Total",
       symbol: "circle",
       symbolSize: 6,
-      lineStyle: { color: "#2dd4bf", width: 2 },
-      itemStyle: { color: "#2dd4bf" },
+      lineStyle: { color: "#26deca", width: 2 },
+      itemStyle: { color: "#26deca" },
       areaStyle: {
         color: {
           type: "linear",
           x: 0, y: 0, x2: 0, y2: 1,
           colorStops: [
-            { offset: 0, color: "rgba(45, 212, 191, 0.35)" },
-            { offset: 1, color: "rgba(45, 212, 191, 0.02)" },
+            { offset: 0.25, color: "#26deca" },
+            { offset: 1, color: "#fff" },
           ],
         },
       },
+      emphasis: { focus: "series" },
+      data: registerValues,
     },
   ],
 }));
 
 const pieOption = computed(() => ({
   tooltip: { trigger: "item" },
+  legend: {
+    bottom: "1%",
+    left: "center",
+    itemStyle: { borderWidth: 0 },
+    textStyle: { color: "#64748b" },
+  },
   series: [
     {
       type: "pie",
       radius: ["45%", "75%"],
-      center: ["50%", "50%"],
+      center: ["50%", "45%"],
       avoidLabelOverlap: false,
       itemStyle: {
-        borderRadius: 8,
+        borderRadius: 10,
         borderColor: "#fff",
-        borderWidth: 2,
+        borderWidth: 1,
       },
-      label: { show: false },
+      label: { show: false, position: "center" },
       emphasis: {
         label: { show: true, fontSize: 14, fontWeight: "bold" },
-        itemStyle: {
-          shadowBlur: 10,
-          shadowOffsetX: 0,
-          shadowColor: "rgba(0, 0, 0, 0.2)",
-        },
       },
+      labelLine: { show: false },
+      color: ["#5da8ff", "#8e9dff", "#fedc69", "#26deca"],
       data: [
-        { value: 1048, name: "搜索引擎", itemStyle: { color: "#60a5fa" } },
-        { value: 735, name: "直接访问", itemStyle: { color: "#2dd4bf" } },
-        { value: 580, name: "邮件营销", itemStyle: { color: "#fbbf24" } },
-        { value: 484, name: "联盟广告", itemStyle: { color: "#a78bfa" } },
-        { value: 300, name: "视频广告", itemStyle: { color: "#f472b6" } },
+        { value: 1048, name: "搜索引擎" },
+        { value: 735, name: "直接访问" },
+        { value: 580, name: "邮件营销" },
+        { value: 484, name: "联盟广告" },
       ],
     },
   ],
@@ -230,16 +238,25 @@ const pieOption = computed(() => ({
 
 <style scoped>
 .home-dashboard {
-  --chart-grid-color: #e2e8f0;
-  --chart-line-color: #646cff;
-  --chart-dot-color: #646cff;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
+/* Soybean 风格卡片：纯白底、无 border、微圆角、淡阴影 */
+.home-card {
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 20px;
+  box-shadow: 0 1px 2px rgba(0, 21, 41, 0.06);
+}
+
+/* 欢迎卡片 */
 .welcome-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
@@ -257,14 +274,16 @@ const pieOption = computed(() => ({
 .welcome-greeting {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
-  color: var(--color-text-primary);
+  font-weight: 600;
+  color: #1f1f1f;
+  line-height: 1.4;
 }
 
 .welcome-subtitle {
   margin: 0;
-  font-size: 13px;
-  color: var(--color-text-secondary);
+  font-size: 14px;
+  color: #999;
+  line-height: 1.4;
 }
 
 .welcome-right {
@@ -274,79 +293,54 @@ const pieOption = computed(() => ({
 }
 
 .welcome-stat {
-  display: grid;
-  gap: 2px;
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   min-width: 64px;
 }
 
 .welcome-stat-value {
   font-size: 24px;
   font-weight: 700;
-  color: var(--color-text-primary);
+  color: #1f1f1f;
   line-height: 1.2;
 }
 
 .welcome-stat-label {
-  font-size: 12px;
-  color: var(--color-text-muted);
+  font-size: 13px;
+  color: #999;
   font-weight: 500;
 }
 
 /* 彩色指标卡片 */
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
 }
 
 .metric-card {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--radius-md, 14px);
-  color: #fff;
+  flex-direction: column;
+  padding: 16px;
+  border-radius: 6px;
+  color: #ffffff;
   position: relative;
   overflow: hidden;
 }
 
-.metric-card-pink {
-  background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
-}
-
-.metric-card-purple {
-  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
-}
-
-.metric-card-blue {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-}
-
-.metric-card-orange {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-}
-
-.metric-icon-wrap {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(4px);
-  flex-shrink: 0;
-}
-
-.metric-info {
-  display: grid;
-  gap: 4px;
-}
-
-.metric-label {
-  font-size: 13px;
-  opacity: 0.9;
+.metric-title {
+  font-size: 14px;
   font-weight: 500;
+  opacity: 0.92;
+}
+
+.metric-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: 12px;
 }
 
 .metric-value {
@@ -356,18 +350,14 @@ const pieOption = computed(() => ({
 }
 
 /* 图表区域 */
-.content-grid {
+.chart-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: 1.4fr 1fr;
   gap: 16px;
 }
 
 .chart-card {
-  padding: 16px;
-}
-
-.chart-body {
-  min-height: 300px;
+  padding: 16px 20px 20px;
 }
 
 .trend-chart {
@@ -378,5 +368,30 @@ const pieOption = computed(() => ({
 .donut-chart-echarts {
   width: 100%;
   height: 300px;
+}
+
+/* 响应式 */
+@media (max-width: 1024px) {
+  .metric-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .welcome-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .welcome-right {
+    width: 100%;
+    justify-content: space-around;
+    gap: 16px;
+  }
+  .metric-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>
