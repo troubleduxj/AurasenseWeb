@@ -17,9 +17,11 @@
             :aria-label="sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')"
             :title="sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')"
             @click="toggleSidebar"
-          >{{ resolvedLogoText }}</button>
+          >
+            <img src="/aurasense-logo.svg" class="brand-mark-logo" alt="" />
+          </button>
           <div v-show="!sidebarCollapsed" class="brand-copy">
-            <div class="brand-title">{{ resolvedSystemTitle }}</div>
+            <div class="brand-title">AuraSense Web</div>
           </div>
         </div>
       </div>
