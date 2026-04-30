@@ -1,10 +1,11 @@
 /**
- * Fresh – 清新现代主题预设
+ * Fresh – Soybean Admin 风格主题预设
  *
- * 完全对齐 legacy-system/web 的 theme-green 视觉风格：
- * - 主色：翠绿色 #22c55e（success green）
- * - 纯白底色 + 极浅灰卡片，通透干净
- * - 大圆角、柔和阴影，现代感强
+ * 对齐 Soybean Admin 默认主题视觉风格：
+ * - 主色：蓝紫色 #646cff（Soybean 默认主题色）
+ * - 布局背景 #f7fafc + 容器纯白
+ * - 紧凑圆角 6px、淡雅阴影
+ * - 白色 sidebar + 淡紫激活态
  * - 完整映射 legacy 标准 CSS 变量体系
  */
 
@@ -12,176 +13,175 @@ import type { ThemePreset } from "../types";
 
 export const freshPreset: ThemePreset = {
   name: "fresh",
-  baseHue: 142,
-  saturationScale: 0.78,
+  baseHue: 245,
+  saturationScale: 0.72,
   isDark: false,
   overrides: {
     // ═══════════════════════════════════════
     // 1. 语义化颜色 (Semantic Colors)
     // ═══════════════════════════════════════
 
-    // Primary action (legacy green)
-    "--color-action-primary": "#22c55e",
-    "--color-action-primary-strong": "#16a34a",
-    "--color-action-primary-soft": "rgba(34, 197, 94, 0.12)",
-    "--color-action-primary-hover": "#4ade80",
-    "--color-action-primary-pressed": "#15803d",
-    "--color-action-primary-light": "#86efac",
-    "--color-action-primary-lighter": "#bbf7d0",
-    "--color-action-primary-dark": "#166534",
+    // Primary action (Soybean purple-blue)
+    "--color-action-primary": "#646cff",
+    "--color-action-primary-strong": "#4f46e5",
+    "--color-action-primary-soft": "rgba(100, 108, 255, 0.12)",
+    "--color-action-primary-hover": "#818cf8",
+    "--color-action-primary-pressed": "#4338ca",
+    "--color-action-primary-light": "#a5b4fc",
+    "--color-action-primary-lighter": "#c7d2fe",
+    "--color-action-primary-dark": "#3730a3",
 
     // Background
-    "--color-bg-page": "#ffffff",
-    "--color-bg-page-muted": "#f7f7f7",
+    "--color-bg-page": "#f7fafc",
+    "--color-bg-page-muted": "#f0f4f8",
     "--color-bg-surface": "#ffffff",
-    "--color-bg-surface-alt": "#f7f7f7",
-    "--color-bg-surface-inverse": "#14532d",
+    "--color-bg-surface-alt": "#f7fafc",
+    "--color-bg-surface-inverse": "#312e81",
 
     // Text
-    "--color-text-primary": "#252525",
-    "--color-text-secondary": "#595959",
-    "--color-text-muted": "#8e8e8e",
+    "--color-text-primary": "#1f1f1f",
+    "--color-text-secondary": "#4b5563",
+    "--color-text-muted": "#9ca3af",
     "--color-text-inverse": "#ffffff",
-    "--color-text-disabled": "#bfbfbf",
+    "--color-text-disabled": "#d1d5db",
 
     // Border
-    "--color-border-default": "#ebebeb",
-    "--color-border-emphasis": "#d9d9d9",
-    "--color-border-light": "#e8e8e8",
-    "--color-border-dark": "#bfbfbf",
+    "--color-border-default": "#e5e7eb",
+    "--color-border-emphasis": "#d1d5db",
+    "--color-border-light": "#f3f4f6",
+    "--color-border-dark": "#9ca3af",
 
     // Status
-    "--color-action-success": "#22c55e",
-    "--color-action-warning": "#f59e0b",
-    "--color-action-danger": "#ef4444",
+    "--color-action-success": "#52c41a",
+    "--color-action-warning": "#faad14",
+    "--color-action-danger": "#f5222d",
     "--color-action-danger-soft": "#fef2f2",
-    "--color-action-info": "#1890ff",
+    "--color-action-info": "#2080f0",
 
-    "--color-status-success": "#22c55e",
+    "--color-status-success": "#52c41a",
     "--color-status-success-soft": "#f0fdf4",
-    "--color-status-warning": "#f59e0b",
+    "--color-status-warning": "#faad14",
     "--color-status-warning-soft": "#fffbeb",
-    "--color-status-danger": "#ef4444",
+    "--color-status-danger": "#f5222d",
     "--color-status-danger-soft": "#fef2f2",
-    "--color-status-info": "#1890ff",
+    "--color-status-info": "#2080f0",
     "--color-status-info-soft": "#f0f9ff",
 
     // ═══════════════════════════════════════
     // 2. Legacy 标准 CSS 变量映射
     // ═══════════════════════════════════════
 
-    // Primary color system (legacy standardized)
-    "--primary-color": "#22c55e",
-    "--primary-color-hover": "#4ade80",
-    "--primary-color-pressed": "#15803d",
-    "--primary-color-light": "#86efac",
-    "--primary-color-lighter": "#bbf7d0",
-    "--primary-color-dark": "#166534",
+    // Primary color system (Soybean standardized)
+    "--primary-color": "#646cff",
+    "--primary-color-hover": "#818cf8",
+    "--primary-color-pressed": "#4338ca",
+    "--primary-color-light": "#a5b4fc",
+    "--primary-color-lighter": "#c7d2fe",
+    "--primary-color-dark": "#3730a3",
 
-    // Semantic colors (legacy)
+    // Semantic colors (Soybean)
     "--success-color": "#52c41a",
     "--warning-color": "#faad14",
-    "--error-color": "#ff4d4f",
-    "--info-color": "#1890ff",
+    "--error-color": "#f5222d",
+    "--info-color": "#2080f0",
 
     // Neutral – Text
-    "--text-color-primary": "#262626",
-    "--text-color-secondary": "#595959",
-    "--text-color-disabled": "#bfbfbf",
+    "--text-color-primary": "#1f1f1f",
+    "--text-color-secondary": "#4b5563",
+    "--text-color-disabled": "#d1d5db",
     "--text-color-inverse": "#ffffff",
 
     // Neutral – Background
     "--background-color-base": "#ffffff",
-    "--background-color-light": "#fafafa",
-    "--background-color-dark": "#f5f5f5",
+    "--background-color-light": "#f7fafc",
+    "--background-color-dark": "#f0f4f8",
     "--background-color-elevated": "#ffffff",
 
     // Neutral – Border
-    "--border-color-base": "#d9d9d9",
-    "--border-color-light": "#e8e8e8",
-    "--border-color-dark": "#bfbfbf",
+    "--border-color-base": "#e5e7eb",
+    "--border-color-light": "#f3f4f6",
+    "--border-color-dark": "#d1d5db",
 
     // ═══════════════════════════════════════
-    // 3. Layout tokens (清新壳层)
+    // 3. Layout tokens (Soybean 紧凑壳层)
     // ═══════════════════════════════════════
-    "--layout-sidebar-width": "240px",
-    "--layout-sidebar-width-collapsed": "72px",
+    "--layout-sidebar-width": "220px",
+    "--layout-sidebar-width-collapsed": "64px",
     "--layout-sidebar-bg": "#ffffff",
-    "--layout-sidebar-bg-alt": "#f7f7f7",
-    "--layout-sidebar-padding-x": "20px",
-    "--layout-sidebar-padding-y": "20px",
-    "--layout-topbar-height": "64px",
+    "--layout-sidebar-bg-alt": "#f7fafc",
+    "--layout-sidebar-padding-x": "12px",
+    "--layout-sidebar-padding-y": "12px",
+    "--layout-topbar-height": "56px",
     "--layout-topbar-sticky-top": "0",
-    "--layout-topbar-padding-x": "20px",
-    "--layout-topbar-padding-y": "12px",
-    "--layout-topbar-bg":
-      "linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(247, 247, 247, 0.98) 100%)",
-    "--layout-topbar-border": "rgba(148, 163, 184, 0.2)",
-    "--layout-topbar-shadow": "0 4px 12px rgba(15, 23, 42, 0.04)",
-    "--layout-page-padding-x": "28px",
-    "--layout-page-padding-y": "24px",
-    "--layout-section-gap": "20px",
+    "--layout-topbar-padding-x": "16px",
+    "--layout-topbar-padding-y": "8px",
+    "--layout-topbar-bg": "#ffffff",
+    "--layout-topbar-border": "#f0f0f0",
+    "--layout-topbar-shadow": "0 1px 2px rgba(0, 21, 41, 0.08)",
+    "--layout-page-padding-x": "24px",
+    "--layout-page-padding-y": "20px",
+    "--layout-section-gap": "16px",
 
     // ═══════════════════════════════════════
-    // 4. Component tokens (圆润柔和)
+    // 4. Component tokens (紧凑圆角)
     // ═══════════════════════════════════════
-    "--button-radius": "12px",
-    "--button-padding-x": "16px",
-    "--button-padding-y": "10px",
+    "--button-radius": "6px",
+    "--button-padding-x": "14px",
+    "--button-padding-y": "8px",
     "--button-ghost-bg": "#ffffff",
-    "--button-ghost-border": "rgba(148, 163, 184, 0.35)",
-    "--button-ghost-text": "#166534",
-    "--button-primary-bg": "linear-gradient(180deg, #4ade80 0%, #22c55e 100%)",
+    "--button-ghost-border": "#e5e7eb",
+    "--button-ghost-text": "#4f46e5",
+    "--button-primary-bg": "#646cff",
     "--button-primary-text": "#ffffff",
-    "--button-primary-shadow": "0 10px 24px rgba(34, 197, 94, 0.2)",
-    "--button-secondary-bg": "rgba(34, 197, 94, 0.08)",
-    "--button-secondary-border": "rgba(34, 197, 94, 0.18)",
-    "--button-secondary-text": "#166534",
-    "--button-danger-bg": "linear-gradient(180deg, #f87171 0%, #ef4444 100%)",
+    "--button-primary-shadow": "none",
+    "--button-secondary-bg": "rgba(100, 108, 255, 0.08)",
+    "--button-secondary-border": "rgba(100, 108, 255, 0.18)",
+    "--button-secondary-text": "#4f46e5",
+    "--button-danger-bg": "#f5222d",
     "--button-danger-text": "#ffffff",
-    "--button-danger-shadow": "0 10px 24px rgba(239, 68, 68, 0.18)",
+    "--button-danger-shadow": "none",
     "--button-danger-border": "transparent",
     "--input-bg": "#ffffff",
-    "--input-border": "rgba(148, 163, 184, 0.35)",
-    "--input-focus-border": "rgba(34, 197, 94, 0.5)",
-    "--input-focus-ring": "0 0 0 4px rgba(34, 197, 94, 0.08)",
+    "--input-border": "#e5e7eb",
+    "--input-focus-border": "rgba(100, 108, 255, 0.5)",
+    "--input-focus-ring": "0 0 0 3px rgba(100, 108, 255, 0.08)",
 
     // ═══════════════════════════════════════
     // 5. Sidebar tokens (Soybean 风格 – 白色 sidebar + 淡紫激活态)
     // ═══════════════════════════════════════
     "--sidebar-bg": "#ffffff",
-    "--sidebar-foreground": "#252525",
+    "--sidebar-foreground": "#1f1f1f",
     "--sidebar-border": "#f0f0f0",
     "--brand-panel-bg": "transparent",
     "--brand-panel-border": "transparent",
     "--brand-panel-shadow": "none",
-    "--brand-title-color": "#252525",
-    "--brand-subtitle-color": "#8e8e8e",
+    "--brand-title-color": "#1f1f1f",
+    "--brand-subtitle-color": "#9ca3af",
     "--nav-group-bg": "transparent",
     "--nav-group-border": "transparent",
-    "--nav-group-text": "#a1a1aa",
-    "--nav-group-text-muted": "#a1a1aa",
-    "--nav-group-head-bg": "#f8f8f8",
+    "--nav-group-text": "#9ca3af",
+    "--nav-group-text-muted": "#9ca3af",
+    "--nav-group-head-bg": "transparent",
     "--nav-group-head-border": "transparent",
-    "--nav-link-color": "#52525b",
+    "--nav-link-color": "#4b5563",
     "--nav-link-border": "transparent",
-    "--nav-link-hover-bg": "rgba(99, 102, 241, 0.04)",
+    "--nav-link-hover-bg": "rgba(100, 108, 255, 0.04)",
     "--nav-link-hover-border": "transparent",
-    "--nav-link-active-bg": "rgba(99, 102, 241, 0.06)",
-    "--nav-link-active-border": "rgba(99, 102, 241, 0.15)",
+    "--nav-link-active-bg": "rgba(100, 108, 255, 0.08)",
+    "--nav-link-active-border": "rgba(100, 108, 255, 0.2)",
     "--nav-link-active-shadow": "none",
     "--nav-link-icon-bg": "transparent",
-    "--nav-link-icon-stroke": "#71717a",
-    "--nav-link-active-icon-bg": "rgba(99, 102, 241, 0.1)",
+    "--nav-link-icon-stroke": "#6b7280",
+    "--nav-link-active-icon-bg": "rgba(100, 108, 255, 0.12)",
     "--nav-link-active-icon-stroke": "#6366f1",
-    "--nav-count-bg": "rgba(0, 0, 0, 0.06)",
-    "--nav-count-color": "#71717a",
-    "--nav-arrow-color": "#a1a1aa",
-    "--topbar-breadcrumb-hover-bg": "rgba(99, 102, 241, 0.08)",
-    "--topbar-hover-accent-border": "rgba(99, 102, 241, 0.3)",
-    "--topbar-hover-accent-shadow": "0 4px 12px rgba(99, 102, 241, 0.1)",
-    "--topbar-action-danger-hover-border": "rgba(191, 74, 49, 0.18)",
-    "--topbar-action-danger-hover-bg": "rgba(191, 74, 49, 0.08)",
+    "--nav-count-bg": "rgba(0, 0, 0, 0.04)",
+    "--nav-count-color": "#6b7280",
+    "--nav-arrow-color": "#9ca3af",
+    "--topbar-breadcrumb-hover-bg": "rgba(100, 108, 255, 0.06)",
+    "--topbar-hover-accent-border": "rgba(100, 108, 255, 0.3)",
+    "--topbar-hover-accent-shadow": "none",
+    "--topbar-action-danger-hover-border": "rgba(245, 34, 45, 0.18)",
+    "--topbar-action-danger-hover-bg": "rgba(245, 34, 45, 0.06)",
     "--topbar-action-danger-hover-color": "#dc2626",
 
     // Breadcrumb tokens
@@ -192,52 +192,52 @@ export const freshPreset: ThemePreset = {
     // ═══════════════════════════════════════
     // 6. Derived gradient tokens
     // ═══════════════════════════════════════
-    "--brand-gradient-start": "#4ade80",
-    "--brand-gradient-end": "#16a34a",
+    "--brand-gradient-start": "#818cf8",
+    "--brand-gradient-end": "#4f46e5",
     "--color-on-brand": "#ffffff",
-    "--bg-gradient-accent-start": "#f0fdf4",
-    "--bg-gradient-accent-end": "#bbf7d0",
+    "--bg-gradient-accent-start": "#eef2ff",
+    "--bg-gradient-accent-end": "#c7d2fe",
     "--bg-gradient-warning-start": "#fffbeb",
     "--bg-gradient-warning-end": "#fef3c7",
     "--bg-gradient-alert-start": "#fef2f2",
     "--bg-gradient-alert-end": "#ffffff",
-    "--state-gradient-success-start": "#22c55e",
-    "--state-gradient-success-end": "#4ade80",
-    "--state-gradient-warning-start": "#f59e0b",
-    "--state-gradient-warning-end": "#fbbf24",
-    "--state-gradient-muted-start": "#94a3b8",
-    "--state-gradient-muted-end": "#cbd5e1",
-    "--state-gradient-info-start": "#1890ff",
-    "--state-gradient-info-end": "#38bdf8",
-    "--state-gradient-danger-start": "#ef4444",
-    "--state-gradient-danger-end": "#f87171",
-    "--color-danger-strong": "#dc2626",
+    "--state-gradient-success-start": "#52c41a",
+    "--state-gradient-success-end": "#73d13d",
+    "--state-gradient-warning-start": "#faad14",
+    "--state-gradient-warning-end": "#ffc53d",
+    "--state-gradient-muted-start": "#9ca3af",
+    "--state-gradient-muted-end": "#d1d5db",
+    "--state-gradient-info-start": "#2080f0",
+    "--state-gradient-info-end": "#4096ff",
+    "--state-gradient-danger-start": "#f5222d",
+    "--state-gradient-danger-end": "#ff4d4f",
+    "--color-danger-strong": "#cf1322",
 
     // ═══════════════════════════════════════
-    // 6. Radius overrides (更大圆角)
+    // 6. Radius overrides (紧凑圆角)
     // ═══════════════════════════════════════
-    "--radius-xl": "24px",
-    "--radius-lg": "18px",
-    "--radius-md": "14px",
-    "--radius-sm": "10px",
+    "--radius-xl": "16px",
+    "--radius-lg": "12px",
+    "--radius-md": "8px",
+    "--radius-sm": "6px",
     "--border-radius-none": "0",
     "--border-radius-sm": "2px",
     "--border-radius-base": "4px",
     "--border-radius-md": "6px",
     "--border-radius-lg": "8px",
-    "--border-radius-xl": "12px",
+    "--border-radius-xl": "10px",
     "--border-radius-full": "9999px",
 
     // ═══════════════════════════════════════
-    // 7. Shadow overrides (柔和阴影)
+    // 7. Shadow overrides (淡雅阴影)
     // ═══════════════════════════════════════
-    "--shadow-panel": "0 12px 40px rgba(15, 23, 42, 0.06)",
-    "--shadow-soft": "0 6px 20px rgba(15, 23, 42, 0.04)",
-    "--shadow-sm": "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
-    "--shadow-base": "0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)",
-    "--shadow-md": "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-    "--shadow-lg": "0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
-    "--shadow-xl": "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
+    "--shadow-panel": "0 4px 12px rgba(0, 21, 41, 0.08)",
+    "--shadow-soft": "0 2px 8px rgba(0, 21, 41, 0.05)",
+    "--shadow-sm": "0 1px 2px rgba(0, 0, 0, 0.05)",
+    "--shadow-base": "0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06)",
+    "--shadow-md": "0 4px 6px rgba(0, 0, 0, 0.07)",
+    "--shadow-lg": "0 10px 15px rgba(0, 0, 0, 0.05)",
+    "--shadow-xl": "0 20px 25px rgba(0, 0, 0, 0.04)",
 
     // ═══════════════════════════════════════
     // 8. Spacing system (legacy)

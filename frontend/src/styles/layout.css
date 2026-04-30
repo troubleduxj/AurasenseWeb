@@ -606,23 +606,25 @@
 
 /* ── Fresh theme overrides (Soybean 风格) ── */
 
-/* Sidebar: 扁平白色风格 */
+/* Sidebar: 扁平白色紧凑风格 */
 :root[data-theme="fresh"] .shell-sidebar {
   gap: 0;
-  padding: 12px 8px;
+  padding: 8px 6px;
   border-right-color: var(--sidebar-border, #f0f0f0);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 :root[data-theme="fresh"] .sidebar-hero {
   gap: 0;
-  padding-bottom: 12px;
-  margin-bottom: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
   border-bottom: 1px solid var(--sidebar-border, #f0f0f0);
 }
 
 :root[data-theme="fresh"] .brand-panel {
-  grid-template-columns: 40px 1fr;
-  gap: 10px;
+  grid-template-columns: 32px 1fr;
+  gap: 8px;
   padding: 0;
   border: none;
   border-radius: 0;
@@ -631,14 +633,14 @@
 }
 
 :root[data-theme="fresh"] .brand-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  font-size: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 14px;
 }
 
 :root[data-theme="fresh"] .nav-group {
-  gap: 2px;
+  gap: 0;
   padding: 0;
   border: none;
   border-radius: 0;
@@ -648,24 +650,24 @@
 
 :root[data-theme="fresh"] .nav-group-head {
   display: grid;
-  grid-template-columns: 32px 1fr auto;
-  gap: 10px;
+  grid-template-columns: 28px 1fr auto;
+  gap: 8px;
   align-items: center;
-  padding: 10px 10px;
-  border-radius: 8px;
-  margin-bottom: 2px;
-  font-size: 14px;
+  padding: 8px 8px;
+  border-radius: 6px;
+  margin-bottom: 0;
+  font-size: 13px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
-  color: var(--nav-link-color, #52525b);
+  color: var(--nav-link-color, #4b5563);
   background: transparent;
   border: 1px solid transparent;
   cursor: pointer;
 }
 
 :root[data-theme="fresh"] .nav-group-head:hover {
-  background: var(--nav-link-hover-bg, rgba(99, 102, 241, 0.04));
+  background: var(--nav-link-hover-bg, rgba(100, 108, 255, 0.04));
 }
 
 :root[data-theme="fresh"] .nav-group-head .nav-caption,
@@ -678,15 +680,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  min-height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
 }
 
 :root[data-theme="fresh"] .nav-group-head-icon svg {
   width: 16px;
   height: 16px;
-  stroke: var(--nav-link-icon-stroke, #71717a);
+  stroke: var(--nav-link-icon-stroke, #6b7280);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -694,8 +696,8 @@
 }
 
 :root[data-theme="fresh"] .nav-group-head-title {
-  color: var(--nav-link-color, #52525b);
-  font-size: 14px;
+  color: var(--nav-link-color, #4b5563);
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
 }
@@ -709,16 +711,16 @@
 }
 
 :root[data-theme="fresh"] .nav-list {
-  gap: 2px;
-  padding-left: 18px;
+  gap: 0;
+  padding-left: 16px;
 }
 
 :root[data-theme="fresh"] .nav-link {
-  grid-template-columns: 32px 1fr;
-  gap: 10px;
-  min-height: 40px;
-  padding: 8px 10px;
-  border-radius: 8px;
+  grid-template-columns: 28px 1fr;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 6px;
   border: 1px solid transparent;
 }
 
@@ -727,13 +729,13 @@
 }
 
 :root[data-theme="fresh"] .nav-link.router-link-active {
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 :root[data-theme="fresh"] .nav-link-icon {
-  width: 32px;
-  min-height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
 }
 
 :root[data-theme="fresh"] .nav-link-icon svg {
@@ -742,19 +744,21 @@
 }
 
 :root[data-theme="fresh"] .nav-link-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 
 :root[data-theme="fresh"] .nav-toggle-arrow {
-  font-size: 12px;
+  font-size: 11px;
 }
 
-/* Header: 更紧凑的 Soybean 风格 */
+/* Header: Soybean 紧凑风格 */
 :root[data-theme="fresh"] .workspace-topbar {
   min-height: 56px;
-  padding: 8px 20px;
-  gap: 16px;
+  padding: 8px 16px;
+  gap: 14px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 :root[data-theme="fresh"] .topbar-breadcrumb-link {
@@ -772,7 +776,7 @@
   background: transparent;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 :root[data-theme="fresh"] .topbar-sidebar-toggle:hover {
@@ -784,7 +788,7 @@
   background: transparent;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 :root[data-theme="fresh"] .theme-toggle-button:hover {
@@ -796,7 +800,7 @@
 :root[data-theme="fresh"] .locale-switch-trigger {
   border: none;
   background: transparent;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 :root[data-theme="fresh"] .locale-switch-trigger:hover,
@@ -817,17 +821,17 @@
 }
 
 :root[data-theme="fresh"] .topbar-pill-row {
-  gap: 4px;
+  gap: 2px;
 }
 
 :root[data-theme="fresh"] .topbar-user-badge {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 /* Collapsed sidebar in fresh */
 :root[data-theme="fresh"] .shell-sidebar-collapsed .shell-sidebar {
-  padding: 16px 8px;
+  padding: 12px 6px;
 }
 
 :root[data-theme="fresh"] .shell-sidebar-collapsed .brand-panel {
@@ -836,5 +840,5 @@
 }
 
 :root[data-theme="fresh"] .shell-sidebar-collapsed .nav-link {
-  padding: 8px;
+  padding: 6px;
 }
