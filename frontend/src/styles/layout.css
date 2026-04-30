@@ -1065,3 +1065,34 @@
 :root[data-theme="fresh"] .tab-bar-action:hover {
   background: #f1f5f9;
 }
+
+/* ── Footer ── */
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 16px;
+  border-top: 1px solid var(--color-border-default, #e2e8f0);
+  background: var(--color-bg-surface, #ffffff);
+  color: var(--color-text-muted, #94a3b8);
+  font-size: 13px;
+}
+
+:root[data-theme="fresh"] .app-footer {
+  background: #ffffff;
+  border-top-color: #f0f0f0;
+  color: #94a3b8;
+}
+
+/* ── Content area background ── */
+.content {
+  flex: 1;
+  padding: 16px;
+  overflow: auto;
+  background: var(--color-bg-page, #f7fafc);
+}
+
+:root[data-theme="fresh"] .content {
+  background: #f7fafc;
+}

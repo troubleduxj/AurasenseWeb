@@ -359,6 +359,9 @@
         </BaseBanner>
         <router-view />
       </main>
+      <footer class="app-footer">
+        <span>Copyright MIT © 2024 AuraSense Web</span>
+      </footer>
     </div>
   </div>
 </template>
