@@ -33,16 +33,37 @@
             :aria-expanded="String(isSectionExpanded(section.key))"
             @click="toggleSection(section.key)"
           >
-            <div>
-              <div class="nav-caption">{{ section.title }}</div>
-              <p class="nav-caption-note">{{ section.description }}</p>
-            </div>
-            <div class="nav-group-toggle-meta">
-              <span class="nav-count">{{ section.items.length }}</span>
-              <span class="nav-toggle-arrow" :class="{ 'nav-toggle-arrow-expanded': isSectionExpanded(section.key) }">
-                &rsaquo;
-              </span>
-            </div>
+            <span v-if="navigationSettings.show_item_icon" class="nav-group-head-icon" aria-hidden="true">
+              <svg v-if="resolveNavIcon(section.items[0]) === 'dashboard'" viewBox="0 0 16 16" fill="none">
+                <path d="M2.5 8.25L8 3L13.5 8.25" /><path d="M4 7.25V13H12V7.25" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'layers'" viewBox="0 0 16 16" fill="none">
+                <path d="M8 2.5L13 5.25L8 8L3 5.25L8 2.5Z" /><path d="M13 8.25L8 11L3 8.25" /><path d="M13 11L8 13.5L3 11" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'menu'" viewBox="0 0 16 16" fill="none">
+                <path d="M3 4.5H13" /><path d="M3 8H13" /><path d="M3 11.5H13" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'book'" viewBox="0 0 16 16" fill="none">
+                <path d="M4 3.25H11.5C12.33 3.25 13 3.92 13 4.75V12.75H5.25C4.56 12.75 4 12.19 4 11.5V3.25Z" /><path d="M4 11.5C4 10.81 4.56 10.25 5.25 10.25H13" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'settings'" viewBox="0 0 16 16" fill="none">
+                <path d="M8 5.5A2.5 2.5 0 1 0 8 10.5A2.5 2.5 0 0 0 8 5.5Z" /><path d="M8 2.5V4" /><path d="M8 12V13.5" /><path d="M13.5 8H12" /><path d="M4 8H2.5" /><path d="M11.89 4.11L10.83 5.17" /><path d="M5.17 10.83L4.11 11.89" /><path d="M11.89 11.89L10.83 10.83" /><path d="M5.17 5.17L4.11 4.11" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'plugin'" viewBox="0 0 16 16" fill="none">
+                <path d="M6.5 2.75V5.25" /><path d="M9.5 2.75V5.25" /><path d="M5.25 5.25H10.75C11.72 5.25 12.5 6.03 12.5 7V8.5H10.5V10.5H12.5V12C12.5 12.97 11.72 13.75 10.75 13.75H5.25C4.28 13.75 3.5 12.97 3.5 12V10.5H5.5V8.5H3.5V7C3.5 6.03 4.28 5.25 5.25 5.25Z" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'users'" viewBox="0 0 16 16" fill="none">
+                <path d="M6 7.25A2.25 2.25 0 1 0 6 2.75A2.25 2.25 0 0 0 6 7.25Z" /><path d="M2.75 12.75C2.75 10.96 4.21 9.5 6 9.5C7.79 9.5 9.25 10.96 9.25 12.75" /><path d="M10.5 7.75A1.75 1.75 0 1 0 10.5 4.25A1.75 1.75 0 0 0 10.5 7.75Z" /><path d="M9.75 9.9C11.14 10.11 12.25 11.29 12.25 12.75" />
+              </svg>
+              <svg v-else-if="resolveNavIcon(section.items[0]) === 'chart'" viewBox="0 0 16 16" fill="none">
+                <path d="M2.5 13.5H13.5" /><path d="M4.5 12V8.5" /><path d="M8 12V5" /><path d="M11.5 12V7" />
+              </svg>
+              <svg v-else viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2" /></svg>
+            </span>
+            <span class="nav-group-head-title">{{ section.title }}</span>
+            <span class="nav-toggle-arrow" :class="{ 'nav-toggle-arrow-expanded': isSectionExpanded(section.key) }">
+              &rsaquo;
+            </span>
           </button>
 
           <nav v-show="sidebarCollapsed || !showGroupedNavigation || isSectionExpanded(section.key)" class="nav-list">
