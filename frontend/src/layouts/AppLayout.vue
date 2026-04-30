@@ -318,7 +318,7 @@
 
       <!-- 标签页导航 -->
       <nav class="tab-bar" aria-label="页面标签">
-        <div class="tab-bar-scroll">
+        <div ref="tabScrollRef" class="tab-bar-scroll">
           <RouterLink
             v-for="tab in tabs"
             :key="tab.path"
@@ -367,7 +367,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
@@ -460,6 +460,25 @@ interface TabItem {
 }
 
 const tabs = ref<TabItem[]>([]);
+const tabScrollRef = ref<HTMLElement | null>(null);
+
+async function scrollToActiveTab() {
+  await nextTick();
+  if (!tabScrollRef.value) return;
+  const activeEl = tabScrollRef.value.querySelector<HTMLElement>(".tab-bar-item-active");
+  if (!activeEl) return;
+  const container = tabScrollRef.value;
+  const cw = container.clientWidth;
+  const sl = container.scrollLeft;
+  const elLeft = activeEl.offsetLeft;
+  const elW = activeEl.offsetWidth;
+  const pad = 8;
+  if (elLeft < sl + pad) {
+    container.scrollTo({ left: Math.max(0, elLeft - pad), behavior: "smooth" });
+  } else if (elLeft + elW > sl + cw - pad) {
+    container.scrollTo({ left: elLeft + elW - cw + pad, behavior: "smooth" });
+  }
+}
 
 function loadTabs() {
   try {
@@ -1003,8 +1022,9 @@ watch(
 
 watch(
   () => route.path,
-  (currentPath) => {
+  async (currentPath) => {
     ensureTab(currentPath, pageTitle.value, resolveRouteIcon(currentPath));
+    await scrollToActiveTab();
   },
 );
 </script>
