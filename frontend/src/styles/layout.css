@@ -695,11 +695,11 @@
   padding: 8px 10px;
   border-radius: 6px;
   margin-bottom: 0;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
-  color: #64748b;
+  color: #334155;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -735,8 +735,8 @@
 }
 
 :root[data-theme="fresh"] .nav-group-head-title {
-  color: var(--nav-link-color, #4b5563);
-  font-size: 13px;
+  color: #334155;
+  font-size: 14px;
   font-weight: 500;
   text-align: left;
 }
@@ -761,7 +761,7 @@
   padding: 6px 10px;
   border-radius: 6px;
   border: none;
-  color: #64748b;
+  color: #334155;
 }
 
 :root[data-theme="fresh"] .nav-link:hover {
@@ -785,9 +785,13 @@
 }
 
 :root[data-theme="fresh"] .nav-link-icon {
-  width: 28px;
-  min-height: 28px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-height: auto;
+  border-radius: 0;
+  background: transparent;
 }
 
 :root[data-theme="fresh"] .nav-link-icon svg {
@@ -797,9 +801,9 @@
 }
 
 :root[data-theme="fresh"] .nav-link-title {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
-  color: #64748b;
+  color: #334155;
 }
 
 :root[data-theme="fresh"] .nav-link.router-link-active .nav-link-title {
