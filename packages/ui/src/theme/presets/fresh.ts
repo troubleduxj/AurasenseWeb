@@ -104,8 +104,8 @@ export const freshPreset: ThemePreset = {
     // ═══════════════════════════════════════
     // 3. Layout tokens (清新壳层)
     // ═══════════════════════════════════════
-    "--layout-sidebar-width": "200px",
-    "--layout-sidebar-width-collapsed": "64px",
+    "--layout-sidebar-width": "240px",
+    "--layout-sidebar-width-collapsed": "72px",
     "--layout-sidebar-bg": "#ffffff",
     "--layout-sidebar-bg-alt": "#f7f7f7",
     "--layout-sidebar-padding-x": "20px",
