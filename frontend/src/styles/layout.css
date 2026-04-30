@@ -589,7 +589,7 @@
 /* Sidebar: 扁平白色风格 */
 :root[data-theme="fresh"] .shell-sidebar {
   gap: 0;
-  padding: 16px 12px;
+  padding: 12px 8px;
   border-right-color: var(--sidebar-border, #f0f0f0);
 }
 
@@ -690,7 +690,7 @@
 
 :root[data-theme="fresh"] .nav-list {
   gap: 2px;
-  padding-left: 28px;
+  padding-left: 18px;
 }
 
 :root[data-theme="fresh"] .nav-link {
