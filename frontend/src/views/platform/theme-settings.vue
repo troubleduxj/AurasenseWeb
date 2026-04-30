@@ -265,6 +265,40 @@ function hueToHex(hue: number): string {
 }
 
 const thumbColor = computed(() => hueToHex(editingHue.value));
+
+const PRESET_ORDER = ["industrial-blue", "dark", "contrast", "fresh"] as const;
+
+interface PresetPreviewInfo {
+  name: string;
+  label: string;
+  primary: string;
+  bgPage: string;
+  bgSurface: string;
+  textPrimary: string;
+  isDark: boolean;
+}
+
+const presetPreviews = computed<PresetPreviewInfo[]>(() => {
+  return PRESET_ORDER.map((name) => {
+    const preset = getPreset(name);
+    const tokens = preset ? generateTokens(preset) : {};
+    const isDarkPreset = preset?.isDark ?? false;
+    return {
+      name,
+      label: t(`platform.theme.preset.${name}`),
+      primary: tokens["--color-action-primary"] || (isDarkPreset ? "#60a5fa" : "#2f6cae"),
+      bgPage: tokens["--color-bg-page"] || (isDarkPreset ? "#0f172a" : "#e6edf5"),
+      bgSurface: tokens["--color-bg-surface"] || (isDarkPreset ? "#1e293b" : "#ffffff"),
+      textPrimary: tokens["--color-text-primary"] || (isDarkPreset ? "#f1f5f9" : "#142535"),
+      isDark: isDarkPreset,
+    };
+  });
+});
+
+function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
+  editingPreset.value = presetName;
+  editingMode.value = mode;
+}
 </script>
 
 <template>
@@ -334,49 +368,57 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
     <div class="form-grid" style="gap: 24px;">
       <!-- 左侧：配置面板 -->
       <div class="editor-shell" style="gap: 20px;">
-        <!-- 预设选择 -->
+        <!-- 主题预设卡片（含明暗模式切换） -->
         <section class="schema-form-section" style="padding: 0; border: none;">
           <div class="schema-form-section-header">
             <h3>{{ t("platform.theme.presetLabel") }}</h3>
             <p>{{ t("platform.theme.presetHint") }}</p>
           </div>
-          <div class="module-actions">
-            <button
-              v-for="p in ['industrial-blue', 'dark', 'contrast', 'fresh']"
-              :key="p"
-              class="base-button base-button-sm"
-              :class="{
-                'base-button-primary': editingPreset === p,
-                'base-button-ghost': editingPreset !== p,
-              }"
-              type="button"
-              @click="editingPreset = p"
+          <div class="preset-card-grid">
+            <div
+              v-for="preset in presetPreviews"
+              :key="preset.name"
+              class="preset-card"
+              :class="{ 'preset-card-active': editingPreset === preset.name }"
+              @click="editingPreset = preset.name"
             >
-              {{ t(`platform.theme.preset.${p}`) }}
-            </button>
-          </div>
-        </section>
-
-        <!-- 模式选择 -->
-        <section class="schema-form-section" style="padding: 0; border: none;">
-          <div class="schema-form-section-header">
-            <h3>{{ t("platform.theme.modeLabel") }}</h3>
-            <p>{{ t("platform.theme.modeHint") }}</p>
-          </div>
-          <div class="module-actions">
-            <button
-              v-for="m in ['light', 'dark', 'auto']"
-              :key="m"
-              class="base-button base-button-sm"
-              :class="{
-                'base-button-primary': editingMode === m,
-                'base-button-ghost': editingMode !== m,
-              }"
-              type="button"
-              @click="editingMode = m as 'light' | 'dark' | 'auto'"
-            >
-              {{ t(`platform.theme.mode.${m}`) }}
-            </button>
+              <div
+                class="preset-card-preview"
+                :style="{
+                  background: preset.bgPage,
+                  borderColor: preset.primary,
+                }"
+              >
+                <div class="preset-card-header" :style="{ background: preset.bgSurface }">
+                  <span class="preset-card-dot" :style="{ background: preset.primary }"></span>
+                  <span class="preset-card-line" :style="{ background: preset.primary }"></span>
+                </div>
+                <div class="preset-card-body">
+                  <span class="preset-card-block" :style="{ background: preset.bgSurface }"></span>
+                  <span class="preset-card-block" :style="{ background: preset.bgSurface }"></span>
+                </div>
+                <div class="preset-card-btn" :style="{ background: preset.primary }"></div>
+              </div>
+              <div class="preset-card-footer">
+                <span class="preset-card-name">{{ preset.label }}</span>
+                <div class="preset-card-modes">
+                  <button
+                    class="preset-mode-dot preset-mode-light"
+                    :class="{ 'preset-mode-active': editingPreset === preset.name && editingMode === 'light' }"
+                    type="button"
+                    :title="t('platform.theme.mode.light')"
+                    @click.stop="selectPresetAndMode(preset.name, 'light')"
+                  ></button>
+                  <button
+                    class="preset-mode-dot preset-mode-dark"
+                    :class="{ 'preset-mode-active': editingPreset === preset.name && editingMode === 'dark' }"
+                    type="button"
+                    :title="t('platform.theme.mode.dark')"
+                    @click.stop="selectPresetAndMode(preset.name, 'dark')"
+                  ></button>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -924,5 +966,132 @@ const thumbColor = computed(() => hueToHex(editingHue.value));
   color: var(--color-danger);
   background: var(--color-danger-soft);
   border-color: rgba(191, 74, 49, 0.12);
+}
+
+/* ── Preset Cards ── */
+.preset-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 16px;
+}
+
+.preset-card {
+  display: grid;
+  gap: 10px;
+  cursor: pointer;
+  border-radius: 12px;
+  padding: 8px;
+  border: 2px solid transparent;
+  background: var(--color-bg-surface, #ffffff);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.preset-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 21, 41, 0.06);
+}
+
+.preset-card-active {
+  border-color: var(--color-action-primary, #646cff);
+  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.12);
+}
+
+.preset-card-preview {
+  position: relative;
+  height: 80px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border-default, #e2e8f0);
+  overflow: hidden;
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+}
+
+.preset-card-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.preset-card-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.preset-card-line {
+  height: 4px;
+  border-radius: 2px;
+  flex: 1;
+  opacity: 0.6;
+}
+
+.preset-card-body {
+  display: grid;
+  gap: 4px;
+}
+
+.preset-card-block {
+  height: 10px;
+  border-radius: 3px;
+  opacity: 0.5;
+}
+
+.preset-card-btn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  width: 20px;
+  height: 10px;
+  border-radius: 5px;
+}
+
+.preset-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.preset-card-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary, #1e293b);
+}
+
+.preset-card-modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preset-mode-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border-default, #e2e8f0);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.preset-mode-dot:hover {
+  transform: scale(1.15);
+}
+
+.preset-mode-light {
+  background: #ffffff;
+}
+
+.preset-mode-dark {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.preset-mode-active {
+  border-color: var(--color-action-primary, #646cff);
+  box-shadow: 0 0 0 2px rgba(100, 108, 255, 0.25);
 }
 </style>
