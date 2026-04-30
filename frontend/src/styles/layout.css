@@ -616,10 +616,15 @@
 /* Sidebar: 扁平白色紧凑风格 */
 :root[data-theme="fresh"] .shell-sidebar {
   gap: 0;
-  padding: 8px 6px;
+  padding: 8px 10px;
   border-right-color: var(--sidebar-border, #f0f0f0);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+:root[data-theme="fresh"] .shell-sidebar-scroll {
+  gap: 4px;
+  padding-right: 0;
 }
 
 :root[data-theme="fresh"] .sidebar-hero {
@@ -687,21 +692,21 @@
   grid-template-columns: 28px 1fr auto;
   gap: 8px;
   align-items: center;
-  padding: 8px 8px;
+  padding: 8px 10px;
   border-radius: 6px;
   margin-bottom: 0;
   font-size: 13px;
   font-weight: 500;
   text-transform: none;
   letter-spacing: normal;
-  color: var(--nav-link-color, #4b5563);
+  color: #64748b;
   background: transparent;
-  border: 1px solid transparent;
+  border: none;
   cursor: pointer;
 }
 
 :root[data-theme="fresh"] .nav-group-head:hover {
-  background: var(--nav-link-hover-bg, rgba(100, 108, 255, 0.04));
+  background: #f1f5f9;
 }
 
 :root[data-theme="fresh"] .nav-group-head .nav-caption,
@@ -745,27 +750,28 @@
 }
 
 :root[data-theme="fresh"] .nav-list {
-  gap: 0;
-  padding-left: 16px;
+  gap: 2px;
+  padding-left: 12px;
 }
 
 :root[data-theme="fresh"] .nav-link {
   grid-template-columns: 28px 1fr;
   gap: 8px;
   min-height: 36px;
-  padding: 6px 8px;
+  padding: 6px 10px;
   border-radius: 6px;
-  border: 1px solid transparent;
+  border: none;
+  color: #64748b;
 }
 
 :root[data-theme="fresh"] .nav-link:hover {
   transform: none;
-  background: var(--nav-link-hover-bg, rgba(100, 108, 255, 0.06));
+  background: #f1f5f9;
 }
 
 :root[data-theme="fresh"] .nav-link.router-link-active {
   border-radius: 6px;
-  color: var(--color-primary, #646cff);
+  color: #646cff;
   background: rgba(100, 108, 255, 0.1);
   font-weight: 600;
 }
@@ -775,7 +781,7 @@
 }
 
 :root[data-theme="fresh"] .nav-link.router-link-active .nav-link-icon svg {
-  stroke: var(--color-primary, #646cff);
+  stroke: #646cff;
 }
 
 :root[data-theme="fresh"] .nav-link-icon {
@@ -787,11 +793,17 @@
 :root[data-theme="fresh"] .nav-link-icon svg {
   width: 16px;
   height: 16px;
+  stroke: #94a3b8;
 }
 
 :root[data-theme="fresh"] .nav-link-title {
   font-size: 13px;
   font-weight: 500;
+  color: #64748b;
+}
+
+:root[data-theme="fresh"] .nav-link.router-link-active .nav-link-title {
+  color: #646cff;
 }
 
 :root[data-theme="fresh"] .nav-toggle-arrow {
