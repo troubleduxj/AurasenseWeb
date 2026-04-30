@@ -314,6 +314,39 @@
         </div>
       </header>
 
+      <!-- 标签页导航 -->
+      <nav class="tab-bar" aria-label="页面标签">
+        <div class="tab-bar-scroll">
+          <RouterLink
+            v-for="tab in tabs"
+            :key="tab.path"
+            class="tab-bar-item"
+            :class="{ 'tab-bar-item-active': route.path === tab.path }"
+            :to="tab.path"
+          >
+            <Icon v-if="tab.icon" :icon="tab.icon" width="14" height="14" />
+            <span class="tab-bar-item-title">{{ tab.title }}</span>
+            <button
+              v-if="tabs.length > 1"
+              class="tab-bar-item-close"
+              type="button"
+              aria-label="关闭标签页"
+              @click.prevent.stop="closeTab(tab.path)"
+            >
+              <Icon icon="carbon:close" width="12" height="12" />
+            </button>
+          </RouterLink>
+        </div>
+        <div class="tab-bar-actions">
+          <button class="tab-bar-action" type="button" title="刷新当前页" @click="refreshCurrentPage">
+            <Icon icon="carbon:renew" width="16" height="16" />
+          </button>
+          <button class="tab-bar-action" type="button" title="全屏" @click="toggleFullscreen">
+            <Icon icon="carbon:fit-to-screen" width="16" height="16" />
+          </button>
+        </div>
+      </nav>
+
       <main class="content">
         <BaseBanner v-if="sessionFlashMessage" class="shell-banner" tone="success" :message="sessionFlashMessage">
           <template #actions>
@@ -413,6 +446,87 @@ const userMenuRef = ref<HTMLElement | null>(null);
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "aurasenseweb-shell-sidebar-collapsed";
 const SIDEBAR_SECTIONS_STORAGE_KEY = "aurasenseweb-shell-sidebar-sections";
 const LOGIN_SESSION_FLASH_KEY = "aurasenseweb-login-session-flash";
+const TAB_STORAGE_KEY = "aurasenseweb-shell-tabs";
+
+interface TabItem {
+  path: string;
+  title: string;
+  icon?: string | null;
+}
+
+const tabs = ref<TabItem[]>([]);
+
+function loadTabs() {
+  try {
+    const raw = window.sessionStorage.getItem(TAB_STORAGE_KEY);
+    if (raw) {
+      tabs.value = JSON.parse(raw) as TabItem[];
+    }
+  } catch {
+    tabs.value = [];
+  }
+}
+
+function saveTabs() {
+  window.sessionStorage.setItem(TAB_STORAGE_KEY, JSON.stringify(tabs.value));
+}
+
+function ensureTab(path: string, title: string, icon?: string | null) {
+  if (!tabs.value.some((t) => t.path === path)) {
+    tabs.value.push({ path, title, icon });
+    saveTabs();
+  }
+}
+
+function closeTab(path: string) {
+  const idx = tabs.value.findIndex((t) => t.path === path);
+  if (idx === -1) return;
+  const wasActive = tabs.value[idx].path === route.path;
+  tabs.value.splice(idx, 1);
+  saveTabs();
+  if (wasActive && tabs.value.length > 0) {
+    const fallback = tabs.value[Math.max(0, idx - 1)] || tabs.value[0];
+    void router.push(fallback.path);
+  } else if (tabs.value.length === 0) {
+    void router.push("/");
+  }
+}
+
+function refreshCurrentPage() {
+  router.go(0);
+}
+
+function resolveRouteIcon(path: string): string | null {
+  for (const section of sidebarSections.value) {
+    for (const item of section.items) {
+      if (item.path === path) {
+        const icon = resolveNavIcon(item);
+        const iconMap: Record<string, string> = {
+          dashboard: "carbon:dashboard",
+          pulse: "carbon:activity",
+          history: "carbon:time",
+          device: "carbon:devices",
+          layers: "carbon:layers",
+          field: "carbon:tag-group",
+          database: "carbon:data-base",
+          alarm: "carbon:warning",
+          rule: "carbon:ruler",
+          chart: "carbon:chart-line",
+          users: "carbon:group",
+          key: "carbon:password",
+          menu: "carbon:menu",
+          book: "carbon:book",
+          settings: "carbon:settings",
+          plugin: "carbon:plug",
+          bell: "carbon:notification",
+          clock: "carbon:time",
+        };
+        return iconMap[icon] || null;
+      }
+    }
+  }
+  return null;
+}
 
 // Notification bell state
 const notificationItems = ref<
@@ -807,6 +921,8 @@ onMounted(() => {
   window.addEventListener("pointerdown", handlePointerDown);
   document.addEventListener("fullscreenchange", handleFullscreenChange);
   loadNotifications();
+  loadTabs();
+  ensureTab(route.path, pageTitle.value, resolveRouteIcon(route.path));
 });
 
 onBeforeUnmount(() => {
@@ -878,5 +994,12 @@ watch(
     }
   },
   { immediate: true },
+);
+
+watch(
+  () => route.path,
+  (currentPath) => {
+    ensureTab(currentPath, pageTitle.value, resolveRouteIcon(currentPath));
+  },
 );
 </script>
