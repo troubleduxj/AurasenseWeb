@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       title="告警规则"
       description="定义阈值、比较器和持续时间，让设备异常识别从“有数据”走向“有判断”。"
@@ -605,3 +605,4 @@ onMounted(() => {
   void loadRuleWorkspace();
 });
 </script>
+

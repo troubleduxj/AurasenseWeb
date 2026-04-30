@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.dept.title')"
       :description="t('system.dept.description')"
@@ -595,3 +595,4 @@ onMounted(() => {
   gap: 10px;
 }
 </style>
+

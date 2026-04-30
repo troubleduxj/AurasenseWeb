@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack dashboard-shell">
+  <section class="page-container page-stack dashboard-shell">
     <MonitorPageHeader
       title="监测看板"
       description="面向设备监测重构版的运行总览首页，用于快速判断设备在线状态、采集链路可用性与当前告警压力。"
@@ -24,7 +24,7 @@
     <div v-if="errorMessage" class="state-banner state-banner-error">{{ errorMessage }}</div>
     <div v-else-if="loading" class="state-banner">正在加载监测看板数据...</div>
 
-    <div class="metric-grid">
+    <div class="page-metrics">
       <article class="metric-card summary-card-accent">
         <span class="metric-label">在线设备</span>
         <strong class="metric-value">{{ onlineCount }}</strong>
@@ -47,9 +47,9 @@
       </article>
     </div>
 
-    <div class="content-grid">
+    <div class="page-grid">
       <section class="page-card">
-        <div class="section-heading">
+        <div class="page-section-header">
           <div>
             <h2>运行概览</h2>
             <p>按设备维度汇总当前运行态、关联数据源与未解决告警数量。</p>
@@ -75,7 +75,7 @@
       </section>
 
       <section class="page-card">
-        <div class="section-heading">
+        <div class="page-section-header">
           <div>
             <h2>最新事件</h2>
             <p>聚合最近告警记录，帮助值班人员快速进入处置路径。</p>
@@ -99,9 +99,9 @@
       </section>
     </div>
 
-    <div class="content-grid">
+    <div class="page-grid">
       <section class="page-card">
-        <div class="section-heading">
+        <div class="page-section-header">
           <div>
             <h2>链路准备度</h2>
             <p>从数据源与模型结构判断当前平台基础配置是否完整。</p>
@@ -142,7 +142,7 @@
       </section>
 
       <section class="page-card">
-        <div class="section-heading">
+        <div class="page-section-header">
           <div>
             <h2>快速入口</h2>
             <p>围绕值班巡检、告警处置和主数据维护设计的常用跳转。</p>
@@ -183,9 +183,9 @@
       </section>
     </div>
 
-    <div v-if="showGovernancePanel" class="content-grid">
+    <div v-if="showGovernancePanel" class="page-grid">
       <section class="page-card">
-        <div class="section-heading">
+        <div class="page-section-header">
           <div>
             <h2>系统治理</h2>
             <p>在同一张看板内同步查看会话健康度与近期认证风险。</p>
@@ -452,3 +452,4 @@ onMounted(() => {
   void loadDashboard();
 });
 </script>
+

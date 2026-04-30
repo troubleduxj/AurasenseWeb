@@ -18,3 +18,4 @@ const { t } = useI18n();
   color: var(--text-secondary);
 }
 </style>
+

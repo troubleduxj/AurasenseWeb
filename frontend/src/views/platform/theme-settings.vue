@@ -1095,3 +1095,4 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   box-shadow: 0 0 0 2px rgba(100, 108, 255, 0.25);
 }
 </style>
+

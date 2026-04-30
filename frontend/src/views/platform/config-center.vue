@@ -5,3 +5,4 @@ import ConfigIndex from "@/views/system/config/index.vue";
 <template>
   <ConfigIndex />
 </template>
+

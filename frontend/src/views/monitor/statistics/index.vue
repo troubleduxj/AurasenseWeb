@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       eyebrow="业务统计"
       title="统计分析"
@@ -415,3 +415,4 @@ onMounted(() => {
   void loadStatistics();
 });
 </script>
+

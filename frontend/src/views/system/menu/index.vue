@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.menu.title')"
       :description="t('system.menu.description')"
@@ -500,3 +500,4 @@ onMounted(() => {
   void loadMenus();
 });
 </script>
+

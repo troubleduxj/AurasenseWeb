@@ -1,10 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Device Monitor</title>
+    <script>
+      (function () {
+        const STORAGE_KEY = 'monitor-platform-theme-preference';
+        let pref;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          pref = raw ? JSON.parse(raw) : { mode: 'auto', preset: 'industrial-blue', density: 'default' };
+        } catch {
+          pref = { mode: 'auto', preset: 'industrial-blue', density: 'default' };
+        }
+
+        const isDark =
+          pref.mode === 'dark' ||
+          (pref.mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        // 双变体：dataset.theme 保持预设名不变，不再降级到 "dark"
+        document.documentElement.dataset.theme = pref.preset;
+
+        // 注入最小化 CSS 变量（仅 background + text-color）
+        const minimalVars = isDark
+          ? '--color-bg-page:#0a0f1a;--color-text-primary:#e2e8f0;'
+          : pref.preset === 'fresh'
+            ? '--color-bg-page:#f7fafc;--color-text-primary:#1f1f1f;'
+            : '--color-bg-page:#e6edf5;--color-text-primary:#142535;';
+        document.documentElement.style.cssText += minimalVars;
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

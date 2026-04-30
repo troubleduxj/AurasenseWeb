@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       eyebrow="告警"
       title="告警监控"
@@ -400,3 +400,4 @@ onMounted(() => {
   void loadMonitoringData();
 });
 </script>
+

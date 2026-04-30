@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.dict.title')"
       :description="t('system.dict.description')"
@@ -1018,3 +1018,4 @@ onMounted(() => {
   font-size: 13px;
 }
 </style>
+

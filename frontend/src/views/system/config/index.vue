@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.config.title')"
       :description="t('system.config.description')"
@@ -1047,3 +1047,4 @@ onMounted(() => {
   void loadWorkspace();
 });
 </script>
+

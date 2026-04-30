@@ -357,7 +357,9 @@
             </button>
           </template>
         </BaseBanner>
-        <router-view />
+        <div class="content-inner">
+          <router-view />
+        </div>
       </main>
       <footer class="app-footer">
         <span>Copyright MIT © 2024 AuraSense Web</span>

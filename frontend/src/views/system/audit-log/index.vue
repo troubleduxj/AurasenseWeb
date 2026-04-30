@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.auditLog.title')"
       :description="t('system.auditLog.description')"
@@ -601,3 +601,4 @@ watch(
   color: var(--color-text, #111827);
 }
 </style>
+

@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.role.title')"
       :description="t('system.role.description')"
@@ -789,3 +789,4 @@ onMounted(() => {
   background: transparent;
 }
 </style>
+

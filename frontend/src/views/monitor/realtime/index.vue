@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       eyebrow="监测"
       title="实时监测"
@@ -951,3 +951,4 @@ onMounted(() => {
   void loadRealtimeOverview();
 });
 </script>
+

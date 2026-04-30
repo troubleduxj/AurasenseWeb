@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       title="监测字段"
       description="监测字段是设备类型与采集数据之间的桥梁，统一管理字段模板、采集属性和告警参与能力。"
@@ -489,3 +489,4 @@ onMounted(() => {
   void loadFieldData();
 });
 </script>
+

@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       eyebrow="监测"
       title="历史查询"
@@ -1042,3 +1042,4 @@ onMounted(() => {
   void loadHistoryWorkspace();
 });
 </script>
+

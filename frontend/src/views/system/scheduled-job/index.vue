@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.scheduledJob.title')"
       :description="t('system.scheduledJob.description')"
@@ -341,3 +341,4 @@ loadData();
   flex-wrap: wrap;
 }
 </style>
+

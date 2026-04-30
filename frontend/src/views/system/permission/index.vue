@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.permission.title')"
       :description="t('system.permission.description')"
@@ -766,3 +766,4 @@ onMounted(() => {
   font-size: 13px;
 }
 </style>
+

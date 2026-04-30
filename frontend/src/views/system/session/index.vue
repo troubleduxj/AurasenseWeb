@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.session.title')"
       :description="t('system.session.description')"
@@ -1060,3 +1060,4 @@ watch(
   },
 );
 </script>
+

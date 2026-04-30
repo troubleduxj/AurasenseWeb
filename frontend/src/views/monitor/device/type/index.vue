@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       title="设备类型"
       description="设备类型用于定义可复用的建模边界，统一支撑设备台账、监测字段和后续治理配置。"
@@ -415,3 +415,4 @@ onMounted(() => {
   void loadDeviceTypes();
 });
 </script>
+

@@ -5,3 +5,4 @@ import AuditLogIndex from "@/views/system/audit-log/index.vue";
 <template>
   <AuditLogIndex />
 </template>
+

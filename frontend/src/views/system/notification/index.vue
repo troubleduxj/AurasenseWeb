@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('system.notification.title')"
       :description="t('system.notification.description')"
@@ -337,3 +337,4 @@ onMounted(() => {
   loadWorkspace();
 });
 </script>
+

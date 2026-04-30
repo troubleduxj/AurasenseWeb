@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       title="设备台账"
       description="统一维护监测设备的身份信息、类型映射、数据源归属与运行状态，作为设备监测平台的核心资产台账。"
@@ -520,3 +520,4 @@ onMounted(() => {
   void loadRegistryData();
 });
 </script>
+

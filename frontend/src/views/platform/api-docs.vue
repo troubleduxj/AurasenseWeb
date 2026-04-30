@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('platform.apiDocs.title')"
       :description="t('platform.apiDocs.description')"
@@ -52,3 +52,4 @@ const swaggerUrl = computed(() => `${window.location.origin}/docs`);
   border: none;
 }
 </style>
+

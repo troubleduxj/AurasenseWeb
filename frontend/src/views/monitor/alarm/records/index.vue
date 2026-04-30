@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       title="告警记录"
       description="告警记录完整承载现场事件从触发、确认到恢复的生命周期，是运维闭环处理的基础台账。"
@@ -394,3 +394,4 @@ onMounted(() => {
   justify-content: flex-end;
 }
 </style>
+

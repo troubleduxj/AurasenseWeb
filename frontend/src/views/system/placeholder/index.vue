@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <div class="page-card">
       <p class="page-description">
         {{ pageDescription }}
@@ -73,3 +73,4 @@ const flattenedMenuCount = computed(() => {
   return walk(accessStore.menus);
 });
 </script>
+

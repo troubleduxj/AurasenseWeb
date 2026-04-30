@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       :title="t('platform.systemMonitor.title')"
       :description="t('platform.systemMonitor.description')"
@@ -251,3 +251,4 @@ onMounted(() => {
   color: var(--text-tertiary);
 }
 </style>
+

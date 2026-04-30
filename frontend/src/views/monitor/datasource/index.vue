@@ -1,5 +1,5 @@
 <template>
-  <section class="module-stack">
+  <section class="page-container page-stack">
     <MonitorPageHeader
       title="数据源管理"
       description="统一维护监测平台的数据接入节点，包括协议类型、连接参数和轮询策略。"
@@ -412,3 +412,4 @@ onMounted(() => {
   void loadDatasources();
 });
 </script>
+
