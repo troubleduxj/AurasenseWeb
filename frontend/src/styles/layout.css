@@ -667,16 +667,10 @@
 }
 
 :root[data-theme="fresh"] .brand-title {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--color-action-primary, #646cff);
   letter-spacing: 0.02em;
-}
-
-:root[data-theme="fresh"] .brand-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--color-text-primary, #1e293b);
 }
 
 :root[data-theme="fresh"] .nav-group {
@@ -766,10 +760,22 @@
 
 :root[data-theme="fresh"] .nav-link:hover {
   transform: none;
+  background: var(--nav-link-hover-bg, rgba(100, 108, 255, 0.06));
 }
 
 :root[data-theme="fresh"] .nav-link.router-link-active {
   border-radius: 6px;
+  color: var(--color-primary, #646cff);
+  background: rgba(100, 108, 255, 0.1);
+  font-weight: 600;
+}
+
+:root[data-theme="fresh"] .nav-link.router-link-active .nav-link-icon {
+  background: rgba(100, 108, 255, 0.12);
+}
+
+:root[data-theme="fresh"] .nav-link.router-link-active .nav-link-icon svg {
+  stroke: var(--color-primary, #646cff);
 }
 
 :root[data-theme="fresh"] .nav-link-icon {
@@ -799,6 +805,8 @@
   gap: 14px;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+  box-shadow: 0 1px 2px rgba(0, 21, 41, 0.06);
+  border-bottom-color: #f0f0f0;
 }
 
 :root[data-theme="fresh"] .topbar-breadcrumb-link {
@@ -1010,9 +1018,50 @@
   border-bottom-color: #e8e8e8;
 }
 
+/* Fresh theme tab bar overrides: Chrome capsule style */
+:root[data-theme="fresh"] .tab-bar {
+  background: #ffffff;
+  border-bottom-color: #f0f0f0;
+  height: 44px;
+  padding: 0 16px;
+}
+
+:root[data-theme="fresh"] .tab-bar-item {
+  gap: 6px;
+  padding: 0 14px;
+  height: 32px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #64748b;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+:root[data-theme="fresh"] .tab-bar-item:hover {
+  color: #1e293b;
+  background: #f1f5f9;
+}
+
 :root[data-theme="fresh"] .tab-bar-item-active {
-  background: #f7fafc;
-  border-color: #e8e8e8;
-  border-bottom-color: #f7fafc;
   color: #646cff;
+  background: rgba(100, 108, 255, 0.12);
+  border-color: transparent;
+  border-bottom: 1px solid transparent;
+  margin-bottom: 0;
+  font-weight: 600;
+}
+
+:root[data-theme="fresh"] .tab-bar-actions {
+  border-left-color: #f0f0f0;
+}
+
+:root[data-theme="fresh"] .tab-bar-action {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+:root[data-theme="fresh"] .tab-bar-action:hover {
+  background: #f1f5f9;
 }
