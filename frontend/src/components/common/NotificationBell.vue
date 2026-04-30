@@ -6,10 +6,7 @@
       :aria-label="t('notifications.title')"
       @click="toggleOpen"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" class="notification-bell__icon">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-      </svg>
+      <Icon icon="carbon:notification" width="18" height="18" class="notification-bell__icon" />
       <span v-if="unreadCount > 0" class="notification-bell__badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </button>
 
@@ -53,6 +50,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
+import { Icon } from "@iconify/vue";
 
 export interface NotificationItem {
   id: string;

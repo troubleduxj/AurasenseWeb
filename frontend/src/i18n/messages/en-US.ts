@@ -14,6 +14,8 @@ const enUS = {
     loading: "Loading...",
     refresh: "Refresh",
     search: "Search",
+    fullscreen: "Fullscreen",
+    exitFullscreen: "Exit Fullscreen",
     status: "Status",
     enabled: "Enabled",
     disabled: "Disabled",

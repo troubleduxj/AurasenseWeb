@@ -223,6 +223,17 @@
         </div>
 
         <div class="topbar-pill-row">
+          <button class="topbar-action-btn" type="button" :title="t('common.search')">
+            <Icon icon="carbon:search" width="18" height="18" />
+          </button>
+          <button
+            class="topbar-action-btn"
+            type="button"
+            :title="isFullscreen ? t('common.exitFullscreen') : t('common.fullscreen')"
+            @click="toggleFullscreen"
+          >
+            <Icon icon="carbon:fit-to-screen" width="18" height="18" />
+          </button>
           <NotificationBell
             :items="notificationItems"
             :unread-count="notificationUnreadCount"
@@ -231,24 +242,23 @@
             @click-item="handleNotificationClick"
           />
           <button
-            class="theme-toggle-button"
+            class="topbar-action-btn"
             type="button"
             :title="isDark ? t('layout.switchToLight') : t('layout.switchToDark')"
             @click="toggleTheme"
           >
-            <span v-if="isDark">☀️</span>
-            <span v-else>🌙</span>
+            <Icon v-if="isDark" icon="carbon:sun" width="18" height="18" />
+            <Icon v-else icon="carbon:moon" width="18" height="18" />
           </button>
           <div ref="localeMenuRef" class="topbar-locale-menu">
             <button
-              class="locale-switch-trigger"
+              class="topbar-action-btn"
               type="button"
               :aria-expanded="String(localeMenuOpen)"
               :title="t('common.language')"
               @click="toggleLocaleMenu"
             >
-              <span class="locale-switch-current">{{ currentLocaleLabel }}</span>
-              <span class="locale-switch-caret">&rsaquo;</span>
+              <Icon icon="carbon:translate" width="18" height="18" />
             </button>
 
             <div v-if="localeMenuOpen" class="locale-switch-panel">
@@ -274,7 +284,7 @@
               @click="toggleUserMenu"
             >
               <span class="topbar-user-badge">
-                {{ userInitial }}
+                <Icon icon="carbon:user-avatar-filled-alt" width="18" height="18" />
               </span>
               <span class="topbar-user-name">{{ authStore.displayName }}</span>
             </button>
@@ -331,6 +341,7 @@ import {
   markAllNotificationsRead,
   type NotificationItem as ApiNotificationItem,
 } from "@/api/system/notifications";
+import { Icon } from "@iconify/vue";
 import BaseBanner from "@/components/common/BaseBanner.vue";
 import NotificationBell from "@/components/common/NotificationBell.vue";
 import { hasPermission, resolveFirstAccessiblePath } from "@/features/system/access";
@@ -378,6 +389,20 @@ const { isDark, setMode } = useTheme();
 function toggleTheme() {
   setMode(isDark.value ? "light" : "dark");
 }
+const isFullscreen = ref(false);
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    void document.documentElement.requestFullscreen();
+  } else {
+    void document.exitFullscreen();
+  }
+}
+
+function handleFullscreenChange() {
+  isFullscreen.value = !!document.fullscreenElement;
+}
+
 const sidebarCollapsed = ref(false);
 const sectionExpandedState = ref<Record<string, boolean>>({});
 const sessionFlashMessage = ref("");
@@ -780,12 +805,14 @@ onMounted(() => {
 
   window.addEventListener(AUTH_INVALID_EVENT, handleAuthInvalid as EventListener);
   window.addEventListener("pointerdown", handlePointerDown);
+  document.addEventListener("fullscreenchange", handleFullscreenChange);
   loadNotifications();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener(AUTH_INVALID_EVENT, handleAuthInvalid as EventListener);
   window.removeEventListener("pointerdown", handlePointerDown);
+  document.removeEventListener("fullscreenchange", handleFullscreenChange);
 });
 
 watch(sidebarCollapsed, (value) => {

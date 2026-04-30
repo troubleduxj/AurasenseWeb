@@ -14,6 +14,8 @@ const zhCN = {
     loading: "加载中...",
     refresh: "刷新",
     search: "搜索",
+    fullscreen: "全屏",
+    exitFullscreen: "退出全屏",
     status: "状态",
     enabled: "启用",
     disabled: "停用",
