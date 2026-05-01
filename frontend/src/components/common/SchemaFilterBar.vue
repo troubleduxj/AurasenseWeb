@@ -1,6 +1,11 @@
 <template>
   <form class="schema-filter-shell" @submit.prevent="$emit('submit')">
     <div class="schema-filter-bar">
+      <div class="schema-filter-heading">
+        <span class="schema-filter-kicker">{{ t("common.search") }}</span>
+        <span class="schema-filter-heading-note">{{ primaryFields.length }} 项快捷筛选</span>
+      </div>
+
       <div class="schema-filter-fields">
         <label
           v-for="field in primaryFields"

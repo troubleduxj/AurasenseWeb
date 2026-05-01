@@ -1,0 +1,121 @@
+/**
+ * theme-fallback.css — 最小主题兜底层
+ *
+ * 职责：
+ * 1. 在 themeEngine 注入前提供极少量首屏可用变量
+ * 2. 保证页面不会因变量缺失出现完全失真
+ *
+ * 约束：
+ * 1. 只保留高频基础 token
+ * 2. 不再维护完整主题体系
+ * 3. 新增主题变量应优先进入 @monitor-platform/ui 运行时主题引擎
+ */
+
+:root {
+  --font-ui: "Bahnschrift", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --space-2xs: 8px;
+  --space-xs: 10px;
+  --space-sm: 12px;
+  --space-md: 14px;
+  --space-lg: 16px;
+  --space-xl: 18px;
+  --space-2xl: 24px;
+
+  --motion-fast: 120ms ease;
+  --motion-medium: 180ms ease;
+
+  --radius-pill: 999px;
+  --radius-xl: 26px;
+  --radius-lg: 20px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+
+  --shadow-panel: 0 18px 50px rgba(10, 32, 52, 0.08);
+  --shadow-soft: 0 10px 30px rgba(10, 32, 52, 0.05);
+
+  --color-bg-page: #e6edf5;
+  --color-bg-page-muted: #f3f6fa;
+  --color-bg-surface: #ffffff;
+  --color-bg-surface-alt: #f7f9fc;
+  --color-bg-surface-inverse: #0e2235;
+
+  --color-text-primary: #142535;
+  --color-text-secondary: #607286;
+  --color-text-muted: #94a3b8;
+  --color-text-inverse: #ecf3fa;
+
+  --color-border-default: rgba(22, 44, 66, 0.12);
+  --color-border-emphasis: rgba(22, 44, 66, 0.22);
+  --color-border-light: #f3f4f6;
+
+  --color-action-primary: #2f6cae;
+  --color-action-primary-strong: #1d4f82;
+  --color-action-primary-soft: rgba(61, 122, 190, 0.14);
+
+  --color-status-success: #1c7c4d;
+  --color-status-success-soft: #e5f5ec;
+  --color-status-warning: #b27407;
+  --color-status-warning-soft: #fff3dc;
+  --color-status-danger: #bf4a31;
+  --color-status-danger-soft: #fdebe6;
+  --color-status-info: #2665b2;
+  --color-status-info-soft: #e8f1ff;
+
+  --layout-sidebar-width: 320px;
+  --layout-sidebar-width-collapsed: 108px;
+  --layout-sidebar-padding-x: 18px;
+  --layout-sidebar-padding-y: 18px;
+  --layout-topbar-height: 64px;
+  --layout-topbar-sticky-top: 0;
+  --layout-topbar-padding-x: 16px;
+  --layout-topbar-padding-y: 12px;
+  --layout-page-padding-x: 32px;
+  --layout-page-padding-y: 24px;
+  --layout-section-gap: 18px;
+
+  --button-radius: 10px;
+  --button-padding-x: 14px;
+  --button-padding-y: 8px;
+  --button-primary-bg: linear-gradient(180deg, #2f6cae 0%, #235684 100%);
+  --button-primary-text: #ffffff;
+  --button-primary-shadow: 0 12px 24px rgba(35, 86, 132, 0.22);
+  --button-secondary-bg: rgba(47, 108, 174, 0.08);
+  --button-secondary-border: rgba(47, 108, 174, 0.18);
+  --button-secondary-text: #1d4f82;
+  --button-danger-bg: linear-gradient(180deg, #cb5a41 0%, #a7402a 100%);
+  --button-danger-text: #ffffff;
+  --button-danger-shadow: 0 12px 24px rgba(167, 64, 42, 0.2);
+  --button-danger-border: transparent;
+
+  --input-bg: #fbfcfe;
+  --input-border: rgba(22, 44, 66, 0.22);
+  --input-focus-border: rgba(47, 108, 174, 0.42);
+  --input-focus-ring: 0 0 0 4px rgba(47, 108, 174, 0.08);
+
+  /* Legacy aliases kept only as startup fallback */
+  --color-bg: var(--color-bg-page);
+  --color-surface: var(--color-bg-surface);
+  --color-surface-alt: var(--color-bg-surface-alt);
+  --color-text: var(--color-text-primary);
+  --color-border: var(--color-border-default);
+  --color-primary: var(--color-action-primary);
+  --color-primary-strong: var(--color-action-primary-strong);
+  --color-primary-soft: var(--color-action-primary-soft);
+  --color-primary-50: #eff6ff;
+  --color-success: var(--color-status-success);
+  --color-success-soft: var(--color-status-success-soft);
+  --color-success-50: #e5f5ec;
+  --color-warning: var(--color-status-warning);
+  --color-warning-soft: var(--color-status-warning-soft);
+  --color-warning-50: #fff3dc;
+  --color-danger: var(--color-status-danger);
+  --color-danger-soft: var(--color-status-danger-soft);
+  --color-danger-50: #fdebe6;
+  --color-info: var(--color-status-info);
+  --color-info-soft: var(--color-status-info-soft);
+  --color-bg-hover: var(--color-bg-surface-alt);
+  --color-surface-elevated: var(--color-bg-surface-alt);
+  --color-bg-danger-soft: var(--color-status-danger-soft);
+  --color-text-danger: var(--color-status-danger);
+}

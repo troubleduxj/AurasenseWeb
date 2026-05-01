@@ -22,17 +22,33 @@
 
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
-    <section class="page-card">
-      <SchemaDataTable
-        :columns="tableColumns"
-        :error-message="errorMessage"
-        :loading="loading"
-        :loading-text="t('system.menu.loading')"
-        :empty-text="t('system.menu.empty')"
-        :row-key="(item) => item.id"
-        :rows="menus"
-      />
-    </section>
+    <SchemaListSection
+      :columns="tableColumns"
+      :rows="menus"
+      :loading="loading"
+      :error-message="errorMessage"
+      :loading-text="t('system.menu.loading')"
+      :empty-text="t('system.menu.empty')"
+      :row-key="(item) => item.id"
+      headerless
+      :toolbar-title="t('system.menu.title')"
+      :toolbar-description="t('system.menu.description')"
+    >
+      <template #toolbarLeading>
+        <span class="session-toolbar-leading">
+          {{ t('system.menu.stats.totalNote') }}
+        </span>
+      </template>
+
+      <template #toolbarActions>
+        <button class="ghost-button" type="button" :disabled="loading" @click="loadMenus">
+          {{ loading ? t('common.loading') : t('common.refresh') }}
+        </button>
+        <button v-if="canCreateMenu" class="primary-button" type="button" @click="openCreateDialog">
+          {{ t('system.menu.create') }}
+        </button>
+      </template>
+    </SchemaListSection>
 
     <SchemaCrudModal
       :open="modalOpen"
@@ -65,7 +81,7 @@ import { useI18n } from "vue-i18n";
 
 import { createSystemMenu, fetchSystemMenus, updateSystemMenu, type SystemMenu } from "@/api/system/management";
 import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
-import SchemaDataTable from "@/components/common/SchemaDataTable.vue";
+import SchemaListSection from "@/components/common/SchemaListSection.vue";
 import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useCrudDialog } from "@/composables/useCrudDialog";

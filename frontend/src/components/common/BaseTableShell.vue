@@ -1,6 +1,8 @@
 <template>
   <div class="base-table-shell">
-    <slot />
+    <div class="base-table-shell__inner">
+      <slot />
+    </div>
   </div>
 </template>
 

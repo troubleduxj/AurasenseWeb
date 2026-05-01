@@ -1,38 +1,23 @@
 /**
  * Industrial Blue – 默认主题预设
  *
- * 这是当前「设备监测平台」的视觉基线，所有参数锁定以保证向后兼容。
- * 色板基于主色 hue=215，与现有 --color-primary: #2f6cae 对齐。
+ * 当前「设备监测平台」的视觉基线。
+ * 支持 light/dark 双变体：亮色保持原有工业蓝风格，暗色将独立 dark.ts 合并到此。
  */
 
 import type { ThemePreset } from "../types";
 
 export const industrialBluePreset: ThemePreset = {
   name: "industrial-blue",
-  baseHue: 215,
-  saturationScale: 0.85,
-  isDark: false,
-  overrides: {
+  light: {
+    baseHue: 215,
+    saturationScale: 0.85,
+    overrides: {
     // 精确锁定现有语义色，保证 100% 视觉一致性
     // 这些值由 generatePalette(215, 0.85, false) 生成后微调而来
-    "--color-bg-page": "#e6edf5",
-    "--color-bg-page-muted": "#f3f6fa",
-    "--color-bg-surface": "#ffffff",
-    "--color-bg-surface-alt": "#f7f9fc",
-    "--color-bg-surface-inverse": "#0e2235",
-    "--color-text-primary": "#142535",
-    "--color-text-secondary": "#607286",
-    "--color-text-muted": "#94a3b8",
-    "--color-text-inverse": "#ecf3fa",
-    "--color-border-default": "rgba(22, 44, 66, 0.12)",
-    "--color-border-emphasis": "rgba(22, 44, 66, 0.22)",
     "--color-action-primary": "#2f6cae",
     "--color-action-primary-strong": "#1d4f82",
     "--color-action-primary-soft": "rgba(61, 122, 190, 0.14)",
-    "--color-action-success": "#1c7c4d",
-    "--color-action-warning": "#b27407",
-    "--color-action-danger": "#bf4a31",
-    "--color-action-danger-soft": "#fdebe6",
     "--color-status-success": "#1c7c4d",
     "--color-status-success-soft": "#e5f5ec",
     "--color-status-warning": "#b27407",
@@ -41,6 +26,13 @@ export const industrialBluePreset: ThemePreset = {
     "--color-status-danger-soft": "#fdebe6",
     "--color-status-info": "#2665b2",
     "--color-status-info-soft": "#e8f1ff",
+
+    "--color-bg-page": "#e6edf5",
+    "--color-bg-surface-alt": "#f7f9fc",
+    "--color-text-primary": "#142535",
+    "--color-text-secondary": "#607286",
+    "--color-text-muted": "#94a3b8",
+    "--color-text-inverse": "#ecf3fa",
 
     // Layout tokens
     "--layout-sidebar-width": "320px",
@@ -54,9 +46,9 @@ export const industrialBluePreset: ThemePreset = {
     "--layout-topbar-padding-x": "16px",
     "--layout-topbar-padding-y": "12px",
     "--layout-topbar-bg":
-      "radial-gradient(circle at top right, rgba(84, 146, 212, 0.1), transparent 28%), linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(246, 249, 252, 0.96) 100%)",
+      "radial-gradient(circle at 82% 16%, rgba(84, 146, 212, 0.16), transparent 24%), radial-gradient(circle at 18% -10%, rgba(203, 221, 241, 0.26), transparent 34%), linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(243, 248, 252, 0.98) 100%)",
     "--layout-topbar-border": "rgba(20, 37, 53, 0.08)",
-    "--layout-topbar-shadow": "0 6px 18px rgba(10, 32, 52, 0.06)",
+    "--layout-topbar-shadow": "0 10px 24px rgba(10, 32, 52, 0.08)",
     "--layout-page-padding-x": "32px",
     "--layout-page-padding-y": "24px",
     "--layout-section-gap": "18px",
@@ -69,24 +61,19 @@ export const industrialBluePreset: ThemePreset = {
     "--button-ghost-border": "var(--color-border-emphasis)",
     "--button-ghost-text": "var(--color-action-primary-strong)",
     "--button-primary-bg": "linear-gradient(180deg, #2f6cae 0%, #235684 100%)",
-    "--button-primary-text": "#ffffff",
+    "--button-primary-text": "var(--color-on-brand)",
     "--button-primary-shadow": "0 12px 24px rgba(35, 86, 132, 0.22)",
     "--button-secondary-bg": "rgba(47, 108, 174, 0.08)",
     "--button-secondary-border": "rgba(47, 108, 174, 0.18)",
     "--button-secondary-text": "var(--color-action-primary-strong)",
     "--button-danger-bg": "linear-gradient(180deg, #cb5a41 0%, #a7402a 100%)",
-    "--button-danger-text": "#ffffff",
+    "--button-danger-text": "var(--color-on-brand)",
     "--button-danger-shadow": "0 12px 24px rgba(167, 64, 42, 0.2)",
     "--button-danger-border": "transparent",
     "--input-bg": "#fbfcfe",
     "--input-border": "var(--color-border-emphasis)",
     "--input-focus-border": "rgba(47, 108, 174, 0.42)",
     "--input-focus-ring": "0 0 0 4px rgba(47, 108, 174, 0.08)",
-
-    // Breadcrumb tokens
-    "--breadcrumb-color": "var(--color-primary)",
-    "--breadcrumb-hover-color": "var(--color-primary-strong)",
-    "--breadcrumb-current-color": "var(--color-text-primary)",
 
     // Sidebar tokens (dark industrial style)
     "--sidebar-bg": "linear-gradient(180deg, rgba(26, 47, 69, 0.98) 0%, rgba(18, 36, 55, 0.99) 100%)",
@@ -124,16 +111,22 @@ export const industrialBluePreset: ThemePreset = {
     "--topbar-action-danger-hover-bg": "rgba(191, 74, 49, 0.08)",
     "--topbar-action-danger-hover-color": "var(--color-danger-strong)",
 
-    // Derived gradient tokens (extracted from main.css)
+    // Breadcrumb tokens
+    "--breadcrumb-color": "var(--color-action-primary)",
+    "--breadcrumb-hover-color": "var(--color-action-primary-strong)",
+    "--breadcrumb-current-color": "var(--color-text-primary)",
+
+    // Derived gradient tokens
     "--brand-gradient-start": "#3c84cf",
     "--brand-gradient-end": "#20496f",
+    "--brand-mark-bg": "radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.28), transparent 38%), linear-gradient(160deg, var(--brand-gradient-start) 0%, var(--brand-gradient-end) 100%)",
     "--color-on-brand": "#ffffff",
     "--bg-gradient-accent-start": "#f8fbfe",
     "--bg-gradient-accent-end": "#eef4fb",
     "--bg-gradient-warning-start": "#fff9f1",
     "--bg-gradient-warning-end": "#fffdf8",
     "--bg-gradient-alert-start": "#fff6f2",
-    "--bg-gradient-alert-end": "#ffffff",
+    "--bg-gradient-alert-end": "var(--color-bg-surface)",
     "--state-gradient-success-start": "#2e9c68",
     "--state-gradient-success-end": "#57be8c",
     "--state-gradient-warning-start": "#c48b11",
@@ -145,5 +138,80 @@ export const industrialBluePreset: ThemePreset = {
     "--state-gradient-danger-start": "#c2553e",
     "--state-gradient-danger-end": "#df8d7e",
     "--color-danger-strong": "#a63e29",
+    "--workbench-page-bg": "transparent",
+    "--workbench-panel-bg": "rgba(247, 250, 253, 0.9)",
+    "--workbench-widget-bg": "rgba(255, 255, 255, 0.98)",
+    "--workbench-widget-border": "rgba(20, 37, 53, 0.1)",
+    "--workbench-widget-shadow": "0 18px 42px rgba(12, 34, 55, 0.08)",
+    "--workbench-highlight-bg": "rgba(47, 108, 174, 0.12)",
+    "--workbench-accent-color": "#1d4f82",
+    "--workbench-widget-radius": "22px",
+    },
+  },
+  dark: {
+    baseHue: 215,
+    saturationScale: 0.75,
+    overrides: {
+    // 暗色模式下 semantic 自动映射的覆盖（保留精细调校值）
+    "--color-action-primary": "#6ba3e0",
+    "--color-action-primary-strong": "#8fbff0",
+    "--color-action-primary-soft": "rgba(107, 163, 224, 0.14)",
+    "--color-status-success": "#4ade80",
+    "--color-status-success-soft": "rgba(74, 222, 128, 0.14)",
+    "--color-status-warning": "#fbbf24",
+    "--color-status-warning-soft": "rgba(251, 191, 36, 0.14)",
+    "--color-status-danger": "#f87171",
+    "--color-status-danger-soft": "rgba(248, 113, 113, 0.14)",
+    "--color-status-info": "#7dd3fc",
+    "--color-status-info-soft": "rgba(125, 211, 252, 0.14)",
+
+    // Layout tokens (暗色壳层)
+    "--layout-sidebar-bg": "#0c1420",
+    "--layout-sidebar-bg-alt": "#111c2e",
+    "--layout-topbar-bg":
+      "radial-gradient(circle at 82% 16%, rgba(84, 146, 212, 0.12), transparent 24%), radial-gradient(circle at 18% -10%, rgba(67, 141, 206, 0.14), transparent 34%), linear-gradient(180deg, rgba(17, 24, 39, 0.98) 0%, rgba(10, 15, 26, 0.99) 100%)",
+    "--layout-topbar-border": "rgba(148, 163, 184, 0.08)",
+    "--layout-topbar-shadow": "0 10px 24px rgba(0, 0, 0, 0.34)",
+
+    // Component tokens (暗色组件)
+    "--button-primary-bg": "linear-gradient(180deg, #4a8fd4 0%, #2f6cae 100%)",
+    "--button-primary-shadow": "0 12px 24px rgba(47, 108, 174, 0.35)",
+    "--button-secondary-bg": "rgba(107, 163, 224, 0.10)",
+    "--button-secondary-border": "rgba(107, 163, 224, 0.20)",
+    "--button-danger-bg": "linear-gradient(180deg, #e85d5d 0%, #c44242 100%)",
+    "--button-danger-shadow": "0 12px 24px rgba(196, 66, 66, 0.35)",
+    "--input-bg": "#0d1520",
+    "--input-focus-border": "rgba(107, 163, 224, 0.50)",
+    "--input-focus-ring": "0 0 0 4px rgba(107, 163, 224, 0.12)",
+
+    // Derived gradient tokens (暗色版)
+    "--brand-gradient-start": "#4a8fd4",
+    "--brand-gradient-end": "#1d4f82",
+    "--bg-gradient-accent-start": "#111827",
+    "--bg-gradient-accent-end": "#0e1524",
+    "--bg-gradient-warning-start": "#1a1508",
+    "--bg-gradient-warning-end": "#111827",
+    "--bg-gradient-alert-start": "#1a100c",
+    "--bg-gradient-alert-end": "#111827",
+    "--state-gradient-success-start": "#1c7c4d",
+    "--state-gradient-success-end": "#3db87a",
+    "--state-gradient-warning-start": "#b27407",
+    "--state-gradient-warning-end": "#fbbf24",
+    "--state-gradient-muted-start": "#475569",
+    "--state-gradient-muted-end": "#64748b",
+    "--state-gradient-info-start": "#2665b2",
+    "--state-gradient-info-end": "#7dd3fc",
+    "--state-gradient-danger-start": "#991b1b",
+    "--state-gradient-danger-end": "#f87171",
+    "--color-danger-strong": "#ef4444",
+    "--workbench-page-bg": "transparent",
+    "--workbench-panel-bg": "rgba(15, 23, 36, 0.88)",
+    "--workbench-widget-bg": "rgba(17, 24, 39, 0.96)",
+    "--workbench-widget-border": "rgba(148, 163, 184, 0.14)",
+    "--workbench-widget-shadow": "0 18px 42px rgba(0, 0, 0, 0.28)",
+    "--workbench-highlight-bg": "rgba(107, 163, 224, 0.12)",
+    "--workbench-accent-color": "#8fbff0",
+    "--workbench-widget-radius": "22px",
+    },
   },
 };

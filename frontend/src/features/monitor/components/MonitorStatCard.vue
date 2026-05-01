@@ -2,7 +2,7 @@
   <article :class="cardClass">
     <component :is="labelTag" :class="labelClass">{{ label }}</component>
     <strong :class="valueClass">{{ value }}</strong>
-    <p :class="noteClass">{{ note }}</p>
+    <p v-if="note" :class="noteClass">{{ note }}</p>
   </article>
 </template>
 

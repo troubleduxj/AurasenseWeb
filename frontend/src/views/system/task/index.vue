@@ -303,45 +303,4 @@ onMounted(() => {
 });
 </script>
 
-<style scoped>
-.page-toolbar {
-  display: flex;
-  gap: 8px;
-}
-
-.detail-toolbar {
-  justify-content: flex-end;
-}
-
-.ghost-button {
-  padding: 6px 14px;
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text, #374151);
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.ghost-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.danger-button {
-  padding: 6px 14px;
-  border: 1px solid var(--color-danger, #ef4444);
-  border-radius: 6px;
-  background: var(--color-danger-50, #fef2f2);
-  color: var(--color-danger, #ef4444);
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.summary-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
-}
-</style>
 

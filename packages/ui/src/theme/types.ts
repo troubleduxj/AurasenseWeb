@@ -5,22 +5,31 @@
 import type { Palette } from "./tokens/colors";
 
 /** 预设名称 */
-export type ThemePresetName = "industrial-blue" | "dark" | string;
+export type ThemePresetName = "industrial-blue" | "contrast" | "fresh" | string;
 
 /** 主题模式 */
 export type ThemeMode = "light" | "dark" | "auto";
 
-/** 单条主题预设定义 */
-export interface ThemePreset {
-  name: ThemePresetName;
+/** 密度模式 */
+export type DensityMode = "compact" | "default" | "comfortable";
+
+/** 单条主题变体定义 */
+export interface ThemeVariant {
   /** 主色色相 (0–360) */
   baseHue: number;
   /** 饱和度缩放 (0–1) */
   saturationScale: number;
-  /** 是否为暗色基础 */
-  isDark: boolean;
-  /** Token 覆盖 */
+  /** 当前变体下的精细化 Token 覆盖 */
   overrides?: Partial<ThemeTokens>;
+}
+
+/** 单条主题预设定义 */
+export interface ThemePreset {
+  name: ThemePresetName;
+  /** 亮色变体 */
+  light: ThemeVariant;
+  /** 暗色变体 */
+  dark: ThemeVariant;
 }
 
 /** 单条语义映射规则 */
@@ -109,6 +118,10 @@ export interface ThemeEngineConfig {
 export interface UserThemePreference {
   mode: ThemeMode;
   preset: ThemePresetName;
+  /** 密度模式 */
+  density?: DensityMode;
   /** 自定义主色色相 */
   customHue?: number;
+  /** 自定义主色饱和度 */
+  customSaturation?: number;
 }

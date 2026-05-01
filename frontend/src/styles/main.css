@@ -2,10 +2,11 @@
  * main.css — 样式聚合入口
  *
  * 按职责拆分为独立文件，避免单文件臃肿（目标 < 500 行）。
- * legacy-tokens.css 已废弃，保留作回退参考，待全量迁移后移除。
+ * 主题兜底层已拆分为 `base.css` + `theme-fallback.css`，避免 fallback 与运行时主题双源漂移。
  */
 
-@import './legacy-tokens.css';
+@import './base.css';
+@import './theme-fallback.css';
 @import './layout.css';
 @import './components.css';
 @import './utilities.css';

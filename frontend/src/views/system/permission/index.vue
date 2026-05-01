@@ -36,22 +36,24 @@
         :meta="t('system.permission.roleQueryView.meta', { count: selectedRoleSummary.total })"
       />
 
-      <div class="role-summary-strip">
-        <div class="role-summary-card">
-          <label>{{ t('system.permission.roleQueryView.pagePermissions') }}</label>
-          <strong>{{ selectedRoleSummary.viewCount }}</strong>
-          <p>{{ t('system.permission.roleQueryView.pagePermissionsNote') }}</p>
-        </div>
-        <div class="role-summary-card">
-          <label>{{ t('system.permission.roleQueryView.actionPermissions') }}</label>
-          <strong>{{ selectedRoleSummary.actionCount }}</strong>
-          <p>{{ t('system.permission.roleQueryView.actionPermissionsNote') }}</p>
-        </div>
-        <div class="role-summary-card">
-          <label>{{ t('system.permission.roleQueryView.missingActions') }}</label>
-          <strong>{{ selectedRoleSummary.missingCount }}</strong>
-          <p>{{ t('system.permission.roleQueryView.missingActionsNote') }}</p>
-        </div>
+      <div class="summary-strip permission-role-summary-strip">
+        <MonitorStatCard
+          :label="t('system.permission.roleQueryView.pagePermissions')"
+          :value="selectedRoleSummary.viewCount"
+          :note="t('system.permission.roleQueryView.pagePermissionsNote')"
+          tone="accent"
+        />
+        <MonitorStatCard
+          :label="t('system.permission.roleQueryView.actionPermissions')"
+          :value="selectedRoleSummary.actionCount"
+          :note="t('system.permission.roleQueryView.actionPermissionsNote')"
+        />
+        <MonitorStatCard
+          :label="t('system.permission.roleQueryView.missingActions')"
+          :value="selectedRoleSummary.missingCount"
+          :note="t('system.permission.roleQueryView.missingActionsNote')"
+          tone="warning"
+        />
       </div>
 
       <div v-if="selectedRoleGroups.length === 0" class="state-banner">{{ t('system.permission.matrix.noData') }}</div>
@@ -189,83 +191,37 @@
       </div>
     </section>
 
+    <section class="page-card">
+      <SchemaListSection
+        :columns="permissionTableColumns"
+        :rows="filteredRows"
+        :loading="loading"
+        :error-message="errorMessage"
+        :loading-text="t('system.permission.loading')"
+        :empty-text="t('system.permission.matrix.noPermissions')"
+        :row-key="(item) => item.permission_code"
+        headerless
+        :toolbar-title="t('system.permission.matrix.title')"
+        :toolbar-description="t('system.permission.matrix.description')"
+        :toolbar-selection-count="selectedRole ? selectedRoleSummary.total : null"
+        :toolbar-selection-unit="t('common.itemsUnit')"
+      >
+        <template #toolbarLeading>
+          <span class="session-toolbar-leading">
+            {{ t('system.permission.matrix.moduleCount', { count: permissionGroups.length }) }}
+          </span>
+        </template>
+      </SchemaListSection>
+    </section>
+
     <SchemaDetailModal
       :open="Boolean(detailRow)"
       :title="t('system.permission.detailModal.title')"
       :description="t('system.permission.detailModal.description')"
+      :summary-items="detailSummaryItems"
+      :sections="detailSections"
       @close="closeDetail"
-    >
-      <template v-if="detailRow">
-        <div class="detail-grid">
-          <article class="detail-card">
-            <span class="detail-label">{{ t('system.permission.detailModal.permissionCode') }}</span>
-            <strong>{{ detailRow.permission_code }}</strong>
-          </article>
-          <article class="detail-card">
-            <span class="detail-label">{{ t('system.permission.detailModal.module') }}</span>
-            <strong>{{ detailRow.moduleLabel }}</strong>
-          </article>
-          <article class="detail-card">
-            <span class="detail-label">{{ t('system.permission.detailModal.resource') }}</span>
-            <strong>{{ detailRow.resourceLabel }}</strong>
-          </article>
-          <article class="detail-card">
-            <span class="detail-label">{{ t('system.permission.detailModal.actionType') }}</span>
-            <strong>{{ detailRow.actionLabel }}</strong>
-          </article>
-        </div>
-
-        <div class="detail-stack">
-          <section class="detail-section">
-            <h3>{{ t('system.permission.detailModal.menuSource') }}</h3>
-            <dl class="detail-list">
-              <div>
-                <dt>{{ t('system.permission.detailModal.menuTitle') }}</dt>
-                <dd>{{ detailRow.menu_title }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.menuCode') }}</dt>
-                <dd>{{ detailRow.menu_code }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.menuType') }}</dt>
-                <dd>{{ labelPermissionMenuType(detailRow.menu_type) }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.routePath') }}</dt>
-                <dd>{{ detailRow.path || "-" }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.routeName') }}</dt>
-                <dd>{{ detailRow.route_name || "-" }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.componentPath') }}</dt>
-                <dd>{{ detailRow.component || "-" }}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <section class="detail-section">
-            <h3>{{ t('system.permission.detailModal.grantCoverage') }}</h3>
-            <dl class="detail-list">
-              <div>
-                <dt>{{ t('system.permission.detailModal.grantedRoles') }}</dt>
-                <dd>{{ detailRow.role_names.join("、") || "-" }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.currentUser') }}</dt>
-                <dd>{{ detailRow.current_user_has_permission ? t('system.permission.detailModal.currentUserHas') : t('system.permission.detailModal.currentUserLacks') }}</dd>
-              </div>
-              <div>
-                <dt>{{ t('system.permission.detailModal.descriptionLabel') }}</dt>
-                <dd>{{ detailRow.description || "-" }}</dd>
-              </div>
-            </dl>
-          </section>
-        </div>
-      </template>
-    </SchemaDetailModal>
+    />
   </section>
 </template>
 
@@ -276,6 +232,9 @@ import { useI18n } from "vue-i18n";
 import { fetchSystemMenus, fetchSystemRoles, type SystemMenu, type SystemRole } from "@/api/system/management";
 import SchemaDetailModal from "@/components/common/SchemaDetailModal.vue";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
+import SchemaListSection from "@/components/common/SchemaListSection.vue";
+import type { SchemaDetailSection, SchemaDetailSummaryItem } from "@/components/common/detailSchema";
+import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFilterField } from "@/components/common/filterSchema";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
@@ -497,6 +456,102 @@ const filterFields = computed<SchemaFilterField[]>(() => [
   },
 ]);
 
+const permissionTableColumns = computed<SchemaTableColumn<PermissionRow>[]>(() => [
+  {
+    key: "permission_code",
+    label: t("system.permission.detailModal.permissionCode"),
+    kind: "meta",
+    value: (row) => row.permission_code,
+    meta: (row) => row.menu_title,
+    width: "25%",
+  },
+  {
+    key: "module",
+    label: t("system.permission.detailModal.module"),
+    value: (row) => row.moduleLabel,
+    width: "12%",
+  },
+  {
+    key: "resource",
+    label: t("system.permission.detailModal.resource"),
+    value: (row) => row.resourceLabel,
+    width: "16%",
+  },
+  {
+    key: "action",
+    label: t("system.permission.detailModal.actionType"),
+    kind: "tag",
+    value: (row) => row.actionLabel,
+    width: "12%",
+  },
+  {
+    key: "coverage",
+    label: t("system.permission.detailModal.grantedRoles"),
+    value: (row) => row.role_names.join("、") || "-",
+    width: "20%",
+  },
+  {
+    key: "actions",
+    label: t("common.action"),
+    kind: "actions",
+    width: "120px",
+    actions: [
+      {
+        key: "detail",
+        label: t("common.detail"),
+        onClick: (row) => openDetail(row),
+      },
+    ],
+  },
+]);
+
+const detailSummaryItems = computed<SchemaDetailSummaryItem[]>(() => {
+  if (!detailRow.value) {
+    return [];
+  }
+
+  return [
+    { key: "permissionCode", label: t("system.permission.detailModal.permissionCode"), value: detailRow.value.permission_code },
+    { key: "module", label: t("system.permission.detailModal.module"), value: detailRow.value.moduleLabel },
+    { key: "resource", label: t("system.permission.detailModal.resource"), value: detailRow.value.resourceLabel },
+    { key: "actionType", label: t("system.permission.detailModal.actionType"), value: detailRow.value.actionLabel },
+  ];
+});
+
+const detailSections = computed<SchemaDetailSection[]>(() => {
+  if (!detailRow.value) {
+    return [];
+  }
+
+  return [
+    {
+      key: "menuSource",
+      title: t("system.permission.detailModal.menuSource"),
+      fields: [
+        { key: "menuTitle", label: t("system.permission.detailModal.menuTitle"), value: detailRow.value.menu_title },
+        { key: "menuCode", label: t("system.permission.detailModal.menuCode"), value: detailRow.value.menu_code },
+        { key: "menuType", label: t("system.permission.detailModal.menuType"), value: labelPermissionMenuType(detailRow.value.menu_type) },
+        { key: "routePath", label: t("system.permission.detailModal.routePath"), value: detailRow.value.path || "-" },
+        { key: "routeName", label: t("system.permission.detailModal.routeName"), value: detailRow.value.route_name || "-" },
+        { key: "componentPath", label: t("system.permission.detailModal.componentPath"), value: detailRow.value.component || "-" },
+      ],
+    },
+    {
+      key: "grantCoverage",
+      title: t("system.permission.detailModal.grantCoverage"),
+      fields: [
+        { key: "grantedRoles", label: t("system.permission.detailModal.grantedRoles"), value: detailRow.value.role_names.join("、") || "-" },
+        {
+          key: "currentUser",
+          label: t("system.permission.detailModal.currentUser"),
+          value: detailRow.value.current_user_has_permission ? t("system.permission.detailModal.currentUserHas") : t("system.permission.detailModal.currentUserLacks"),
+        },
+        { key: "descriptionLabel", label: t("system.permission.detailModal.descriptionLabel"), value: detailRow.value.description || "-" },
+      ],
+    },
+  ];
+});
+
 function applyFilterState(next: Record<string, string>) {
   filters.keyword = next.keyword ?? "";
   filters.module = next.module ?? "";
@@ -643,127 +698,4 @@ onMounted(() => {
 });
 </script>
 
-<style scoped>
-.permission-group-stack {
-  display: grid;
-  gap: 18px;
-}
-
-.permission-group-card {
-  display: grid;
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-}
-
-.permission-group-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.permission-group-header h3 {
-  margin: 0 0 4px;
-}
-
-.permission-group-header p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.permission-resource-table {
-  overflow-x: auto;
-}
-
-.permission-cell {
-  display: grid;
-  gap: 2px;
-  min-width: 150px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-alt);
-  text-align: left;
-}
-
-.permission-cell strong {
-  font-size: 13px;
-}
-
-.permission-cell span,
-.permission-cell small {
-  color: var(--color-text-muted);
-}
-
-.permission-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.permission-chip {
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface-alt);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.permission-chip-missing {
-  border-color: color-mix(in srgb, var(--color-danger) 40%, var(--color-border));
-  background: color-mix(in srgb, var(--color-danger) 8%, white);
-  color: var(--color-danger);
-}
-
-.permission-chip-complete {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 10px;
-  border: 1px solid color-mix(in srgb, var(--color-success) 40%, var(--color-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-success) 8%, white);
-  color: var(--color-success);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.role-summary-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.role-summary-card {
-  display: grid;
-  gap: 6px;
-  padding: 16px 18px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-alt);
-}
-
-.role-summary-card label {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.role-summary-card strong {
-  font-size: 28px;
-  line-height: 1;
-}
-
-.role-summary-card p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-</style>
 

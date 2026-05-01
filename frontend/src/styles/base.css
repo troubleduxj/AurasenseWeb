@@ -1,0 +1,44 @@
+/**
+ * base.css — 全局基础样式
+ *
+ * 仅保留 reset、字体和文档级基础布局规则。
+ * 主题变量兜底请放在 theme-fallback.css 中，避免形成第二套完整主题来源。
+ */
+
+:root {
+  font-family: var(--font-ui, "Bahnschrift", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+  color: var(--color-text-primary, #142535);
+  background:
+    radial-gradient(circle at top right, rgba(110, 169, 228, 0.16), transparent 28%),
+    linear-gradient(180deg, #eef4f8 0%, var(--color-bg-page, #e6edf5) 100%);
+  line-height: 1.5;
+  font-weight: 400;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100vh;
+}
+
+body {
+  margin: 0;
+  color: var(--color-text-primary, #142535);
+  background: transparent;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}

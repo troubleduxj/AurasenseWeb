@@ -20,6 +20,10 @@
           pref.mode === 'dark' ||
           (pref.mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
+        if (pref.preset === 'dark') {
+          pref.preset = 'industrial-blue';
+        }
+
         // 双变体：dataset.theme 保持预设名不变，不再降级到 "dark"
         document.documentElement.dataset.theme = pref.preset;
 

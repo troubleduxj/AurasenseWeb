@@ -1,404 +1,521 @@
 <template>
-  <section class="home-dashboard">
-    <!-- 欢迎卡片 -->
-    <div class="home-card welcome-card">
-      <div class="welcome-left">
-        <BaseAvatar :seed="displayName" :size="56" fallback="initials" />
-        <div class="welcome-text">
-          <h2 class="welcome-greeting">{{ greeting }}，{{ displayName }}</h2>
-          <p class="welcome-subtitle">{{ t('home.welcome.subtitle') }}</p>
+  <section class="page-container page-stack workbench-page">
+    <div
+      v-for="section in workbenchSections"
+      :key="section.key"
+      class="workbench-section"
+      :class="`workbench-section-${section.key}`"
+    >
+      <header class="base-section-header workbench-section__header">
+        <div class="base-section-header-copy">
+          <h2>
+            <Icon :icon="section.icon" width="16" height="16" />
+            <span>{{ section.title }}</span>
+          </h2>
+          <p>{{ section.description }}</p>
         </div>
+        <div class="base-section-header-meta">
+          {{ section.widgets.length }}/{{ section.availableWidgets.length }}
+        </div>
+      </header>
+
+      <div v-if="section.widgets.length > 0" class="workbench-grid">
+        <WorkbenchWidgetHost
+          v-for="widget in section.widgets"
+          :key="widget.key"
+          :widget="widget"
+          :display-width="widget.displayWidth"
+        />
       </div>
-      <div class="welcome-right">
-        <div v-for="stat in welcomeStats" :key="stat.label" class="welcome-stat">
-          <span class="welcome-stat-value">{{ stat.value }}</span>
-          <span class="welcome-stat-label">{{ stat.label }}</span>
+
+      <div v-else class="base-panel base-panel-soft workbench-empty">
+        <div class="workbench-empty__copy">
+          <strong>{{ section.emptyTitle }}</strong>
+          <p>{{ section.emptyDescription }}</p>
         </div>
+        <button type="button" class="base-button base-button-ghost" @click="toggleManagePanel">
+          管理当前分区
+        </button>
       </div>
     </div>
 
-    <!-- 彩色指标卡片 -->
-    <div class="metric-grid">
-      <article
-        v-for="card in metricCards"
-        :key="card.key"
-        class="metric-card"
-        :style="{ background: card.gradient }"
-      >
-        <div class="metric-title">{{ card.title }}</div>
-        <div class="metric-body">
-          <Icon :icon="card.icon" width="28" height="28" />
-          <span class="metric-value">{{ card.value }}</span>
-        </div>
-      </article>
-    </div>
+    <div
+      v-if="managePanelVisible"
+      class="workbench-manage-overlay"
+      role="presentation"
+      @click.self="managePanelVisible = false"
+    >
+      <section class="base-panel workbench-manage-panel" role="dialog" aria-modal="true" aria-labelledby="workbench-manage-title">
+        <header class="base-modal-header workbench-manage-panel__header">
+          <div class="base-modal-header-copy">
+            <h2 id="workbench-manage-title">工作台布局管理</h2>
+            <p>支持按当前用户隐藏卡片，并对同分区卡片进行基础排序，结果会保存在本地。</p>
+            <p>
+              当前推荐模板：{{ recommendedTemplate.label }}。
+              {{ recommendedTemplate.description }}
+            </p>
+          </div>
+          <div class="base-modal-header-actions">
+            <button type="button" class="base-button base-button-ghost" @click="applyRecommendedLayout">
+              套用推荐布局
+            </button>
+            <button type="button" class="base-button base-button-ghost" @click="resetLayout">
+              恢复默认
+            </button>
+            <button type="button" class="base-button base-button-primary" @click="managePanelVisible = false">
+              完成
+            </button>
+          </div>
+        </header>
 
-    <!-- 图表区域 -->
-    <div class="chart-grid">
-      <section class="home-card chart-card">
-        <v-chart class="trend-chart" :option="lineOption" autoresize />
-      </section>
-      <section class="home-card chart-card">
-        <v-chart class="donut-chart-echarts" :option="pieOption" autoresize />
+        <div class="workbench-manage-sections">
+          <section
+            v-for="section in workbenchSections"
+            :key="`${section.key}-manage`"
+            class="workbench-manage-section"
+          >
+            <header class="workbench-manage-section__header">
+              <div>
+                <strong>{{ section.title }}</strong>
+                <p>{{ section.description }}</p>
+              </div>
+              <span>{{ section.availableWidgets.length }} 个卡片</span>
+            </header>
+
+            <div v-if="section.availableWidgets.length > 0" class="workbench-manage-list">
+              <article
+                v-for="(widget, widgetIndex) in section.availableWidgets"
+                :key="widget.key"
+                class="workbench-manage-item"
+              >
+                <label class="base-checkbox workbench-manage-item__checkbox">
+                  <input
+                    :checked="!hiddenWidgetKeySet.has(widget.key)"
+                    type="checkbox"
+                    @change="handleWidgetVisibilityChange(widget.key, $event)"
+                  />
+                  <span class="base-checkbox-copy">
+                    <strong>{{ widget.title }}</strong>
+                    <span class="workbench-manage-item__meta">
+                      {{ resolvePluginName(widget.plugin) }} · {{ resolveWidthLabel(widget.width) }}
+                    </span>
+                    <span
+                      v-if="preferences.templateKey === recommendedTemplate.key && !hiddenWidgetKeySet.has(widget.key)"
+                      class="workbench-manage-item__hint"
+                    >
+                      已纳入当前推荐布局
+                    </span>
+                  </span>
+                </label>
+
+                <div class="workbench-manage-item__actions">
+                  <button
+                    type="button"
+                    class="base-button base-button-ghost workbench-manage-item__button"
+                    :disabled="widgetIndex === 0"
+                    @click="moveWidget(section.key, widget.key, -1)"
+                  >
+                    上移
+                  </button>
+                  <button
+                    type="button"
+                    class="base-button base-button-ghost workbench-manage-item__button"
+                    :disabled="widgetIndex === section.availableWidgets.length - 1"
+                    @click="moveWidget(section.key, widget.key, 1)"
+                  >
+                    下移
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <div v-else class="workbench-manage-section__empty">
+              当前角色下暂无可配置卡片。
+            </div>
+          </section>
+        </div>
       </section>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { computed, onBeforeUnmount, ref } from "vue";
 import { Icon } from "@iconify/vue";
-import BaseAvatar from "@/components/common/BaseAvatar.vue";
-import { use } from "echarts/core";
-import { CanvasRenderer } from "echarts/renderers";
-import { LineChart, PieChart } from "echarts/charts";
+
+import WorkbenchWidgetHost from "@/features/workbench/components/WorkbenchWidgetHost.vue";
 import {
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-} from "echarts/components";
-import VChart from "vue-echarts";
-import { useAuthStore } from "@/store/auth";
+  onApplyWorkbenchTemplate,
+  onToggleWorkbenchManage,
+} from "@/features/workbench/actions";
+import {
+  workbenchSectionMeta,
+  workbenchSectionOrder,
+} from "@/features/workbench/sections";
+import { useWorkbenchWidgets } from "@/features/workbench/composables/useWorkbenchWidgets";
+import type {
+  WorkbenchWidgetArea,
+  WorkbenchWidgetDefinition,
+  WorkbenchWidgetWidth,
+} from "@/features/workbench/types";
 
-use([CanvasRenderer, LineChart, PieChart, GridComponent, TooltipComponent, LegendComponent]);
+type DisplayWidth = WorkbenchWidgetWidth | "half";
+type DisplayWidget = WorkbenchWidgetDefinition & { displayWidth: DisplayWidth };
 
-const { t } = useI18n();
-const authStore = useAuthStore();
+const {
+  preferences,
+  recommendedTemplate,
+  availableWidgets,
+  availableWidgetsByArea,
+  visibleWidgets,
+  widgetsByArea,
+  hiddenWidgetKeySet,
+  setWidgetHidden,
+  setWidgetOrder,
+  applyTemplate,
+  resetPreferences,
+} = useWorkbenchWidgets();
 
-const displayName = computed(() => authStore.displayName || t("common.userFallback", "用户"));
+const managePanelVisible = ref(false);
 
-const greeting = computed(() => {
-  const hour = new Date().getHours();
-  if (hour < 12) return t("home.greeting.morning");
-  if (hour < 18) return t("home.greeting.afternoon");
-  return t("home.greeting.evening");
-});
+const pluginNameMap: Record<string, string> = {
+  framework: "框架内置",
+  home: "平台内置",
+  monitor: "监测插件",
+  system: "系统插件",
+  platform: "平台插件",
+};
 
-const welcomeStats = [
-  { label: t("home.stats.users"), value: 12 },
-  { label: t("home.stats.roles"), value: 5 },
-  { label: t("home.stats.menus"), value: 28 },
-];
+const widthLabelMap = {
+  sm: "窄卡片",
+  md: "标准卡片",
+  lg: "宽卡片",
+  half: "半宽卡片",
+  full: "全宽卡片",
+} as const;
 
-const metricCards = [
-  {
-    key: "visitCount",
-    title: t("home.cards.visitCount", "访问量"),
-    value: "9,725",
-    icon: "carbon:chart-bar",
-    gradient: "linear-gradient(135deg, #ec4786 0%, #b955a4 100%)",
-  },
-  {
-    key: "turnover",
-    title: t("home.cards.turnover", "成交额"),
-    value: "$1,026",
-    icon: "carbon:currency-yen",
-    gradient: "linear-gradient(135deg, #865ec0 0%, #5144b4 100%)",
-  },
-  {
-    key: "downloadCount",
-    title: t("home.cards.downloadCount", "下载量"),
-    value: "970,925",
-    icon: "carbon:document-download",
-    gradient: "linear-gradient(135deg, #56cdf3 0%, #719de3 100%)",
-  },
-  {
-    key: "dealCount",
-    title: t("home.cards.dealCount", "成交量"),
-    value: "9,527",
-    icon: "carbon:registered-trademark",
-    gradient: "linear-gradient(135deg, #fcbc25 0%, #f68057 100%)",
-  },
-];
+function normalizeSectionWidgetLayout(widgets: WorkbenchWidgetDefinition[]): DisplayWidget[] {
+  const fullWidgets = widgets.filter(widget => widget.width === "full");
+  const regularWidgets = widgets.filter(widget => widget.width !== "full");
 
-// 近7天日期标签
-const trendLabels = computed(() => {
-  const days: string[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    days.push(`${d.getMonth() + 1}/${d.getDate()}`);
+  const normalizedRegularWidgets = (() => {
+    if (regularWidgets.length === 0) {
+      return [] as DisplayWidget[];
+    }
+
+    if (regularWidgets.length === 1) {
+      return regularWidgets.map(widget => ({ ...widget, displayWidth: "full" as const }));
+    }
+
+    if (regularWidgets.length === 2) {
+      return regularWidgets.map(widget => ({ ...widget, displayWidth: "half" as const }));
+    }
+
+    return regularWidgets.map(widget => ({
+      ...widget,
+      displayWidth: widget.width ?? "md",
+    }));
+  })();
+
+  const normalizedFullWidgets = fullWidgets.map(widget => ({
+    ...widget,
+    displayWidth: "full" as const,
+  }));
+
+  return widgets.map((widget) => {
+    const fromFull = normalizedFullWidgets.find(item => item.key === widget.key);
+    if (fromFull) {
+      return fromFull;
+    }
+
+    const fromRegular = normalizedRegularWidgets.find(item => item.key === widget.key);
+    if (fromRegular) {
+      return fromRegular;
+    }
+
+    return {
+      ...widget,
+      displayWidth: widget.width ?? "md",
+    };
+  });
+}
+
+const workbenchSections = computed(() =>
+  workbenchSectionOrder
+    .map((key) => ({
+      ...workbenchSectionMeta[key],
+      widgets: normalizeSectionWidgetLayout(widgetsByArea.value[key]),
+      availableWidgets: availableWidgetsByArea.value[key],
+    }))
+    .filter(section => section.availableWidgets.length > 0),
+);
+
+function toggleManagePanel() {
+  managePanelVisible.value = !managePanelVisible.value;
+}
+
+function resolvePluginName(plugin: string) {
+  return pluginNameMap[plugin] ?? plugin;
+}
+
+function resolveWidthLabel(width: WorkbenchWidgetWidth | undefined) {
+  return widthLabelMap[width ?? "md"];
+}
+
+function handleWidgetVisibilityChange(widgetKey: string, event: Event) {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) {
+    return;
   }
-  return days;
+
+  setWidgetHidden(widgetKey, !target.checked);
+}
+
+function moveWidget(area: WorkbenchWidgetArea, widgetKey: string, direction: -1 | 1) {
+  const keys = availableWidgetsByArea.value[area].map(widget => widget.key);
+  const currentIndex = keys.indexOf(widgetKey);
+  const targetIndex = currentIndex + direction;
+
+  if (currentIndex < 0 || targetIndex < 0 || targetIndex >= keys.length) {
+    return;
+  }
+
+  const nextKeys = [...keys];
+  const [movedKey] = nextKeys.splice(currentIndex, 1);
+  nextKeys.splice(targetIndex, 0, movedKey);
+  setWidgetOrder(area, nextKeys);
+}
+
+function resetLayout() {
+  resetPreferences();
+}
+
+function applyRecommendedLayout() {
+  applyTemplate(recommendedTemplate.value);
+}
+
+const offApplyTemplate = onApplyWorkbenchTemplate(() => {
+  applyRecommendedLayout();
 });
 
-const downloadValues = [4500, 6200, 5800, 7200, 4900, 6300, 7100];
-const registerValues = [6800, 8200, 9300, 8600, 7200, 7800, 8500];
+const offToggleManage = onToggleWorkbenchManage(() => {
+  toggleManagePanel();
+});
 
-const lineOption = computed(() => ({
-  tooltip: {
-    trigger: "axis",
-    axisPointer: {
-      type: "cross",
-      label: { backgroundColor: "#6a7985" },
-    },
-  },
-  legend: {
-    data: [t("home.charts.downloadCount", "下载量"), t("home.charts.registerCount", "注册量")],
-    top: 0,
-    textStyle: { color: "#64748b" },
-  },
-  grid: { top: 40, right: 20, bottom: 24, left: 50 },
-  xAxis: {
-    type: "category",
-    boundaryGap: false,
-    data: trendLabels.value,
-    axisLine: { lineStyle: { color: "#e2e8f0" } },
-    axisLabel: { color: "#94a3b8" },
-  },
-  yAxis: {
-    type: "value",
-    splitLine: { lineStyle: { color: "#f1f5f9" } },
-    axisLabel: { color: "#94a3b8" },
-  },
-  series: [
-    {
-      name: t("home.charts.downloadCount", "下载量"),
-      type: "line",
-      smooth: true,
-      stack: "Total",
-      symbol: "circle",
-      symbolSize: 6,
-      lineStyle: { color: "#8e9dff", width: 2 },
-      itemStyle: { color: "#8e9dff" },
-      areaStyle: {
-        color: {
-          type: "linear",
-          x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0.25, color: "#8e9dff" },
-            { offset: 1, color: "#fff" },
-          ],
-        },
-      },
-      emphasis: { focus: "series" },
-      data: downloadValues,
-    },
-    {
-      name: t("home.charts.registerCount", "注册量"),
-      type: "line",
-      smooth: true,
-      stack: "Total",
-      symbol: "circle",
-      symbolSize: 6,
-      lineStyle: { color: "#26deca", width: 2 },
-      itemStyle: { color: "#26deca" },
-      areaStyle: {
-        color: {
-          type: "linear",
-          x: 0, y: 0, x2: 0, y2: 1,
-          colorStops: [
-            { offset: 0.25, color: "#26deca" },
-            { offset: 1, color: "#fff" },
-          ],
-        },
-      },
-      emphasis: { focus: "series" },
-      data: registerValues,
-    },
-  ],
-}));
-
-const pieOption = computed(() => ({
-  tooltip: { trigger: "item" },
-  legend: {
-    bottom: "1%",
-    left: "center",
-    itemStyle: { borderWidth: 0 },
-    textStyle: { color: "#64748b" },
-  },
-  series: [
-    {
-      type: "pie",
-      radius: ["45%", "75%"],
-      center: ["50%", "45%"],
-      avoidLabelOverlap: false,
-      itemStyle: {
-        borderRadius: 10,
-        borderColor: "#fff",
-        borderWidth: 1,
-      },
-      label: { show: false, position: "center" },
-      emphasis: {
-        label: { show: true, fontSize: 14, fontWeight: "bold" },
-      },
-      labelLine: { show: false },
-      color: ["#5da8ff", "#8e9dff", "#fedc69", "#26deca"],
-      data: [
-        { value: 1048, name: t("home.pie.searchEngine", "搜索引擎") },
-        { value: 735, name: t("home.pie.directAccess", "直接访问") },
-        { value: 580, name: t("home.pie.emailMarketing", "邮件营销") },
-        { value: 484, name: t("home.pie.affiliateAd", "联盟广告") },
-      ],
-    },
-  ],
-}));
+onBeforeUnmount(() => {
+  offApplyTemplate();
+  offToggleManage();
+});
 </script>
 
 <style scoped>
-.home-dashboard {
-  display: flex;
-  flex-direction: column;
+.workbench-page {
+  --page-max-width: 100%;
+}
+
+.workbench-section {
+  display: grid;
   gap: 16px;
 }
 
-/* Soybean 风格卡片：纯白底、无 border、微圆角、淡阴影 */
-.home-card {
-  background: #ffffff;
-  border-radius: 6px;
-  padding: 20px;
-  box-shadow: 0 1px 2px rgba(0, 21, 41, 0.06);
+.workbench-section__header :deep(h2) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-/* 欢迎卡片 */
-.welcome-card {
+.workbench-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+  grid-auto-flow: row dense;
+}
+
+.workbench-section-overview .workbench-grid,
+.workbench-section-business .workbench-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.workbench-section-overview .workbench-grid {
+  grid-template-columns: 1fr;
+}
+
+.workbench-empty {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
+  border: 1px solid var(--workbench-widget-border, var(--color-border-default));
+  background:
+    radial-gradient(circle at top right, var(--workbench-highlight-bg, rgba(61, 122, 190, 0.08)), transparent 34%),
+    var(--workbench-panel-bg, var(--color-bg-surface));
 }
 
-.welcome-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.welcome-text {
+.workbench-empty__copy {
   display: grid;
   gap: 4px;
 }
 
-.welcome-greeting {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-  color: #1f1f1f;
-  line-height: 1.4;
-}
-
-.welcome-subtitle {
-  margin: 0;
+.workbench-empty__copy strong {
+  color: var(--color-text-primary);
   font-size: 14px;
-  color: #999;
-  line-height: 1.4;
 }
 
-.welcome-right {
-  display: flex;
-  gap: 32px;
-  flex-wrap: wrap;
-}
-
-.welcome-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 64px;
-}
-
-.welcome-stat-value {
-  font-size: 24px;
-  font-weight: 700;
-  color: #1f1f1f;
-  line-height: 1.2;
-}
-
-.welcome-stat-label {
+.workbench-empty__copy p {
+  margin: 0;
+  color: var(--color-text-secondary);
   font-size: 13px;
-  color: #999;
-  font-weight: 500;
+  line-height: 1.5;
 }
 
-/* 彩色指标卡片 */
-.metric-grid {
+.workbench-manage-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 40px 24px;
+  background: color-mix(in srgb, var(--color-text-primary) 18%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.workbench-manage-panel {
+  width: min(1080px, 100%);
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+}
+
+.workbench-manage-panel__header :deep(p) {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.workbench-manage-sections {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  gap: 18px;
 }
 
-.metric-card {
+.workbench-manage-section {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--workbench-widget-border, var(--color-border-default));
+  border-radius: 16px;
+  background: var(--workbench-panel-bg, color-mix(in srgb, var(--color-bg-surface-alt) 72%, var(--color-bg-surface)));
+}
+
+.workbench-manage-section__header {
   display: flex;
-  flex-direction: column;
-  padding: 16px;
-  border-radius: 6px;
-  color: #ffffff;
-  position: relative;
-  overflow: hidden;
-}
-
-.metric-title {
-  font-size: 14px;
-  font-weight: 500;
-  opacity: 0.92;
-}
-
-.metric-body {
-  display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-top: 12px;
+  gap: 12px;
 }
 
-.metric-value {
-  font-size: 28px;
+.workbench-manage-section__header strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.1;
-  color: #ffffff;
 }
 
-.metric-body > svg,
-.metric-body :deep(svg) {
-  color: #ffffff;
+.workbench-manage-section__header p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
-/* 图表区域 */
-.chart-grid {
+.workbench-manage-section__header span,
+.workbench-manage-section__empty {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.workbench-manage-list {
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 16px;
+  gap: 10px;
 }
 
-.chart-card {
-  padding: 16px 20px 20px;
+.workbench-manage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--workbench-widget-border, var(--color-border-default));
+  border-radius: 14px;
+  background: var(--workbench-widget-bg, var(--color-bg-surface));
 }
 
-.trend-chart {
-  width: 100%;
-  height: 300px;
+.workbench-manage-item__checkbox {
+  flex: 1;
+  min-width: 0;
 }
 
-.donut-chart-echarts {
-  width: 100%;
-  height: 300px;
+.workbench-manage-item__checkbox input {
+  margin-top: 2px;
 }
 
-/* 响应式 */
+.workbench-manage-item__meta {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.workbench-manage-item__hint {
+  color: var(--workbench-accent-color, var(--color-action-primary));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.workbench-manage-item__actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.workbench-manage-item__button {
+  min-height: 32px;
+  padding-inline: 12px;
+}
+
+.workbench-manage-item__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+@media (max-width: 1280px) {
+  .workbench-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1024px) {
-  .metric-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .workbench-empty,
+  .workbench-manage-item,
+  .workbench-manage-section__header {
+    flex-direction: column;
+    align-items: stretch;
   }
-  .chart-grid {
-    grid-template-columns: 1fr;
+
+  .workbench-manage-item__actions {
+    justify-content: flex-end;
   }
 }
 
-@media (max-width: 640px) {
-  .welcome-card {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .welcome-right {
-    width: 100%;
-    justify-content: space-around;
-    gap: 16px;
-  }
-  .metric-grid {
+@media (max-width: 768px) {
+  .workbench-grid {
     grid-template-columns: 1fr;
+  }
+
+  .workbench-manage-overlay {
+    padding: 20px 12px;
   }
 }
 </style>
-

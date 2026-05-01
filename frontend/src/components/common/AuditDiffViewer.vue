@@ -61,7 +61,7 @@ function formatValue(value: unknown): string {
 .audit-diff-viewer__empty {
   padding: 20px;
   text-align: center;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
 }
 
 .audit-diff-viewer__grid {
@@ -71,16 +71,16 @@ function formatValue(value: unknown): string {
 }
 
 .audit-diff-viewer__row {
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
   overflow: hidden;
 }
 
 .audit-diff-viewer__field {
   padding: 8px 12px;
-  background: var(--color-bg, #f9fafb);
+  background: var(--color-bg);
   font-weight: 600;
-  border-bottom: 1px solid var(--color-border-light, #f3f4f6);
+  border-bottom: 1px solid var(--color-border-light);
 }
 
 .audit-diff-viewer__values {
@@ -119,12 +119,12 @@ function formatValue(value: unknown): string {
 
 .audit-diff-viewer__label {
   font-size: 11px;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   text-transform: uppercase;
 }
 
 .audit-diff-viewer__arrow {
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   font-size: 14px;
   font-weight: 600;
 }

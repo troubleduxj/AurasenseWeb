@@ -6,6 +6,7 @@ import {
   type SystemConfigEntry,
   type SystemConfigUpdatePayload,
 } from "@/api/system/operations";
+import { normalizePresetName } from "@monitor-platform/ui";
 import type {
   BrandingSettings,
   FilterSettingItem,
@@ -21,6 +22,8 @@ import type {
   PageHeaderMode,
   ThemeSettings,
   ThemeMode,
+  ThemeBrandSettings,
+  ThemeDensity,
 } from "@/types/platformSettings";
 
 interface PlatformSettingsState {
@@ -77,6 +80,11 @@ const defaultNavigationSettings: Required<NavigationSettings> = {
 const defaultThemeSettings: Required<ThemeSettings> = {
   mode: "auto",
   preset: "industrial-blue",
+  density: "default",
+  brand: {
+    hue: 215,
+    saturation: 0.85,
+  },
   primary_hue: 215,
   allow_user_override: true,
 };
@@ -261,13 +269,35 @@ function normalizeThemeSettings(value: unknown): Required<ThemeSettings> {
     : defaultThemeSettings.mode;
 
   const preset = typeof value.preset === "string" && value.preset.trim()
-    ? value.preset.trim()
+    ? normalizePresetName(value.preset.trim())
     : defaultThemeSettings.preset;
 
-  const primaryHue = normalizePositiveInteger(value.primary_hue) ?? defaultThemeSettings.primary_hue;
+  const density = value.density === "compact" || value.density === "default" || value.density === "comfortable"
+    ? value.density
+    : defaultThemeSettings.density;
+
+  const legacyPrimaryHue = normalizePositiveInteger(value.primary_hue);
+  const brandValue = isObjectRecord(value.brand) ? value.brand : null;
+  const defaultHue = defaultThemeSettings.brand.hue ?? defaultThemeSettings.primary_hue;
+  const hue = normalizePositiveInteger(brandValue?.hue) ?? legacyPrimaryHue ?? defaultHue;
+  const saturationRaw = brandValue?.saturation;
+  const saturation = typeof saturationRaw === "number" && saturationRaw >= 0 && saturationRaw <= 1
+    ? saturationRaw
+    : defaultThemeSettings.brand.saturation;
+
   const allowUserOverride = normalizeBoolean(value.allow_user_override) ?? defaultThemeSettings.allow_user_override;
 
-  return { mode, preset, primary_hue: primaryHue, allow_user_override: allowUserOverride };
+  return {
+    mode,
+    preset,
+    density,
+    brand: {
+      hue,
+      saturation,
+    },
+    primary_hue: hue,
+    allow_user_override: allowUserOverride,
+  };
 }
 
 function normalizePageSettings(value: unknown): Required<PageSettingsConfig> {
@@ -484,7 +514,8 @@ export const usePlatformSettingsStore = defineStore("platformSettings", {
     async saveThemeSettings(payload: {
       mode: ThemeMode;
       preset: string;
-      primary_hue: number;
+      density: ThemeDensity;
+      brand: ThemeBrandSettings;
       allow_user_override?: boolean;
     }) {
       const entries = await fetchSystemConfigs();

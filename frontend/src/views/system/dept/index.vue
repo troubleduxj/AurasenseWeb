@@ -44,8 +44,8 @@
         <div v-else-if="loading" class="state-banner">{{ t('system.dept.loading') }}</div>
         <div v-else-if="treeNodes.length === 0" class="state-banner">{{ t('system.dept.empty') }}</div>
 
-        <div class="tree-shell">
-          <ul class="tree-list">
+        <div class="dept-tree-shell">
+          <ul class="dept-tree-list">
             <DepartmentTreeItem
               v-for="node in treeNodes"
               :key="node.id"
@@ -160,14 +160,14 @@ const DepartmentTreeItem = defineComponent({
   emits: ["edit"],
   setup(props, { emit }) {
     return () =>
-      h("li", { class: "tree-node" }, [
-        h("div", { class: "tree-node-card" }, [
-          h("div", { class: "tree-node-main" }, [
+      h("li", { class: "dept-tree-node" }, [
+        h("div", { class: "dept-tree-node-card" }, [
+          h("div", { class: "dept-tree-node-main" }, [
             h("strong", props.node.name),
-            h("span", { class: "tree-node-meta" }, props.node.code),
-            h("span", { class: "tree-node-meta" }, props.node.leader || t("system.dept.placeholder.noLeader")),
+            h("span", { class: "dept-tree-node-meta" }, props.node.code),
+            h("span", { class: "dept-tree-node-meta" }, props.node.leader || t("system.dept.placeholder.noLeader")),
           ]),
-          h("div", { class: "tree-node-actions" }, [
+          h("div", { class: "dept-tree-node-actions" }, [
             h(
               "span",
               {
@@ -192,7 +192,7 @@ const DepartmentTreeItem = defineComponent({
         props.node.children.length > 0
           ? h(
               "ul",
-              { class: "tree-list tree-list-child" },
+              { class: "dept-tree-list dept-tree-list-child" },
               props.node.children.map((child) =>
                 h(DepartmentTreeItem, {
                   node: child,
@@ -543,56 +543,4 @@ onMounted(() => {
   void loadWorkspace();
 });
 </script>
-
-<style scoped>
-.tree-shell {
-  display: grid;
-  gap: 12px;
-}
-
-.tree-list {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tree-list-child {
-  margin-top: 12px;
-  margin-left: 22px;
-}
-
-.tree-node-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 16px 18px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-alt);
-  box-shadow: var(--shadow-soft);
-}
-
-.tree-node-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-}
-
-.tree-node-meta {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.tree-node-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-</style>
 

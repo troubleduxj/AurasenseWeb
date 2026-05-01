@@ -1,5 +1,5 @@
 <template>
-  <MonitorModalShell
+  <BaseModalShell
     v-if="open"
     :open="open"
     :eyebrow="eyebrow"
@@ -28,7 +28,7 @@
 
       <slot name="after" />
     </template>
-  </MonitorModalShell>
+  </BaseModalShell>
 </template>
 
 <script setup lang="ts">
@@ -38,7 +38,7 @@ import type {
   SchemaDetailTimelineItem,
 } from "@/components/common/detailSchema";
 import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
-import MonitorModalShell from "@/features/monitor/components/MonitorModalShell.vue";
+import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import SchemaDetailPanel from "./SchemaDetailPanel.vue";
 
 withDefaults(

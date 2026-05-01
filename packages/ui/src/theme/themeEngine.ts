@@ -5,45 +5,170 @@
  * 支持动态切换、预览生成、元素级作用域。
  */
 
-import type { ThemePreset, ThemeTokens } from "./types";
+import type { ThemePreset, ThemeTokens, ThemeVariant } from "./types";
 import { generatePalette, paletteToCssVars } from "./tokens/colors";
-import { defaultSpacingTokens, spacingTokensToCssVars } from "./tokens/spacing";
+import { defaultSpacingTokens, compactSpacingTokens, comfortableSpacingTokens, spacingTokensToCssVars } from "./tokens/spacing";
+import { defaultComponentTokens, componentTokensToCssVars } from "./tokens/components";
+import { generateSemanticTokens } from "./tokens/semantic";
 
 const THEME_STYLE_ID = "theme-runtime-vars";
 const PREVIEW_STYLE_ID = "theme-preview-vars";
 
-/**
- * 根据预设生成完整的 Token 映射。
- *
- * 生成顺序：
- * 1. 基础色板 (generatePalette)
- * 2. 间距/圆角/动效 (spacing tokens)
- * 3. 预设覆盖层 (preset.overrides)
- */
-export function generateTokens(preset: ThemePreset): ThemeTokens {
-  const palette = generatePalette({
-    baseHue: preset.baseHue,
-    saturationScale: preset.saturationScale,
-    isDark: preset.isDark,
-  });
+/** Legacy Token → 语义化 Token 自动 alias 映射 */
+const LEGACY_ALIAS_MAP: Record<string, string> = {
+  "--primary-color": "--color-action-primary",
+  "--primary-color-pressed": "--color-action-primary-strong",
+  "--primary-color-soft": "--color-action-primary-soft",
+  "--background-color-base": "--color-bg-page",
+  "--background-color-elevated": "--color-bg-surface",
+  "--background-color-light": "--color-bg-surface-alt",
+  "--text-color-primary": "--color-text-primary",
+  "--text-color-secondary": "--color-text-secondary",
+  "--text-color-inverse": "--color-text-inverse",
+  "--border-color-base": "--color-border-default",
+  "--border-color-dark": "--color-border-emphasis",
+  "--success-color": "--color-status-success",
+  "--warning-color": "--color-status-warning",
+  "--error-color": "--color-status-danger",
+  "--info-color": "--color-status-info",
+  // 保留旧短名作为别名（用于 components.css 的平滑过渡）
+  "--color-border": "--color-border-default",
+  "--color-surface-alt": "--color-bg-surface-alt",
+  "--color-text": "--color-text-primary",
+  "--color-primary": "--color-action-primary",
+  "--color-primary-strong": "--color-action-primary-strong",
+  "--color-primary-soft": "--color-action-primary-soft",
+  "--color-danger": "--color-status-danger",
+  "--color-danger-soft": "--color-status-danger-soft",
+  "--color-success": "--color-status-success",
+  "--color-success-soft": "--color-status-success-soft",
+  "--color-warning": "--color-status-warning",
+  "--color-warning-soft": "--color-status-warning-soft",
+  "--color-info": "--color-status-info",
+  "--color-info-soft": "--color-status-info-soft",
+  "--color-danger-strong": "--color-status-danger",
+  "--color-bg-hover": "--color-bg-surface-alt",
+  "--color-surface-elevated": "--color-bg-surface-alt",
+  "--color-bg-danger-soft": "--color-status-danger-soft",
+  "--color-text-danger": "--color-status-danger",
+};
 
-  const colorVars = paletteToCssVars(palette);
-  const spacingVars = spacingTokensToCssVars(defaultSpacingTokens);
+/** Shadcn 风格 Token → 语义化 Token 自动 alias 映射 */
+const SHADCN_ALIAS_MAP: Record<string, string> = {
+  "--primary": "--color-action-primary",
+  "--card": "--color-bg-surface",
+  "--card-foreground": "--color-text-primary",
+  "--muted": "--color-bg-surface-alt",
+  "--muted-foreground": "--color-text-secondary",
+  "--input": "--color-border-default",
+  "--destructive": "--color-status-danger",
+};
 
-  const tokens: ThemeTokens = {
-    ...colorVars,
-    ...spacingVars,
-  };
+/** 自动为语义化 Token 生成 Legacy 和 Shadcn 别名 */
+function applyAliases(tokens: ThemeTokens): ThemeTokens {
+  const result = { ...tokens };
+  for (const [legacy, canonical] of Object.entries(LEGACY_ALIAS_MAP)) {
+    if (result[canonical] !== undefined && result[legacy] === undefined) {
+      result[legacy] = result[canonical];
+    }
+  }
+  for (const [shadcn, canonical] of Object.entries(SHADCN_ALIAS_MAP)) {
+    if (result[canonical] !== undefined && result[shadcn] === undefined) {
+      result[shadcn] = result[canonical];
+    }
+  }
+  return result;
+}
 
-  if (preset.overrides) {
-    for (const [key, value] of Object.entries(preset.overrides)) {
-      if (value !== undefined) {
-        tokens[key] = value;
-      }
+const SEMANTIC_MIRROR_TOKEN_GROUPS = [
+  ["--color-action-success", "--color-status-success"],
+  ["--color-action-warning", "--color-status-warning"],
+  ["--color-action-danger", "--color-status-danger"],
+  ["--color-action-danger-soft", "--color-status-danger-soft"],
+  ["--color-action-info", "--color-status-info"],
+  ["--color-action-primary-soft", "--color-status-info-soft"],
+] as const;
+
+function applySemanticMirrors(tokens: ThemeTokens): ThemeTokens {
+  const result = { ...tokens };
+
+  for (const [primaryKey, mirrorKey] of SEMANTIC_MIRROR_TOKEN_GROUPS) {
+    if (result[primaryKey] === undefined && result[mirrorKey] !== undefined) {
+      result[primaryKey] = result[mirrorKey];
+    }
+    if (result[mirrorKey] === undefined && result[primaryKey] !== undefined) {
+      result[mirrorKey] = result[primaryKey];
     }
   }
 
-  return tokens;
+  return result;
+}
+
+function applySemanticMirrorOverrides(tokens: ThemeTokens, overrides?: Partial<ThemeTokens>): ThemeTokens {
+  if (!overrides) return tokens;
+
+  const result = { ...tokens };
+
+  for (const [primaryKey, mirrorKey] of SEMANTIC_MIRROR_TOKEN_GROUPS) {
+    const primaryOverride = overrides[primaryKey];
+    const mirrorOverride = overrides[mirrorKey];
+
+    if (primaryOverride !== undefined && mirrorOverride === undefined) {
+      result[mirrorKey] = primaryOverride;
+    }
+    if (mirrorOverride !== undefined && primaryOverride === undefined) {
+      result[primaryKey] = mirrorOverride;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 根据预设和当前暗色状态生成完整的 Token 映射。
+ *
+ * 生成顺序：
+ * 1. 基础色板 (generatePalette)
+ * 2. 语义色自动映射 (generateSemanticTokens)
+ * 3. 间距/圆角/动效 (spacing tokens)
+ * 4. 组件 Token (component tokens)
+ * 5. 主题变体专属覆盖层 (variant.overrides)
+ * 7. Legacy + Shadcn 别名 (applyAliases)
+ */
+export function generateTokens(preset: ThemePreset, isDark: boolean, density: string = "default"): ThemeTokens {
+  const variant = isDark ? preset.dark : preset.light;
+  const palette = generatePalette({
+    baseHue: variant.baseHue,
+    saturationScale: variant.saturationScale,
+    isDark,
+  });
+
+  const colorVars = paletteToCssVars(palette);
+  const semanticVars = generateSemanticTokens(palette, isDark);
+
+  const densityMap: Record<string, typeof defaultSpacingTokens> = {
+    compact: compactSpacingTokens,
+    default: defaultSpacingTokens,
+    comfortable: comfortableSpacingTokens,
+  };
+  const spacingVars = spacingTokensToCssVars(densityMap[density] ?? defaultSpacingTokens);
+  const componentVars = componentTokensToCssVars(defaultComponentTokens);
+
+  // 合并优先级：自动语义 < 变体覆盖
+  const tokens: ThemeTokens = {
+    ...colorVars,
+    ...semanticVars,
+    ...spacingVars,
+    ...componentVars,
+  };
+
+  if (variant.overrides) {
+    for (const [key, value] of Object.entries(variant.overrides)) {
+      if (value !== undefined) tokens[key] = value;
+    }
+  }
+
+  return applyAliases(applySemanticMirrorOverrides(applySemanticMirrors(tokens), variant.overrides));
 }
 
 /**
@@ -62,8 +187,8 @@ function formatCssRule(tokens: ThemeTokens, selector: string): string {
  *
  * 机制：创建/更新 `<style id="theme-runtime-vars">` 标签。
  */
-export function applyTheme(preset: ThemePreset, target?: HTMLElement): void {
-  const tokens = generateTokens(preset);
+export function applyTheme(preset: ThemePreset, isDark: boolean, density?: string, target?: HTMLElement): void {
+  const tokens = generateTokens(preset, isDark, density);
   const selector = target
     ? `:where(${target.tagName.toLowerCase()})`
     : `:root[data-theme="${preset.name}"]`;
@@ -95,8 +220,8 @@ export function applyTheme(preset: ThemePreset, target?: HTMLElement): void {
  *
  * 用于配置面板中「实时预览」功能。
  */
-export function generatePreviewCss(preset: ThemePreset, selector = `:root[data-theme="${preset.name}"]`): string {
-  const tokens = generateTokens(preset);
+export function generatePreviewCss(preset: ThemePreset, isDark: boolean, density?: string, selector = `:root[data-theme="${preset.name}"]`): string {
+  const tokens = generateTokens(preset, isDark, density);
   return formatCssRule(tokens, selector);
 }
 
@@ -105,8 +230,8 @@ export function generatePreviewCss(preset: ThemePreset, selector = `:root[data-t
  *
  * 调用 `removePreview()` 清除。
  */
-export function applyPreview(preset: ThemePreset, target?: HTMLElement): void {
-  const tokens = generateTokens(preset);
+export function applyPreview(preset: ThemePreset, isDark: boolean, density?: string, target?: HTMLElement): void {
+  const tokens = generateTokens(preset, isDark, density);
   const scope = target ?? document.documentElement;
 
   // 先保存原始值
@@ -125,6 +250,9 @@ export function applyPreview(preset: ThemePreset, target?: HTMLElement): void {
 
 /**
  * 移除预览效果，恢复到原始值。
+ *
+ * 修复：直接操作 scope 上当前以 `--` 开头的内联样式属性，
+ * 避免用空预设生成 key 列表导致与实际预览 token 不一致。
  */
 export function removePreview(target?: HTMLElement): void {
   const scope = target ?? document.documentElement;
@@ -132,18 +260,21 @@ export function removePreview(target?: HTMLElement): void {
 
   if (!original) return;
 
+  // 获取当前 scope 上所有以 -- 开头的内联样式属性
+  const currentVars: string[] = [];
+  const style = scope.style;
+  for (let i = 0; i < style.length; i++) {
+    const prop = style.item(i);
+    if (prop.startsWith("--")) currentVars.push(prop);
+  }
+
+  // 恢复原始值
   for (const [key, oldVal] of original) {
     scope.style.setProperty(key, oldVal);
   }
 
-  // 清理新增的变量
-  const currentTokens = generateTokens({
-    name: "",
-    baseHue: 0,
-    saturationScale: 1,
-    isDark: false,
-  });
-  for (const key of Object.keys(currentTokens)) {
+  // 清理本次预览新增的属性
+  for (const key of currentVars) {
     if (!original.has(key)) {
       scope.style.removeProperty(key);
     }
@@ -161,11 +292,17 @@ export function createCustomPreset(
   basePreset: ThemePreset,
   options: { baseHue?: number; saturationScale?: number; name?: string },
 ): ThemePreset {
+  const patchVariant = (variant: ThemeVariant): ThemeVariant => ({
+    ...variant,
+    baseHue: options.baseHue ?? variant.baseHue,
+    saturationScale: options.saturationScale ?? variant.saturationScale,
+  });
+
   return {
     ...basePreset,
     name: options.name ?? `${basePreset.name}-custom`,
-    baseHue: options.baseHue ?? basePreset.baseHue,
-    saturationScale: options.saturationScale ?? basePreset.saturationScale,
+    light: patchVariant(basePreset.light),
+    dark: patchVariant(basePreset.dark),
   };
 }
 
@@ -174,11 +311,12 @@ export function createCustomPreset(
  *
  * 只生成颜色相关 Token，不覆盖布局/组件 Token，性能更高。
  */
-export function generateColorTokensOnly(preset: ThemePreset): Record<string, string> {
+export function generateColorTokensOnly(preset: ThemePreset, isDark: boolean): Record<string, string> {
+  const variant = isDark ? preset.dark : preset.light;
   const palette = generatePalette({
-    baseHue: preset.baseHue,
-    saturationScale: preset.saturationScale,
-    isDark: preset.isDark,
+    baseHue: variant.baseHue,
+    saturationScale: variant.saturationScale,
+    isDark,
   });
   return paletteToCssVars(palette);
 }
@@ -190,14 +328,24 @@ export function generateColorTokensOnly(preset: ThemePreset): Record<string, str
  * 不含不可序列化的运行时状态。
  */
 export function exportThemeConfig(preset: ThemePreset, mode?: string): string {
+  const light = preset.light;
+  const dark = preset.dark;
   const exportable: Record<string, unknown> = {
     version: 1,
     exportedAt: new Date().toISOString(),
     preset: {
       name: preset.name,
-      baseHue: preset.baseHue,
-      saturationScale: preset.saturationScale,
-      isDark: preset.isDark,
+      light: {
+        baseHue: light.baseHue,
+        saturationScale: light.saturationScale,
+      },
+      dark: {
+        baseHue: dark.baseHue,
+        saturationScale: dark.saturationScale,
+      },
+      baseHue: light.baseHue,
+      saturationScale: light.saturationScale,
+      isDark: false,
     },
   };
   if (mode) {
@@ -226,9 +374,12 @@ export function importThemeConfig(json: string): { preset: ThemePreset; mode?: s
     throw new Error("Invalid theme config: missing 'preset'");
   }
   const name = String(presetData.name ?? "imported");
-  const baseHue = Number(presetData.baseHue ?? 215);
-  const saturationScale = Number(presetData.saturationScale ?? 0.85);
-  const isDark = Boolean(presetData.isDark ?? false);
+  const lightData = presetData.light as Record<string, unknown> | undefined;
+  const darkData = presetData.dark as Record<string, unknown> | undefined;
+  const baseHue = Number(presetData.baseHue ?? lightData?.baseHue ?? 215);
+  const saturationScale = Number(presetData.saturationScale ?? lightData?.saturationScale ?? 0.85);
+  const darkBaseHue = Number(darkData?.baseHue ?? baseHue);
+  const darkSaturationScale = Number(darkData?.saturationScale ?? saturationScale);
 
   if (baseHue < 0 || baseHue > 360) {
     throw new Error("Invalid theme config: baseHue must be 0–360");
@@ -236,12 +387,23 @@ export function importThemeConfig(json: string): { preset: ThemePreset; mode?: s
   if (saturationScale < 0 || saturationScale > 1) {
     throw new Error("Invalid theme config: saturationScale must be 0–1");
   }
+  if (darkBaseHue < 0 || darkBaseHue > 360) {
+    throw new Error("Invalid theme config: dark.baseHue must be 0–360");
+  }
+  if (darkSaturationScale < 0 || darkSaturationScale > 1) {
+    throw new Error("Invalid theme config: dark.saturationScale must be 0–1");
+  }
 
   const preset: ThemePreset = {
     name,
-    baseHue,
-    saturationScale,
-    isDark,
+    light: {
+      baseHue,
+      saturationScale,
+    },
+    dark: {
+      baseHue: darkBaseHue,
+      saturationScale: darkSaturationScale,
+    },
   };
 
   return {

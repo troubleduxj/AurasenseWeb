@@ -9,6 +9,13 @@
 // ── Theme System ──
 export { default as ThemeProvider } from "./theme/ThemeProvider.vue";
 export { useTheme } from "./theme/useTheme";
+export { useThemeContext, themeContextKey } from "./theme/useThemeContext";
+export {
+  resolveThemePreset,
+  resolveThemeTokens,
+  exportThemeDraft,
+  importThemeDraft,
+} from "./theme/themeTools";
 export {
   applyTheme,
   generatePreviewCss,
@@ -52,6 +59,7 @@ export {
   listPresetNames,
   hasPreset,
   initDefaultPresets,
+  normalizePresetName,
 } from "./theme/presets";
 export { industrialBluePreset } from "./theme/presets/industrial-blue";
 
@@ -65,6 +73,7 @@ export type {
   ThemeEngineConfig,
   SemanticMapping,
   LayoutTokens,
+  DensityMode,
 } from "./theme/types";
 export type { ColorScale, Palette, PaletteOptions } from "./theme/tokens/colors";
 export type { SpacingTokens } from "./theme/tokens/spacing";

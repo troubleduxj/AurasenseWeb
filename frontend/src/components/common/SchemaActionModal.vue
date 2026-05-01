@@ -1,5 +1,5 @@
 <template>
-  <MonitorModalShell
+  <BaseModalShell
     v-if="open"
     :open="open"
     :eyebrow="eyebrow"
@@ -13,12 +13,12 @@
 
       <slot />
     </div>
-  </MonitorModalShell>
+  </BaseModalShell>
 </template>
 
 <script setup lang="ts">
+import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
-import MonitorModalShell from "@/features/monitor/components/MonitorModalShell.vue";
 
 withDefaults(
   defineProps<{

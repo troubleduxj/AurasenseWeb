@@ -4,7 +4,7 @@
  *
  * 功能：
  * 1. 色相滑块实时预览主色变化
- * 2. 预设选择（Industrial Blue / Dark / Contrast / Fresh）
+ * 2. 预设选择（Industrial Blue / Contrast / Fresh）
  * 3. 模式切换（Light / Dark / Auto）
  * 4. 保存到后端 theme.settings（system_config_entries）
  * 5. 导入/导出主题配置 JSON
@@ -13,27 +13,26 @@
 import { computed, ref, watch, onBeforeUnmount, onMounted } from "vue";
 import { useI18n } from "vue-i18n";
 import {
-  useTheme,
-  generateTokens,
-  createCustomPreset,
-  getPreset,
-  applyPreview,
-  removePreview,
-  applyTheme,
-  exportThemeConfig,
-  importThemeConfig,
+  useThemeContext,
+  resolveThemePreset,
+  resolveThemeTokens,
+  exportThemeDraft,
+  importThemeDraft,
+  normalizePresetName,
   type ThemePreset,
+  type DensityMode,
 } from "@monitor-platform/ui";
 import { usePlatformSettingsStore } from "@/store/system/platformSettings";
 
 const { t } = useI18n();
-const theme = useTheme();
+const theme = useThemeContext();
 const platformSettingsStore = usePlatformSettingsStore();
 
 // ── 从后端/本地存储同步的「基准状态」──
 const savedState = ref({
   mode: "auto" as "light" | "dark" | "auto",
   preset: "industrial-blue" as string,
+  density: "default" as DensityMode,
   hue: 215,
   saturation: 0.85,
   allowUserOverride: true,
@@ -44,6 +43,7 @@ const editingHue = ref(savedState.value.hue);
 const editingSaturation = ref(savedState.value.saturation);
 const editingMode = ref(savedState.value.mode);
 const editingPreset = ref(savedState.value.preset);
+const editingDensity = ref(savedState.value.density);
 const editingAllowUserOverride = ref(savedState.value.allowUserOverride);
 const previewContainerRef = ref<HTMLDivElement | null>(null);
 
@@ -54,6 +54,7 @@ const hasChanges = computed(() => {
     editingSaturation.value !== savedState.value.saturation ||
     editingMode.value !== savedState.value.mode ||
     editingPreset.value !== savedState.value.preset ||
+    editingDensity.value !== savedState.value.density ||
     editingAllowUserOverride.value !== savedState.value.allowUserOverride
   );
 });
@@ -64,6 +65,7 @@ function syncEditingFromSaved() {
   editingSaturation.value = s.saturation;
   editingMode.value = s.mode;
   editingPreset.value = s.preset;
+  editingDensity.value = s.density;
   editingAllowUserOverride.value = s.allowUserOverride;
 }
 
@@ -71,9 +73,10 @@ function syncSavedFromStore() {
   const s = platformSettingsStore.theme;
   savedState.value = {
     mode: s.mode,
-    preset: s.preset,
-    hue: s.primary_hue ?? 215,
-    saturation: 0.85,
+    preset: normalizePresetName(s.preset),
+    density: s.density,
+    hue: s.brand.hue ?? 215,
+    saturation: s.brand.saturation ?? 0.85,
     allowUserOverride: s.allow_user_override ?? true,
   };
   syncEditingFromSaved();
@@ -85,25 +88,54 @@ onMounted(async () => {
 });
 
 // ── 实时预览 ──
-const previewPreset = computed<ThemePreset>(() => {
-  const base = getPreset(editingPreset.value) ?? getPreset("industrial-blue")!;
-  return createCustomPreset(base, {
-    baseHue: editingHue.value,
-    saturationScale: editingSaturation.value,
-    name: "preview",
+function resolvePreviewPreset(
+  presetName: string,
+  hue: number,
+  saturation: number,
+  name = presetName,
+): ThemePreset {
+  return resolveThemePreset(presetName, {
+    customHue: hue,
+    customSaturation: saturation,
+    resolvedName: name,
   });
-});
+}
+
+function resolvePreviewTokens(options: {
+  presetName: string;
+  mode: "light" | "dark" | "auto";
+  density: DensityMode;
+  hue: number;
+  saturation: number;
+}) {
+  return resolveThemeTokens(
+    {
+      preset: options.presetName,
+      mode: options.mode,
+      density: options.density,
+      customHue: options.hue,
+      customSaturation: options.saturation,
+    },
+    { systemIsDark: theme.isDark.value },
+  );
+}
 
 function updatePreview() {
   if (!previewContainerRef.value) return;
-  const tokens = generateTokens(previewPreset.value);
+  const tokens = resolvePreviewTokens({
+    presetName: editingPreset.value,
+    mode: editingMode.value,
+    density: editingDensity.value,
+    hue: editingHue.value,
+    saturation: editingSaturation.value,
+  });
   const el = previewContainerRef.value;
   for (const [key, value] of Object.entries(tokens)) {
     el.style.setProperty(key, value);
   }
 }
 
-watch([editingHue, editingSaturation, editingPreset], updatePreview, {
+watch([editingHue, editingSaturation, editingPreset, editingMode, editingDensity], updatePreview, {
   immediate: true,
 });
 
@@ -112,12 +144,18 @@ const globalPreviewActive = ref(false);
 
 function startGlobalPreview() {
   globalPreviewActive.value = true;
-  applyPreview(previewPreset.value);
+  theme.previewTheme({
+    mode: editingMode.value,
+    preset: editingPreset.value,
+    density: editingDensity.value,
+    customHue: editingHue.value,
+    customSaturation: editingSaturation.value,
+  });
 }
 
 function stopGlobalPreview() {
   if (globalPreviewActive.value) {
-    removePreview();
+    theme.clearPreview();
     globalPreviewActive.value = false;
   }
 }
@@ -137,26 +175,23 @@ async function handleSave() {
   saveError.value = "";
 
   try {
-    theme.setMode(editingMode.value);
-    theme.setPreset(editingPreset.value);
-
-    const base = getPreset(editingPreset.value) ?? getPreset("industrial-blue")!;
-    if (
-      editingHue.value !== base.baseHue ||
-      editingSaturation.value !== base.saturationScale
-    ) {
-      const custom = createCustomPreset(base, {
-        baseHue: editingHue.value,
-        saturationScale: editingSaturation.value,
-        name: "custom",
-      });
-      applyTheme(custom);
-    }
+    theme.setAllowUserOverride(editingAllowUserOverride.value);
+    theme.commitTheme({
+      mode: editingMode.value,
+      preset: editingPreset.value,
+      density: editingDensity.value,
+      customHue: editingHue.value,
+      customSaturation: editingSaturation.value,
+    });
 
     await platformSettingsStore.saveThemeSettings({
       mode: editingMode.value,
       preset: editingPreset.value,
-      primary_hue: editingHue.value,
+      density: editingDensity.value,
+      brand: {
+        hue: editingHue.value,
+        saturation: editingSaturation.value,
+      },
       allow_user_override: editingAllowUserOverride.value,
     });
 
@@ -164,6 +199,7 @@ async function handleSave() {
     savedState.value = {
       mode: editingMode.value,
       preset: editingPreset.value,
+      density: editingDensity.value,
       hue: editingHue.value,
       saturation: editingSaturation.value,
       allowUserOverride: editingAllowUserOverride.value,
@@ -185,13 +221,19 @@ const importError = ref("");
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
 function handleExport() {
-  const base = getPreset(editingPreset.value) ?? getPreset("industrial-blue")!;
-  const preset = createCustomPreset(base, {
-    baseHue: editingHue.value,
-    saturationScale: editingSaturation.value,
-    name: editingPreset.value,
+  const preset = resolvePreviewPreset(
+    editingPreset.value,
+    editingHue.value,
+    editingSaturation.value,
+    editingPreset.value,
+  );
+  const json = exportThemeDraft({
+    preset: editingPreset.value,
+    mode: editingMode.value,
+    density: editingDensity.value,
+    customHue: editingHue.value,
+    customSaturation: editingSaturation.value,
   });
-  const json = exportThemeConfig(preset, editingMode.value);
   const blob = new Blob([json], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -215,12 +257,12 @@ function handleFileChange(event: Event) {
   reader.onload = () => {
     try {
       const text = String(reader.result);
-      const { preset, mode } = importThemeConfig(text);
-      editingPreset.value = preset.name;
-      editingHue.value = preset.baseHue;
-      editingSaturation.value = preset.saturationScale;
-      if (mode) {
-        editingMode.value = mode as "light" | "dark" | "auto";
+      const imported = importThemeDraft(text);
+      editingPreset.value = normalizePresetName(imported.preset);
+      editingHue.value = imported.customHue;
+      editingSaturation.value = imported.customSaturation;
+      if (imported.mode) {
+        editingMode.value = imported.mode;
       }
       importError.value = "";
     } catch {
@@ -231,10 +273,16 @@ function handleFileChange(event: Event) {
   target.value = "";
 }
 
-onBeforeUnmount(() => {
+  onBeforeUnmount(() => {
   stopGlobalPreview();
   if (previewContainerRef.value) {
-    const tokens = generateTokens(previewPreset.value);
+    const tokens = resolvePreviewTokens({
+      presetName: editingPreset.value,
+      mode: editingMode.value,
+      density: editingDensity.value,
+      hue: editingHue.value,
+      saturation: editingSaturation.value,
+    });
     for (const key of Object.keys(tokens)) {
       previewContainerRef.value.style.removeProperty(key);
     }
@@ -266,37 +314,56 @@ function hueToHex(hue: number): string {
 
 const thumbColor = computed(() => hueToHex(editingHue.value));
 
-const PRESET_ORDER = ["industrial-blue", "dark", "contrast", "fresh"] as const;
+const PRESET_ORDER = ["industrial-blue", "contrast", "fresh"] as const;
+
+interface PresetPreviewTone {
+  mode: "light" | "dark";
+  primary: string;
+  bgPage: string;
+  bgSurface: string;
+  bgSurfaceAlt: string;
+  textPrimary: string;
+  textMuted: string;
+  border: string;
+}
 
 interface PresetPreviewInfo {
   name: string;
   label: string;
-  primary: string;
-  bgPage: string;
-  bgSurface: string;
-  textPrimary: string;
-  isDark: boolean;
+  light: PresetPreviewTone;
+  dark: PresetPreviewTone;
 }
 
-const presetPreviews = computed<PresetPreviewInfo[]>(() => {
-  return PRESET_ORDER.map((name) => {
-    const preset = getPreset(name);
-    const tokens = preset ? generateTokens(preset) : {};
-    const isDarkPreset = preset?.isDark ?? false;
-    return {
-      name,
-      label: t(`platform.theme.preset.${name}`),
-      primary: tokens["--color-action-primary"] || (isDarkPreset ? "#60a5fa" : "#2f6cae"),
-      bgPage: tokens["--color-bg-page"] || (isDarkPreset ? "#0f172a" : "#e6edf5"),
-      bgSurface: tokens["--color-bg-surface"] || (isDarkPreset ? "#1e293b" : "#ffffff"),
-      textPrimary: tokens["--color-text-primary"] || (isDarkPreset ? "#f1f5f9" : "#142535"),
-      isDark: isDarkPreset,
-    };
+function createPresetPreviewTone(presetName: string, mode: "light" | "dark"): PresetPreviewTone {
+  const tokens = resolveThemeTokens({
+    preset: presetName,
+    mode,
+    density: editingDensity.value,
   });
-});
+
+  return {
+    mode,
+    primary: tokens["--color-action-primary"] || "#2f6cae",
+    bgPage: tokens["--color-bg-page"] || "#e6edf5",
+    bgSurface: tokens["--color-bg-surface"] || "#ffffff",
+    bgSurfaceAlt: tokens["--color-bg-surface-alt"] || "#f7f9fc",
+    textPrimary: tokens["--color-text-primary"] || "#142535",
+    textMuted: tokens["--color-text-muted"] || "#94a3b8",
+    border: tokens["--color-border-default"] || "rgba(22, 44, 66, 0.12)",
+  };
+}
+
+const presetPreviews = computed<PresetPreviewInfo[]>(() =>
+  PRESET_ORDER.map((name) => ({
+    name,
+    label: t(`platform.theme.preset.${name}`),
+    light: createPresetPreviewTone(name, "light"),
+    dark: createPresetPreviewTone(name, "dark"),
+  })),
+);
 
 function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
-  editingPreset.value = presetName;
+  editingPreset.value = normalizePresetName(presetName);
   editingMode.value = mode;
 }
 </script>
@@ -352,15 +419,13 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 
     <div
       v-if="importError"
-      class="theme-import-error"
-      style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;"
+      class="theme-inline-alert"
     >
       <span>{{ importError }}</span>
     </div>
     <div
       v-if="saveError"
-      class="theme-import-error"
-      style="margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; background: var(--color-bg-danger-soft, #fef2f2); color: var(--color-text-danger, #991b1b); font-size: 13px;"
+      class="theme-inline-alert"
     >
       <span>{{ saveError }}</span>
     </div>
@@ -382,22 +447,59 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
               :class="{ 'preset-card-active': editingPreset === preset.name }"
               @click="editingPreset = preset.name"
             >
-              <div
-                class="preset-card-preview"
-                :style="{
-                  background: preset.bgPage,
-                  borderColor: preset.primary,
-                }"
-              >
-                <div class="preset-card-header" :style="{ background: preset.bgSurface }">
-                  <span class="preset-card-dot" :style="{ background: preset.primary }"></span>
-                  <span class="preset-card-line" :style="{ background: preset.primary }"></span>
-                </div>
-                <div class="preset-card-body">
-                  <span class="preset-card-block" :style="{ background: preset.bgSurface }"></span>
-                  <span class="preset-card-block" :style="{ background: preset.bgSurface }"></span>
-                </div>
-                <div class="preset-card-btn" :style="{ background: preset.primary }"></div>
+              <div class="preset-card-preview-grid">
+                <button
+                  class="preset-card-preview"
+                  :class="{ 'preset-card-preview-active': editingPreset === preset.name && editingMode === 'light' }"
+                  type="button"
+                  :style="{
+                    '--preset-accent': preset.light.primary,
+                    '--preset-page': preset.light.bgPage,
+                    '--preset-surface': preset.light.bgSurface,
+                    '--preset-surface-alt': preset.light.bgSurfaceAlt,
+                    '--preset-text': preset.light.textPrimary,
+                    '--preset-text-muted': preset.light.textMuted,
+                    '--preset-border': preset.light.border,
+                  }"
+                  @click.stop="selectPresetAndMode(preset.name, 'light')"
+                >
+                  <span class="preset-card-preview-label">{{ t("platform.theme.mode.light") }}</span>
+                  <div class="preset-card-header">
+                    <span class="preset-card-dot"></span>
+                    <span class="preset-card-line"></span>
+                  </div>
+                  <div class="preset-card-body">
+                    <span class="preset-card-block"></span>
+                    <span class="preset-card-block preset-card-block-muted"></span>
+                  </div>
+                  <div class="preset-card-btn"></div>
+                </button>
+                <button
+                  class="preset-card-preview"
+                  :class="{ 'preset-card-preview-active': editingPreset === preset.name && editingMode === 'dark' }"
+                  type="button"
+                  :style="{
+                    '--preset-accent': preset.dark.primary,
+                    '--preset-page': preset.dark.bgPage,
+                    '--preset-surface': preset.dark.bgSurface,
+                    '--preset-surface-alt': preset.dark.bgSurfaceAlt,
+                    '--preset-text': preset.dark.textPrimary,
+                    '--preset-text-muted': preset.dark.textMuted,
+                    '--preset-border': preset.dark.border,
+                  }"
+                  @click.stop="selectPresetAndMode(preset.name, 'dark')"
+                >
+                  <span class="preset-card-preview-label">{{ t("platform.theme.mode.dark") }}</span>
+                  <div class="preset-card-header">
+                    <span class="preset-card-dot"></span>
+                    <span class="preset-card-line"></span>
+                  </div>
+                  <div class="preset-card-body">
+                    <span class="preset-card-block"></span>
+                    <span class="preset-card-block preset-card-block-muted"></span>
+                  </div>
+                  <div class="preset-card-btn"></div>
+                </button>
               </div>
               <div class="preset-card-footer">
                 <span class="preset-card-name">{{ preset.label }}</span>
@@ -462,6 +564,40 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
               step="0.05"
               class="saturation-slider"
             />
+          </div>
+        </section>
+
+        <!-- 密度选择 -->
+        <section class="schema-form-section" style="padding: 0; border: none;">
+          <div class="schema-form-section-header">
+            <h3>{{ t("platform.theme.densityLabel", { defaultValue: "Density" }) }}</h3>
+            <p>{{ t("platform.theme.densityHint", { defaultValue: "Control spacing and component compactness." }) }}</p>
+          </div>
+          <div class="density-chip-group">
+            <button
+              class="density-chip"
+              :class="{ 'density-chip-active': editingDensity === 'compact' }"
+              type="button"
+              @click="editingDensity = 'compact'"
+            >
+              {{ t("platform.theme.density.compact", { defaultValue: "Compact" }) }}
+            </button>
+            <button
+              class="density-chip"
+              :class="{ 'density-chip-active': editingDensity === 'default' }"
+              type="button"
+              @click="editingDensity = 'default'"
+            >
+              {{ t("platform.theme.density.default", { defaultValue: "Default" }) }}
+            </button>
+            <button
+              class="density-chip"
+              :class="{ 'density-chip-active': editingDensity === 'comfortable' }"
+              type="button"
+              @click="editingDensity = 'comfortable'"
+            >
+              {{ t("platform.theme.density.comfortable", { defaultValue: "Comfortable" }) }}
+            </button>
           </div>
         </section>
 
@@ -661,7 +797,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--color-action-primary, #2f6cae);
+  background: var(--color-action-primary);
   border: 2px solid white;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
   margin-top: -6px;
@@ -670,10 +806,10 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .theme-preview-box {
   min-height: 400px;
   padding: 24px;
-  border: 1px solid var(--color-border, rgba(22, 44, 66, 0.12));
+  border: 1px solid var(--panel-border);
   border-radius: 20px;
-  background: var(--color-bg-page, #e6edf5);
-  box-shadow: var(--shadow-panel, 0 18px 50px rgba(10, 32, 52, 0.08));
+  background: var(--panel-soft-bg);
+  box-shadow: var(--panel-shadow);
 }
 
 .theme-preview-inner {
@@ -693,7 +829,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: var(--color-action-primary, #2f6cae);
+  background: var(--color-action-primary);
   color: white;
   font-size: 14px;
   font-weight: 800;
@@ -702,32 +838,32 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .theme-preview-title {
   font-size: 16px;
   font-weight: 700;
-  color: var(--color-text-primary, #142535);
+  color: var(--color-text-primary);
 }
 
 .theme-preview-subtitle {
   font-size: 12px;
-  color: var(--color-text-secondary, #607286);
+  color: var(--color-text-secondary);
 }
 
 .theme-preview-card {
   padding: 16px;
-  border-radius: 16px;
-  background: var(--color-bg-surface, #ffffff);
-  border: 1px solid var(--color-border-default, rgba(22, 44, 66, 0.12));
-  box-shadow: var(--shadow-soft, 0 10px 30px rgba(10, 32, 52, 0.05));
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
 }
 
 .theme-preview-card-title {
   font-size: 14px;
   font-weight: 700;
-  color: var(--color-text-primary, #142535);
+  color: var(--color-text-primary);
   margin-bottom: 8px;
 }
 
 .theme-preview-card-text {
   font-size: 13px;
-  color: var(--color-text-secondary, #607286);
+  color: var(--color-text-secondary);
   margin-bottom: 12px;
 }
 
@@ -744,23 +880,23 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  background: var(--color-action-primary-soft, rgba(61, 122, 190, 0.14));
-  color: var(--color-action-primary, #2f6cae);
+  background: var(--color-action-primary-soft);
+  color: var(--color-action-primary);
 }
 
 .theme-preview-pill-success {
-  background: var(--color-status-success-soft, #e5f5ec);
-  color: var(--color-status-success, #1c7c4d);
+  background: var(--color-status-success-soft);
+  color: var(--color-status-success);
 }
 
 .theme-preview-pill-warning {
-  background: var(--color-status-warning-soft, #fff3dc);
-  color: var(--color-status-warning, #b27407);
+  background: var(--color-status-warning-soft);
+  color: var(--color-status-warning);
 }
 
 .theme-preview-pill-danger {
-  background: var(--color-status-danger-soft, #fdebe6);
-  color: var(--color-status-danger, #bf4a31);
+  background: var(--color-status-danger-soft);
+  color: var(--color-status-danger);
 }
 
 .theme-preview-form {
@@ -772,8 +908,8 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   padding: 10px 12px;
   border: 1px solid var(--input-border, var(--color-border-emphasis));
   border-radius: 14px;
-  background: var(--input-bg, #fbfcfe);
-  color: var(--color-text-primary, #142535);
+  background: var(--input-bg);
+  color: var(--color-text-primary);
   font-size: 13px;
 }
 
@@ -790,16 +926,16 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
-  background: var(--button-primary-bg, linear-gradient(180deg, #2f6cae 0%, #235684 100%));
-  color: var(--button-primary-text, #ffffff);
-  box-shadow: var(--button-primary-shadow, 0 12px 24px rgba(35, 86, 132, 0.22));
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+  box-shadow: var(--button-primary-shadow);
   text-align: center;
 }
 
 .theme-preview-button-secondary {
-  background: var(--button-secondary-bg, rgba(47, 108, 174, 0.08));
+  background: var(--button-secondary-bg);
   color: var(--button-secondary-text, var(--color-action-primary-strong));
-  border: 1px solid var(--button-secondary-border, rgba(47, 108, 174, 0.18));
+  border: 1px solid var(--button-secondary-border);
   box-shadow: none;
 }
 
@@ -814,24 +950,25 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 18px;
-  border: 1px solid var(--color-border, rgba(22, 44, 66, 0.12));
-  border-radius: 16px;
-  background: var(--color-bg-surface, #ffffff);
-  box-shadow: var(--shadow-soft, 0 10px 30px rgba(10, 32, 52, 0.05));
+  padding: var(--banner-padding);
+  border: 1px solid var(--banner-info-border);
+  border-radius: var(--banner-radius);
+  background: var(--banner-info-bg);
+  box-shadow: var(--banner-soft-ring);
 }
 
 .theme-preview-banner-copy strong {
   display: block;
-  color: var(--color-text-primary, #142535);
+  color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 700;
   margin-bottom: 2px;
 }
 
 .theme-preview-banner-copy span {
-  color: var(--color-text-secondary, #607286);
+  color: var(--banner-info-text);
   font-size: 13px;
+  opacity: 0.86;
 }
 
 .theme-preview-banner-actions {
@@ -843,10 +980,11 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 
 /* ── Table ── */
 .theme-preview-table-wrap {
-  border: 1px solid var(--color-border, rgba(22, 44, 66, 0.12));
-  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--panel-radius);
   overflow: hidden;
-  background: var(--color-bg-surface, #ffffff);
+  background: var(--panel-bg);
+  box-shadow: var(--panel-soft-shadow);
 }
 
 .theme-preview-table {
@@ -856,9 +994,10 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-table thead th {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-muted);
+  padding: var(--table-cell-padding);
+  border-bottom: 1px solid var(--table-header-border);
+  background: var(--table-header-bg);
+  color: var(--table-header-text);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -867,8 +1006,8 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-table tbody td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--table-cell-padding);
+  border-bottom: 1px solid var(--table-row-border);
   color: var(--color-text-primary);
 }
 
@@ -877,18 +1016,18 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-table tbody tr:hover {
-  background: var(--color-bg-surface-alt);
+  background: var(--table-row-hover-bg);
 }
 
 /* ── Modal ── */
 .theme-preview-modal {
   display: grid;
   gap: 14px;
-  padding: 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--modal-border-radius, 20px);
-  background: var(--color-bg-surface, #ffffff);
-  box-shadow: var(--shadow-panel, 0 18px 50px rgba(10, 32, 52, 0.08));
+  padding: var(--modal-padding);
+  border: 1px solid var(--modal-border);
+  border-radius: var(--modal-radius);
+  background: var(--modal-bg);
+  box-shadow: var(--modal-shadow);
 }
 
 .theme-preview-modal-header {
@@ -921,7 +1060,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   justify-content: flex-end;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--modal-footer-border);
 }
 
 /* ── Toast ── */
@@ -934,12 +1073,13 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: var(--toast-padding);
+  border-radius: var(--toast-radius);
   font-size: 13px;
   font-weight: 600;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-surface);
+  border: 1px solid var(--toast-border);
+  background: var(--toast-bg);
+  box-shadow: var(--toast-shadow);
 }
 
 .theme-preview-toast-dot {
@@ -951,21 +1091,21 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-toast-success {
-  color: var(--color-success);
-  background: var(--color-success-soft);
-  border-color: rgba(28, 124, 77, 0.16);
+  color: var(--banner-success-text);
+  background: var(--banner-success-bg);
+  border-color: var(--banner-success-border);
 }
 
 .theme-preview-toast-warning {
-  color: var(--color-warning);
-  background: var(--color-warning-soft);
-  border-color: rgba(178, 116, 7, 0.14);
+  color: var(--banner-warning-text);
+  background: var(--banner-warning-bg);
+  border-color: var(--banner-warning-border);
 }
 
 .theme-preview-toast-danger {
-  color: var(--color-danger);
-  background: var(--color-danger-soft);
-  border-color: rgba(191, 74, 49, 0.12);
+  color: var(--banner-danger-text);
+  background: var(--banner-danger-bg);
+  border-color: var(--banner-danger-border);
 }
 
 /* ── Preset Cards ── */
@@ -982,28 +1122,58 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   border-radius: 12px;
   padding: 8px;
   border: 2px solid transparent;
-  background: var(--color-bg-surface, #ffffff);
+  background: var(--color-bg-surface);
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .preset-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 21, 41, 0.06);
+  box-shadow: var(--shadow-soft);
 }
 
 .preset-card-active {
-  border-color: var(--color-action-primary, #646cff);
-  box-shadow: 0 0 0 3px rgba(100, 108, 255, 0.12);
+  border-color: var(--color-action-primary);
+  box-shadow: 0 0 0 3px var(--tag-active-ring);
+}
+
+.preset-card-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .preset-card-preview {
   position: relative;
-  height: 80px;
+  height: 88px;
   border-radius: 8px;
-  border: 1px solid var(--color-border-default, #e2e8f0);
+  border: 1px solid var(--preset-border);
   overflow: hidden;
   display: grid;
   gap: 6px;
   padding: 8px;
+  background: var(--preset-page);
+  color: var(--preset-text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.preset-card-preview:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-soft);
+}
+
+.preset-card-preview-active {
+  border-color: var(--preset-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--preset-accent) 22%, transparent);
+}
+
+.preset-card-preview-label {
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--preset-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .preset-card-header {
@@ -1012,6 +1182,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   gap: 6px;
   padding: 4px 6px;
   border-radius: 4px;
+  background: var(--preset-surface);
 }
 
 .preset-card-dot {
@@ -1019,6 +1190,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
+  background: var(--preset-accent);
 }
 
 .preset-card-line {
@@ -1026,6 +1198,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   border-radius: 2px;
   flex: 1;
   opacity: 0.6;
+  background: var(--preset-accent);
 }
 
 .preset-card-body {
@@ -1036,7 +1209,11 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .preset-card-block {
   height: 10px;
   border-radius: 3px;
-  opacity: 0.5;
+  background: var(--preset-surface);
+}
+
+.preset-card-block-muted {
+  background: var(--preset-surface-alt);
 }
 
 .preset-card-btn {
@@ -1046,6 +1223,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   width: 20px;
   height: 10px;
   border-radius: 5px;
+  background: var(--preset-accent);
 }
 
 .preset-card-footer {
@@ -1058,7 +1236,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .preset-card-name {
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-text-primary, #1e293b);
+  color: var(--color-text-primary);
 }
 
 .preset-card-modes {
@@ -1071,7 +1249,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid var(--color-border-default, #e2e8f0);
+  border: 2px solid var(--color-border-default);
   padding: 0;
   cursor: pointer;
   transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
@@ -1091,8 +1269,44 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .preset-mode-active {
-  border-color: var(--color-action-primary, #646cff);
-  box-shadow: 0 0 0 2px rgba(100, 108, 255, 0.25);
+  border-color: var(--color-action-primary);
+  box-shadow: 0 0 0 2px var(--tag-active-ring);
+}
+
+.density-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.density-chip {
+  min-width: 110px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 999px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.density-chip-active {
+  border-color: var(--color-action-primary);
+  background: var(--color-action-primary-soft);
+  color: var(--color-action-primary);
+  box-shadow: 0 0 0 3px var(--tag-active-ring);
+}
+
+.theme-inline-alert {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-status-danger) 22%, transparent);
+  border-radius: 10px;
+  background: var(--color-bg-danger-soft);
+  color: var(--color-text-danger);
+  font-size: 13px;
 }
 </style>
 

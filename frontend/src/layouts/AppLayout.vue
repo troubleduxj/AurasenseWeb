@@ -27,48 +27,51 @@
       </div>
 
       <div class="shell-sidebar-scroll">
-        <section v-for="section in sidebarSections" :key="section.key" class="nav-group">
+        <section
+          v-for="section in sidebarSections"
+          :key="section.key"
+          class="nav-group"
+          :class="{ 'nav-group-single': isSingleItemSection(section) }"
+        >
+          <RouterLink
+            v-if="isSingleItemSection(section)"
+            class="nav-group-head nav-group-link"
+            :to="section.items[0].path"
+            :title="section.items[0].title"
+          >
+            <span class="nav-group-head-main">
+              <span v-if="navigationSettings.show_item_icon" class="nav-group-head-icon" aria-hidden="true">
+                <Icon :icon="resolveSidebarIconName(resolveSectionIcon(section)) ?? 'carbon:dot-mark'" width="18" height="18" />
+              </span>
+              <span v-show="!sidebarCollapsed" class="nav-group-head-title">{{ section.title }}</span>
+            </span>
+          </RouterLink>
+
           <button
+            v-else
             v-show="!sidebarCollapsed && showGroupedNavigation"
             class="nav-group-head nav-group-toggle"
             type="button"
             :aria-expanded="String(isSectionExpanded(section.key))"
             @click="toggleSection(section.key)"
           >
-            <span v-if="navigationSettings.show_item_icon" class="nav-group-head-icon" aria-hidden="true">
-              <svg v-if="resolveNavIcon(section.items[0]) === 'dashboard'" viewBox="0 0 16 16" fill="none">
-                <path d="M2.5 8.25L8 3L13.5 8.25" /><path d="M4 7.25V13H12V7.25" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'layers'" viewBox="0 0 16 16" fill="none">
-                <path d="M8 2.5L13 5.25L8 8L3 5.25L8 2.5Z" /><path d="M13 8.25L8 11L3 8.25" /><path d="M13 11L8 13.5L3 11" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'menu'" viewBox="0 0 16 16" fill="none">
-                <path d="M3 4.5H13" /><path d="M3 8H13" /><path d="M3 11.5H13" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'book'" viewBox="0 0 16 16" fill="none">
-                <path d="M4 3.25H11.5C12.33 3.25 13 3.92 13 4.75V12.75H5.25C4.56 12.75 4 12.19 4 11.5V3.25Z" /><path d="M4 11.5C4 10.81 4.56 10.25 5.25 10.25H13" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'settings'" viewBox="0 0 16 16" fill="none">
-                <path d="M8 5.5A2.5 2.5 0 1 0 8 10.5A2.5 2.5 0 0 0 8 5.5Z" /><path d="M8 2.5V4" /><path d="M8 12V13.5" /><path d="M13.5 8H12" /><path d="M4 8H2.5" /><path d="M11.89 4.11L10.83 5.17" /><path d="M5.17 10.83L4.11 11.89" /><path d="M11.89 11.89L10.83 10.83" /><path d="M5.17 5.17L4.11 4.11" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'plugin'" viewBox="0 0 16 16" fill="none">
-                <path d="M6.5 2.75V5.25" /><path d="M9.5 2.75V5.25" /><path d="M5.25 5.25H10.75C11.72 5.25 12.5 6.03 12.5 7V8.5H10.5V10.5H12.5V12C12.5 12.97 11.72 13.75 10.75 13.75H5.25C4.28 13.75 3.5 12.97 3.5 12V10.5H5.5V8.5H3.5V7C3.5 6.03 4.28 5.25 5.25 5.25Z" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'users'" viewBox="0 0 16 16" fill="none">
-                <path d="M6 7.25A2.25 2.25 0 1 0 6 2.75A2.25 2.25 0 0 0 6 7.25Z" /><path d="M2.75 12.75C2.75 10.96 4.21 9.5 6 9.5C7.79 9.5 9.25 10.96 9.25 12.75" /><path d="M10.5 7.75A1.75 1.75 0 1 0 10.5 4.25A1.75 1.75 0 0 0 10.5 7.75Z" /><path d="M9.75 9.9C11.14 10.11 12.25 11.29 12.25 12.75" />
-              </svg>
-              <svg v-else-if="resolveNavIcon(section.items[0]) === 'chart'" viewBox="0 0 16 16" fill="none">
-                <path d="M2.5 13.5H13.5" /><path d="M4.5 12V8.5" /><path d="M8 12V5" /><path d="M11.5 12V7" />
-              </svg>
-              <svg v-else viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2" /></svg>
+            <span class="nav-group-head-main">
+              <span v-if="navigationSettings.show_item_icon" class="nav-group-head-icon" aria-hidden="true">
+                <Icon :icon="resolveSidebarIconName(resolveSectionIcon(section)) ?? 'carbon:dot-mark'" width="18" height="18" />
+              </span>
+              <span class="nav-group-head-title">{{ section.title }}</span>
             </span>
-            <span class="nav-group-head-title">{{ section.title }}</span>
             <span class="nav-toggle-arrow" :class="{ 'nav-toggle-arrow-expanded': isSectionExpanded(section.key) }">
               &rsaquo;
             </span>
           </button>
 
-          <nav v-show="sidebarCollapsed || !showGroupedNavigation || isSectionExpanded(section.key)" class="nav-list">
+          <nav
+            v-if="!isSingleItemSection(section)"
+            v-show="sidebarCollapsed || !showGroupedNavigation || isSectionExpanded(section.key)"
+            class="nav-list"
+            :class="{ 'nav-list-tree': !sidebarCollapsed && showGroupedNavigation }"
+          >
             <RouterLink
               v-for="item in section.items"
               :key="item.key"
@@ -340,6 +343,18 @@
           </RouterLink>
         </div>
         <div class="tab-bar-actions">
+          <button
+            class="tab-bar-action"
+            type="button"
+            :title="currentPageFavorite ? '取消收藏当前页' : '收藏当前页'"
+            @click="toggleCurrentPageFavorite"
+          >
+            <Icon
+              :icon="currentPageFavorite ? 'carbon:star-filled' : 'carbon:star'"
+              width="16"
+              height="16"
+            />
+          </button>
           <button class="tab-bar-action" type="button" title="刷新当前页" @click="refreshCurrentPage">
             <Icon icon="carbon:renew" width="16" height="16" />
           </button>
@@ -385,12 +400,18 @@ import { Icon } from "@iconify/vue";
 import BaseBanner from "@/components/common/BaseBanner.vue";
 import NotificationBell from "@/components/common/NotificationBell.vue";
 import { hasPermission, resolveFirstAccessiblePath } from "@/features/system/access";
+import {
+  addWorkbenchFavorite,
+  isWorkbenchFavorite,
+  removeWorkbenchFavorite,
+} from "@/features/workbench/favorites";
 import { setLocale, type AppLocale } from "@/i18n";
 import { getRegisteredPlugins } from "@/router/dynamic";
 import { useAccessStore } from "@/store/access";
 import { useAuthStore } from "@/store/auth";
 import { usePlatformSettingsStore } from "@/store/system/platformSettings";
-import { useTheme } from "@monitor-platform/ui";
+import { recordWorkbenchRecentVisit } from "@/features/workbench/recentVisits";
+import { useThemeContext } from "@monitor-platform/ui";
 
 interface ShellNavItem {
   key: string;
@@ -406,6 +427,7 @@ interface ShellNavSection {
   key: string;
   title: string;
   description: string;
+  icon?: string | null;
   items: ShellNavItem[];
 }
 
@@ -424,7 +446,7 @@ const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const platformSettingsStore = usePlatformSettingsStore();
 const { t, locale } = useI18n();
-const { isDark, setMode } = useTheme();
+const { isDark, setMode } = useThemeContext();
 
 function toggleTheme() {
   setMode(isDark.value ? "light" : "dark");
@@ -463,6 +485,7 @@ interface TabItem {
 
 const tabs = ref<TabItem[]>([]);
 const tabScrollRef = ref<HTMLElement | null>(null);
+const currentPageFavorite = ref(false);
 
 async function scrollToActiveTab() {
   await nextTick();
@@ -522,32 +545,37 @@ function refreshCurrentPage() {
   router.go(0);
 }
 
+function syncCurrentPageFavorite() {
+  const userIdentity =
+    authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
+  currentPageFavorite.value = isWorkbenchFavorite(userIdentity, route.path);
+}
+
+function toggleCurrentPageFavorite() {
+  const userIdentity =
+    authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
+  const icon = resolveRouteIcon(route.path);
+
+  if (currentPageFavorite.value) {
+    removeWorkbenchFavorite(userIdentity, route.path);
+    currentPageFavorite.value = false;
+    return;
+  }
+
+  addWorkbenchFavorite(userIdentity, {
+    path: route.path,
+    title: pageTitle.value,
+    icon,
+    description: breadcrumbItems.value.map(item => item.label).join(" / "),
+  });
+  currentPageFavorite.value = true;
+}
+
 function resolveRouteIcon(path: string): string | null {
   for (const section of sidebarSections.value) {
     for (const item of section.items) {
       if (item.path === path) {
-        const icon = resolveNavIcon(item);
-        const iconMap: Record<string, string> = {
-          dashboard: "carbon:dashboard",
-          pulse: "carbon:activity",
-          history: "carbon:time",
-          device: "carbon:devices",
-          layers: "carbon:layers",
-          field: "carbon:tag-group",
-          database: "carbon:data-base",
-          alarm: "carbon:warning",
-          rule: "carbon:ruler",
-          chart: "carbon:chart-line",
-          users: "carbon:group",
-          key: "carbon:password",
-          menu: "carbon:menu",
-          book: "carbon:book",
-          settings: "carbon:settings",
-          plugin: "carbon:plug",
-          bell: "carbon:notification",
-          clock: "carbon:time",
-        };
-        return iconMap[icon] || null;
+        return resolveSidebarIconName(resolveNavIcon(item));
       }
     }
   }
@@ -695,6 +723,7 @@ function buildSectionsFromMenus(menus: ReturnType<typeof useAccessStore>["menus"
           key: menu.code || menu.id,
           title: menu.title,
           description: menu.description || "",
+          icon: menu.icon,
           items: items.map(item => ({ ...item, permissionCode: item.permissionCode || undefined })),
         });
       }
@@ -703,6 +732,7 @@ function buildSectionsFromMenus(menus: ReturnType<typeof useAccessStore>["menus"
         key: menu.code || menu.id,
         title: menu.title,
         description: menu.description || "",
+        icon: menu.icon,
         items: [
           {
             key: menu.code || menu.id,
@@ -744,6 +774,9 @@ function buildFallbackSections(): ShellNavSection[] {
       };
 
       if (existingSection) {
+        if (!existingSection.icon && page.navIcon) {
+          existingSection.icon = page.navIcon;
+        }
         existingSection.items.push(item);
         continue;
       }
@@ -752,6 +785,7 @@ function buildFallbackSections(): ShellNavSection[] {
         key: sectionKey,
         title: t(page.sectionTitleKey),
         description: t(page.sectionDescriptionKey),
+        icon: page.navIcon,
         items: [item],
       });
     }
@@ -835,6 +869,46 @@ function resolveNavIcon(item: Pick<ShellNavItem, "icon" | "path" | "code">): str
   }
 }
 
+function resolveSidebarIconName(icon: string): string | null {
+  const iconMap: Record<string, string> = {
+    dashboard: "carbon:dashboard",
+    pulse: "carbon:activity",
+    history: "carbon:time",
+    device: "carbon:devices",
+    layers: "carbon:layers",
+    field: "carbon:tag-group",
+    database: "carbon:data-base",
+    alarm: "carbon:warning",
+    rule: "carbon:ruler",
+    chart: "carbon:chart-line",
+    users: "carbon:group",
+    key: "carbon:password",
+    menu: "carbon:menu",
+    book: "carbon:book",
+    settings: "carbon:settings",
+    plugin: "carbon:plug",
+    bell: "carbon:notification",
+    clock: "carbon:time",
+    session: "carbon:laptop",
+    audit: "carbon:document-audit",
+  };
+
+  return iconMap[icon] || null;
+}
+
+function resolveSectionIcon(section: ShellNavSection): string {
+  const sectionIcon = section.icon?.trim();
+  if (sectionIcon) {
+    return resolveNavIcon({
+      icon: sectionIcon,
+      path: section.items[0]?.path ?? "",
+      code: section.key,
+    });
+  }
+
+  return resolveNavIcon(section.items[0]);
+}
+
 function isSectionExpanded(sectionKey: string): boolean {
   return sectionExpandedState.value[sectionKey] === true;
 }
@@ -844,6 +918,10 @@ function toggleSection(sectionKey: string) {
     ...sectionExpandedState.value,
     [sectionKey]: !isSectionExpanded(sectionKey),
   };
+}
+
+function isSingleItemSection(section: ShellNavSection): boolean {
+  return section.items.length === 1;
 }
 
 function toggleSidebar() {
@@ -949,6 +1027,7 @@ onMounted(() => {
   loadNotifications();
   loadTabs();
   ensureTab(route.path, pageTitle.value, resolveRouteIcon(route.path));
+  syncCurrentPageFavorite();
 });
 
 onBeforeUnmount(() => {
@@ -1026,6 +1105,14 @@ watch(
   () => route.path,
   async (currentPath) => {
     ensureTab(currentPath, pageTitle.value, resolveRouteIcon(currentPath));
+    const userIdentity =
+      authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
+    recordWorkbenchRecentVisit(userIdentity, {
+      path: currentPath,
+      title: pageTitle.value,
+      icon: resolveRouteIcon(currentPath),
+    });
+    syncCurrentPageFavorite();
     await scrollToActiveTab();
   },
 );

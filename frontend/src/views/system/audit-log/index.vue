@@ -585,20 +585,3 @@ watch(
 );
 </script>
 
-<style scoped>
-.audit-diff-section {
-  margin-top: 16px;
-  padding: 12px;
-  border: 1px solid var(--color-border, #e5e7eb);
-  border-radius: 8px;
-  background: var(--color-surface, #fff);
-}
-
-.audit-diff-section__title {
-  margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text, #111827);
-}
-</style>
-

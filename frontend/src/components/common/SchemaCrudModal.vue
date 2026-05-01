@@ -1,5 +1,5 @@
 <template>
-  <MonitorModalShell
+  <BaseModalShell
     v-if="open"
     :open="open"
     :eyebrow="eyebrow"
@@ -43,7 +43,7 @@
         </template>
       </SchemaForm>
     </div>
-  </MonitorModalShell>
+  </BaseModalShell>
 </template>
 
 <script setup lang="ts">
@@ -51,8 +51,8 @@ import { computed, useSlots } from "vue";
 import { useI18n } from "vue-i18n";
 
 import BaseBanner from "@/components/common/BaseBanner.vue";
+import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import type { SchemaFormField, SchemaFormSection } from "@/components/common/formSchema";
-import MonitorModalShell from "@/features/monitor/components/MonitorModalShell.vue";
 import SchemaForm from "./SchemaForm.vue";
 
 const slots = useSlots();

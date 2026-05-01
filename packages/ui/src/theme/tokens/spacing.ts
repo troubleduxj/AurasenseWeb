@@ -54,7 +54,7 @@ export const defaultSpacingTokens: SpacingTokens = {
   "shadow-panel": "0 18px 50px rgba(10, 32, 52, 0.08)",
 };
 
-/** 紧凑模式间距 Token（预留） */
+/** 紧凑模式间距 Token */
 export const compactSpacingTokens: SpacingTokens = {
   ...defaultSpacingTokens,
   "space-2xs": "4px",
@@ -68,6 +68,22 @@ export const compactSpacingTokens: SpacingTokens = {
   "radius-md": "10px",
   "radius-lg": "14px",
   "radius-xl": "18px",
+};
+
+/** 舒适模式间距 Token（更宽松的间距） */
+export const comfortableSpacingTokens: SpacingTokens = {
+  ...defaultSpacingTokens,
+  "space-2xs": "12px",
+  "space-xs": "14px",
+  "space-sm": "16px",
+  "space-md": "18px",
+  "space-lg": "22px",
+  "space-xl": "26px",
+  "space-2xl": "32px",
+  "radius-sm": "14px",
+  "radius-md": "18px",
+  "radius-lg": "24px",
+  "radius-xl": "30px",
 };
 
 /**

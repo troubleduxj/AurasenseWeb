@@ -60,8 +60,8 @@
           :meta="selectedType ? t('system.dept.list.recordCount', { count: dictData.length }) : t('system.dict.placeholder.noTypeSelected')"
         />
 
-        <div class="section-toolbar">
-          <div class="section-toolbar-copy">
+        <div class="dict-section-toolbar">
+          <div class="dict-section-toolbar-copy">
             <strong>{{ selectedType?.name ?? t('system.dict.placeholder.noTypeSelected') }}</strong>
             <span>
               {{
@@ -105,7 +105,7 @@
           :rows="dictData"
         >
           <template #cell-color="{ row }">
-            <span class="color-chip" :style="{ '--chip-color': row.color || '#607286' }">
+            <span class="dict-color-chip" :style="{ '--chip-color': row.color || '#607286' }">
               {{ row.color || t('system.dict.placeholder.noColor') }}
             </span>
           </template>
@@ -159,7 +159,7 @@
       @close="closeDataModal"
     >
       <template #field-dict_type_context>
-        <div class="dict-context-card">
+        <div class="dict-context-panel">
           <span class="form-label">{{ t('system.dict.formSection.dataContextTitle') }}</span>
           <strong>{{ selectedType?.name ?? t('system.dict.placeholder.noTypeSelected') }}</strong>
           <p>
@@ -742,7 +742,7 @@ function resetDataFilters() {
 }
 
 function resolveTypeRowClass(item: SystemDictType): string {
-  return item.id === selectedTypeId.value ? "selectable-row selectable-row-active" : "selectable-row";
+  return item.id === selectedTypeId.value ? "dict-selectable-row dict-selectable-row-active" : "dict-selectable-row";
 }
 
 function validateTypeForm(): boolean {
@@ -954,68 +954,4 @@ onMounted(() => {
   void loadWorkspace();
 });
 </script>
-
-<style scoped>
-.section-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.section-toolbar-copy {
-  display: grid;
-  gap: 4px;
-}
-
-.section-toolbar-copy span {
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.selectable-row {
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.selectable-row:hover {
-  background: rgba(47, 108, 174, 0.05);
-}
-
-.selectable-row-active {
-  background: rgba(47, 108, 174, 0.1);
-}
-
-.color-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--chip-color) 14%, white);
-  color: var(--color-text);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.dict-context-card {
-  display: grid;
-  gap: 8px;
-  padding: 16px 18px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-alt);
-}
-
-.dict-context-card strong {
-  font-size: 16px;
-}
-
-.dict-context-card p {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-</style>
 

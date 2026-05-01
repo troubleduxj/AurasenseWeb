@@ -7,16 +7,22 @@
 
 import type { ThemePreset } from "../types";
 import { industrialBluePreset } from "./industrial-blue";
-import { darkPreset } from "./dark";
 import { contrastPreset } from "./contrast";
 import { freshPreset } from "./fresh";
 
 const registry = new Map<string, ThemePreset>();
+const LEGACY_PRESET_ALIASES: Record<string, string> = {
+  dark: "industrial-blue",
+};
+
+/** 归一化旧版预设名，兼容历史配置 */
+export function normalizePresetName(name: string): string {
+  return LEGACY_PRESET_ALIASES[name] ?? name;
+}
 
 /** 初始化默认预设 */
 export function initDefaultPresets(): void {
   registerPreset(industrialBluePreset);
-  registerPreset(darkPreset);
   registerPreset(contrastPreset);
   registerPreset(freshPreset);
 }
@@ -28,7 +34,7 @@ export function registerPreset(preset: ThemePreset): void {
 
 /** 获取预设 */
 export function getPreset(name: string): ThemePreset | undefined {
-  return registry.get(name);
+  return registry.get(normalizePresetName(name));
 }
 
 /** 列出所有预设 */
@@ -43,7 +49,7 @@ export function listPresetNames(): string[] {
 
 /** 检查预设是否存在 */
 export function hasPreset(name: string): boolean {
-  return registry.has(name);
+  return registry.has(normalizePresetName(name));
 }
 
 // 模块导入时自动注册默认预设

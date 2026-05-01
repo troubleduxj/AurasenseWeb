@@ -5,10 +5,18 @@ export type PaginationMode = "simple" | "full";
 export type ContentDensity = "comfortable" | "compact";
 export type SidebarMode = "grouped" | "flat";
 export type ThemeMode = "light" | "dark" | "auto";
+export type ThemeDensity = "compact" | "default" | "comfortable";
+
+export interface ThemeBrandSettings {
+  hue?: number;
+  saturation?: number;
+}
 
 export interface ThemeSettings {
   mode?: ThemeMode;
   preset?: string;
+  density?: ThemeDensity;
+  brand?: ThemeBrandSettings;
   primary_hue?: number;
   allow_user_override?: boolean;
 }

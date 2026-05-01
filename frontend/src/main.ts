@@ -6,7 +6,6 @@ import router from "./router";
 import { loadDynamicPluginRoutesFromBackend } from "@/router/dynamic";
 import { pinia } from "./store";
 import { useAuthStore } from "./store/auth";
-import { useTheme } from "@monitor-platform/ui";
 import "./styles/main.css";
 
 const app = createApp(App);
@@ -14,9 +13,6 @@ const app = createApp(App);
 app.use(pinia);
 app.use(i18n);
 app.use(router);
-
-// 初始化主题引擎（在 pinia 之后，mount 之前）
-useTheme();
 
 const authStore = useAuthStore(pinia);
 

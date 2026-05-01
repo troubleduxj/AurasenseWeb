@@ -1,9 +1,16 @@
 <template>
-  <BasePanel>
-    <MonitorSectionHeader v-if="!headerless && title" :title="title || ''" :description="description || ''" :meta="meta ?? ''" />
+  <BasePanel class="schema-list-section">
+    <MonitorSectionHeader
+      v-if="!headerless && title"
+      class="schema-list-section__header"
+      :title="title || ''"
+      :description="description || ''"
+      :meta="meta ?? ''"
+    />
 
     <SchemaListToolbar
       v-if="showToolbar"
+      class="schema-list-section__toolbar"
       :title="toolbarTitle"
       :description="toolbarDescription"
       :selection-count="toolbarSelectionCount"
@@ -19,27 +26,29 @@
       </template>
     </SchemaListToolbar>
 
-    <SchemaDataTable
-      :columns="columns"
-      :rows="rows"
-      :row-key="rowKey"
-      :row-class-name="rowClassName"
-      :on-row-click="onRowClick"
-      :loading="loading"
-      :error-message="errorMessage"
-      :loading-text="resolvedLoadingText"
-      :empty-text="resolvedEmptyText"
-      :paginated="paginated"
-      :page="page"
-      :page-size="pageSize"
-      :page-size-options="pageSizeOptions"
-      @update:page="emit('update:page', $event)"
-      @update:page-size="emit('update:pageSize', $event)"
-    >
-      <template v-for="slotName in tableSlotNames" :key="slotName" #[slotName]="slotProps">
-        <slot :name="slotName" v-bind="slotProps" />
-      </template>
-    </SchemaDataTable>
+    <div class="schema-list-section__table">
+      <SchemaDataTable
+        :columns="columns"
+        :rows="rows"
+        :row-key="rowKey"
+        :row-class-name="rowClassName"
+        :on-row-click="onRowClick"
+        :loading="loading"
+        :error-message="errorMessage"
+        :loading-text="resolvedLoadingText"
+        :empty-text="resolvedEmptyText"
+        :paginated="paginated"
+        :page="page"
+        :page-size="pageSize"
+        :page-size-options="pageSizeOptions"
+        @update:page="emit('update:page', $event)"
+        @update:page-size="emit('update:pageSize', $event)"
+      >
+        <template v-for="slotName in tableSlotNames" :key="slotName" #[slotName]="slotProps">
+          <slot :name="slotName" v-bind="slotProps" />
+        </template>
+      </SchemaDataTable>
+    </div>
   </BasePanel>
 </template>
 

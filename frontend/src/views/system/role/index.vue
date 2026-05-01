@@ -41,7 +41,24 @@
       :empty-text="t('system.role.empty')"
       :row-key="(item) => item.id"
       headerless
-    />
+      :toolbar-title="t('system.role.title')"
+      :toolbar-description="t('system.role.description')"
+    >
+      <template #toolbarLeading>
+        <span class="session-toolbar-leading">
+          {{ t('system.role.stats.total') }} {{ filteredRoles.length }} {{ t('common.itemsUnit') }}
+        </span>
+      </template>
+
+      <template #toolbarActions>
+        <button class="ghost-button" type="button" :disabled="loading" @click="loadWorkspace">
+          {{ loading ? t('common.loading') : t('common.refresh') }}
+        </button>
+        <button v-if="canCreateRoles" class="primary-button" type="button" @click="openCreateDialog">
+          {{ t('system.role.create') }}
+        </button>
+      </template>
+    </SchemaListSection>
 
     <SchemaCrudModal
       :open="modalOpen"
@@ -699,94 +716,4 @@ onMounted(() => {
 });
 </script>
 
-<style scoped>
-.permission-block-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-
-.permission-block-note {
-  margin: 6px 0 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.role-permission-stack {
-  display: grid;
-  gap: 16px;
-}
-
-.role-permission-card {
-  display: grid;
-  gap: 14px;
-  padding: 16px 18px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-alt);
-}
-
-.role-permission-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.role-permission-header p {
-  margin: 4px 0 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
-}
-
-.role-resource-grid {
-  display: grid;
-  gap: 12px;
-}
-
-.role-resource-card {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-}
-
-.role-resource-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.role-resource-head small {
-  color: var(--color-text-muted);
-}
-
-.role-action-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-}
-
-.role-checkbox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface-alt);
-}
-
-.role-checkbox-strong {
-  padding: 0;
-  border: none;
-  background: transparent;
-}
-</style>
 

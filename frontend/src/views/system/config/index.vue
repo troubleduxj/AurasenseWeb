@@ -40,13 +40,13 @@
 
     <section class="page-card config-workbench">
       <div class="config-workbench-head">
-        <div>
+        <div class="config-workbench-copy">
           <span class="config-workbench-kicker">{{ t('system.config.workbench.kicker') }}</span>
           <h2>{{ t('system.config.workbench.title') }}</h2>
           <p>{{ t('system.config.workbench.lead') }}</p>
         </div>
         <div class="config-workbench-meta">
-          <span>{{ platformConfigEntries.length }} {{ t('system.config.workbench.countSuffix') }}</span>
+          <span class="config-workbench-count">{{ platformConfigEntries.length }} {{ t('system.config.workbench.countSuffix') }}</span>
           <button class="ghost-button" type="button" @click="focusPlatformConfigs">{{ t('system.config.workbench.locate') }}</button>
         </div>
       </div>
@@ -74,7 +74,7 @@
           :class="{ 'config-workbench-card-missing': !item.entry }"
         >
           <div class="config-workbench-card-head">
-            <div>
+            <div class="config-workbench-card-copy">
               <strong>{{ item.title }}</strong>
               <p>{{ item.note }}</p>
             </div>
@@ -205,6 +205,7 @@
       <template #field-valueStructured>
         <div class="config-structured-editor">
           <BaseBanner
+            class="config-structured-banner"
             tone="info"
             :message="activePlatformSetting?.description || t('system.config.preset.fallbackNote')"
           />

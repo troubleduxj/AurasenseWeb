@@ -141,7 +141,7 @@ function t(key: string, _params?: Record<string, unknown>) {
   border: none;
   padding: 6px;
   cursor: pointer;
-  color: var(--color-text, #374151);
+  color: var(--color-text);
   border-radius: 6px;
   display: flex;
   align-items: center;
@@ -149,7 +149,7 @@ function t(key: string, _params?: Record<string, unknown>) {
 }
 
 .notification-bell__trigger:hover {
-  background: var(--color-bg-hover, #f3f4f6);
+  background: var(--color-bg-hover);
 }
 
 .notification-bell__icon {
@@ -162,7 +162,7 @@ function t(key: string, _params?: Record<string, unknown>) {
   position: absolute;
   top: 2px;
   right: 2px;
-  background: var(--color-danger, #ef4444);
+  background: var(--color-danger);
   color: #fff;
   font-size: 10px;
   font-weight: 600;
@@ -179,8 +179,8 @@ function t(key: string, _params?: Record<string, unknown>) {
   top: calc(100% + 8px);
   right: 0;
   width: 320px;
-  background: var(--color-surface, #fff);
-  border: 1px solid var(--color-border, #e5e7eb);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
   z-index: 100;
@@ -192,7 +192,7 @@ function t(key: string, _params?: Record<string, unknown>) {
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .notification-bell__title {
@@ -203,7 +203,7 @@ function t(key: string, _params?: Record<string, unknown>) {
 .notification-bell__read-all {
   background: none;
   border: none;
-  color: var(--color-primary, #3b82f6);
+  color: var(--color-primary);
   font-size: 12px;
   cursor: pointer;
 }
@@ -222,16 +222,16 @@ function t(key: string, _params?: Record<string, unknown>) {
   gap: 10px;
   padding: 12px 16px;
   cursor: pointer;
-  border-bottom: 1px solid var(--color-border-light, #f3f4f6);
+  border-bottom: 1px solid var(--color-border-light);
   transition: background 0.15s;
 }
 
 .notification-bell__item:hover {
-  background: var(--color-bg-hover, #f9fafb);
+  background: var(--color-bg-hover);
 }
 
 .notification-bell__item--unread {
-  background: var(--color-primary-50, #eff6ff);
+  background: var(--color-primary-50);
 }
 
 .notification-bell__item-content {
@@ -247,7 +247,7 @@ function t(key: string, _params?: Record<string, unknown>) {
 
 .notification-bell__item-body {
   font-size: 13px;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   margin: 0;
   line-height: 1.4;
   overflow: hidden;
@@ -259,7 +259,7 @@ function t(key: string, _params?: Record<string, unknown>) {
 
 .notification-bell__item-time {
   font-size: 11px;
-  color: var(--color-text-muted, #9ca3af);
+  color: var(--color-text-muted);
   margin-top: 4px;
   display: block;
 }
@@ -268,7 +268,7 @@ function t(key: string, _params?: Record<string, unknown>) {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-primary, #3b82f6);
+  background: var(--color-primary);
   flex-shrink: 0;
   margin-top: 4px;
 }
@@ -276,7 +276,7 @@ function t(key: string, _params?: Record<string, unknown>) {
 .notification-bell__empty {
   padding: 32px 16px;
   text-align: center;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   font-size: 13px;
 }
 
@@ -284,8 +284,8 @@ function t(key: string, _params?: Record<string, unknown>) {
   padding: 10px 16px;
   text-align: center;
   font-size: 12px;
-  color: var(--color-text-secondary, #6b7280);
-  border-top: 1px solid var(--color-border, #e5e7eb);
+  color: var(--color-text-secondary);
+  border-top: 1px solid var(--color-border);
 }
 
 .fade-enter-active,

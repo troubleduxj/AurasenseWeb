@@ -43,7 +43,7 @@
         :meta="t('system.session.policy.meta')"
       />
 
-      <div class="catalog-grid">
+      <div class="catalog-grid session-policy-grid">
         <article class="catalog-card">
           <div class="catalog-topline">
             <strong>{{ t('system.session.policy.timeout') }}</strong>
@@ -83,14 +83,38 @@
         :meta="t('system.dept.list.recordCount', { count: displayedSessions.length })"
       />
 
+      <div class="session-quick-actions">
+        <button class="ghost-button" type="button" @click="applyQuickStatus('active')">
+          {{ t('system.session.statusLabel.active') }}
+        </button>
+        <button class="ghost-button" type="button" @click="applyQuickStatus('revoked')">
+          {{ t('system.session.statusLabel.revoked') }}
+        </button>
+        <button class="ghost-button" type="button" @click="applyQuickStatus('closed')">
+          {{ t('system.session.statusLabel.closed') }}
+        </button>
+        <button class="ghost-button" type="button" @click="applyCurrentScope">
+          {{ t('system.session.scopeFilter.current') }}
+        </button>
+        <button class="ghost-button" type="button" :disabled="loading" @click="resetFilters">
+          {{ t('common.reset') }}
+        </button>
+      </div>
+
       <SchemaListToolbar
-        :title="t('system.session.listToolbar.title')"
-        :description="t('system.session.listToolbar.description')"
         :selection-count="selectedSessionIds.length"
         :selection-unit="t('system.session.listToolbar.unit')"
       >
         <template #leading>
-          <span>{{ t('system.session.listToolbar.leading', { count: selectableSessionIds.length }) }}</span>
+          <span class="session-toolbar-leading">{{ t('system.session.listToolbar.leading', { count: selectableSessionIds.length }) }}</span>
+          <button
+            class="ghost-button"
+            type="button"
+            :disabled="selectableSessionIds.length === 0"
+            @click="toggleAllVisibleSessions"
+          >
+            {{ allVisibleSelected ? t('system.session.listToolbar.clearSelection') : t('system.session.listToolbar.selectVisible') }}
+          </button>
         </template>
 
         <template #actions>
@@ -108,9 +132,6 @@
             </select>
           </label>
 
-          <button class="ghost-button" type="button" :disabled="selectableSessionIds.length === 0" @click="selectVisibleSessions">
-            {{ t('system.session.listToolbar.selectVisible') }}
-          </button>
           <button class="ghost-button" type="button" :disabled="selectedSessionIds.length === 0" @click="clearSelectedSessions">
             {{ t('system.session.listToolbar.clearSelection') }}
           </button>
@@ -179,7 +200,7 @@
         :meta="t('system.dept.list.recordCount', { count: auditSummary.total })"
       />
 
-      <div class="catalog-grid">
+      <div class="catalog-grid session-audit-grid">
         <article class="catalog-card">
           <div class="catalog-topline">
             <strong>{{ t('system.session.auditTrail.loginEvents') }}</strong>
@@ -201,7 +222,7 @@
           </div>
           <p>{{ t('system.session.auditTrail.revokeEventsNote') }}</p>
         </article>
-        <button class="catalog-card catalog-card-button" type="button" @click="goToAuditLog">
+        <button class="catalog-card catalog-card-button session-audit-link-card" type="button" @click="goToAuditLog">
           <div class="catalog-topline">
             <strong>{{ t('system.session.auditTrail.openAuditLog') }}</strong>
             <span class="catalog-tag">{{ t('system.session.auditTrail.go') }}</span>
@@ -253,8 +274,8 @@
       :description="t('system.session.bulkRevokeDescription')"
       @close="closeBulkRevoke"
     >
-      <form class="form-grid" @submit.prevent="submitBulkRevoke">
-        <article class="detail-card form-field-full">
+      <form class="form-grid session-revoke-form" @submit.prevent="submitBulkRevoke">
+        <article class="detail-card form-field-full session-revoke-summary-card">
           <span class="detail-label">{{ t('system.session.revokeForm.selectedSessions') }}</span>
           <strong>{{ selectedSessionIds.length }}</strong>
         </article>
@@ -286,8 +307,8 @@
       :description="t('system.session.revokeDescription')"
       @close="closeRevoke"
     >
-      <form class="form-grid" @submit.prevent="submitRevoke">
-        <article class="detail-card form-field-full">
+      <form class="form-grid session-revoke-form" @submit.prevent="submitRevoke">
+        <article class="detail-card form-field-full session-revoke-summary-card">
           <span class="detail-label">{{ t('system.session.revokeForm.targetSession') }}</span>
           <strong>{{ revokeTarget.display_name }} / {{ revokeTarget.username }}</strong>
         </article>

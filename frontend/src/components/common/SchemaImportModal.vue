@@ -1,5 +1,5 @@
 <template>
-  <MonitorModalShell
+  <BaseModalShell
     v-if="open"
     :open="open"
     :title="t('import.title')"
@@ -59,12 +59,12 @@
         </BaseButton>
       </div>
     </div>
-  </MonitorModalShell>
+  </BaseModalShell>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import MonitorModalShell from "@/features/monitor/components/MonitorModalShell.vue";
+import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import BaseUploader from "./BaseUploader.vue";
 import BaseButton from "./BaseButton.vue";
 
@@ -169,12 +169,12 @@ function t(key: string, params?: Record<string, unknown>) {
 }
 
 .schema-import-modal__subtitle.error {
-  color: var(--color-danger, #ef4444);
+  color: var(--color-danger);
 }
 
 .schema-import-modal__table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border);
   border-radius: 6px;
 }
 
@@ -188,28 +188,28 @@ function t(key: string, params?: Record<string, unknown>) {
 .schema-import-modal__table td {
   padding: 8px 12px;
   text-align: left;
-  border-bottom: 1px solid var(--color-border-light, #f3f4f6);
+  border-bottom: 1px solid var(--color-border-light);
   white-space: nowrap;
 }
 
 .schema-import-modal__table th {
-  background: var(--color-bg, #f9fafb);
+  background: var(--color-bg);
   font-weight: 600;
 }
 
 .schema-import-modal__count {
   font-size: 12px;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   margin: 6px 0 0;
 }
 
 .schema-import-modal__errors {
   margin-top: 12px;
   padding: 10px 12px;
-  background: var(--color-danger-50, #fef2f2);
+  background: var(--color-danger-50);
   border-radius: 6px;
   font-size: 12px;
-  color: var(--color-danger, #ef4444);
+  color: var(--color-danger);
 }
 
 .schema-import-modal__errors ul {

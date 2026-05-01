@@ -186,21 +186,21 @@ defineExpose({ fileList, updateFileStatus, clear: () => (fileList.value = []) })
 
 <style scoped>
 .base-uploader {
-  border: 2px dashed var(--color-border, #d1d5db);
+  border: 2px dashed var(--color-border);
   border-radius: 8px;
   padding: 24px;
   cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s;
-  background-color: var(--color-surface, #fff);
+  background-color: var(--color-surface);
 }
 
 .base-uploader:hover:not(.base-uploader--disabled) {
-  border-color: var(--color-primary, #3b82f6);
+  border-color: var(--color-primary);
 }
 
 .base-uploader--dragover {
-  border-color: var(--color-primary, #3b82f6);
-  background-color: var(--color-primary-50, #eff6ff);
+  border-color: var(--color-primary);
+  background-color: var(--color-primary-50);
 }
 
 .base-uploader--disabled {
@@ -214,7 +214,7 @@ defineExpose({ fileList, updateFileStatus, clear: () => (fileList.value = []) })
 
 .base-uploader__placeholder {
   text-align: center;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
 }
 
 .base-uploader__icon {
@@ -246,7 +246,7 @@ defineExpose({ fileList, updateFileStatus, clear: () => (fileList.value = []) })
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
-  background: var(--color-bg, #f3f4f6);
+  background: var(--color-bg);
   border-radius: 6px;
   margin-bottom: 8px;
   font-size: 13px;
@@ -262,14 +262,14 @@ defineExpose({ fileList, updateFileStatus, clear: () => (fileList.value = []) })
 }
 
 .base-uploader__item-size {
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   font-size: 12px;
 }
 
 .base-uploader__item-remove {
   background: none;
   border: none;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary);
   cursor: pointer;
   font-size: 18px;
   line-height: 1;
@@ -277,7 +277,7 @@ defineExpose({ fileList, updateFileStatus, clear: () => (fileList.value = []) })
 }
 
 .base-uploader__item-remove:hover {
-  color: var(--color-danger, #ef4444);
+  color: var(--color-danger);
 }
 
 .base-uploader__progress {
@@ -291,15 +291,15 @@ defineExpose({ fileList, updateFileStatus, clear: () => (fileList.value = []) })
 
 .base-uploader__progress-bar {
   height: 100%;
-  background: var(--color-primary, #3b82f6);
+  background: var(--color-primary);
   transition: width 0.2s;
 }
 
 .base-uploader__item-status.success {
-  color: var(--color-success, #10b981);
+  color: var(--color-success);
 }
 
 .base-uploader__item-status.error {
-  color: var(--color-danger, #ef4444);
+  color: var(--color-danger);
 }
 </style>

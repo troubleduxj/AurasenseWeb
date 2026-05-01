@@ -331,14 +331,4 @@ async function handleRunNow(row: ScheduledJobEntry) {
 loadData();
 </script>
 
-<style scoped>
-.page-toolbar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.detail-toolbar {
-  flex-wrap: wrap;
-}
-</style>
 

@@ -16,6 +16,7 @@ from app.api.v1.system_scheduled_jobs import router as system_scheduled_jobs_rou
 from app.api.v1.system_sessions import router as system_sessions_router
 from app.api.v1.system_tasks import router as system_tasks_router
 from app.api.v1.system_users import router as system_users_router
+from app.api.v1.system_workbench import router as system_workbench_router
 from app.api.v1.system_workflows import router as system_workflows_router
 from app.core.security import get_current_user
 
@@ -64,6 +65,9 @@ def build_v1_router() -> APIRouter:
     )
     router.include_router(
         system_notifications_router, dependencies=[Depends(get_current_user)]
+    )
+    router.include_router(
+        system_workbench_router, dependencies=[Depends(get_current_user)]
     )
     # Auto-CRUD endpoints generated from plugin AdminConfig registrations
     auto_crud = build_auto_crud_router()

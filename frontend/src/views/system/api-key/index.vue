@@ -60,7 +60,7 @@
       @close="showCreateModal = false"
     />
 
-    <MonitorModalShell
+    <BaseModalShell
       :open="Boolean(newKeyRaw)"
       :title="t('system.apiKey.createSuccess')"
       :description="t('system.apiKey.description')"
@@ -69,14 +69,14 @@
       <template #header>
         <BaseModalHeader :title="t('system.apiKey.createSuccess')" />
       </template>
-      <div class="key-reveal">
-        <code class="key-value">{{ newKeyRaw }}</code>
+      <div class="api-key-reveal-card">
+        <code class="api-key-reveal-value">{{ newKeyRaw }}</code>
         <BaseButton variant="primary" @click="copyNewKey">
           {{ t('system.apiKey.action.copy') }}
         </BaseButton>
-        <p v-if="copySuccess" class="copy-hint">{{ copySuccess }}</p>
+        <p v-if="copySuccess" class="api-key-copy-hint">{{ copySuccess }}</p>
       </div>
-    </MonitorModalShell>
+    </BaseModalShell>
 
     <SchemaDetailModal
       :open="Boolean(detailKey)"
@@ -117,6 +117,7 @@ import {
   type ApiKeyEntry,
 } from "@/api/system/api-keys";
 import BaseButton from "@/components/common/BaseButton.vue";
+import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
 import SchemaDetailModal from "@/components/common/SchemaDetailModal.vue";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
@@ -127,7 +128,6 @@ import type { SchemaFilterField } from "@/components/common/filterSchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
 import BaseModalHeader from "@/components/common/BaseModalHeader.vue";
-import MonitorModalShell from "@/features/monitor/components/MonitorModalShell.vue";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { formatDateTime } from "@/features/monitor/formatters";
@@ -418,42 +418,4 @@ onMounted(() => {
   loadWorkspace();
 });
 </script>
-
-<style scoped>
-.page-toolbar {
-  display: flex;
-  gap: 8px;
-}
-
-.detail-toolbar {
-  justify-content: flex-end;
-}
-
-.key-reveal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-}
-
-.key-value {
-  display: block;
-  padding: 12px;
-  background: var(--color-surface-elevated, #f9fafb);
-  border-radius: 6px;
-  font-family: monospace;
-  word-break: break-all;
-}
-
-.copy-hint {
-  color: var(--color-success, #22c55e);
-  font-size: 13px;
-}
-
-.summary-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
-}
-</style>
 

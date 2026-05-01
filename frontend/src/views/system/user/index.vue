@@ -47,7 +47,24 @@
       @update:page="page = $event"
       @update:page-size="handlePageSizeChange"
       headerless
-    />
+      :toolbar-title="t('system.user.title')"
+      :toolbar-description="t('system.user.description')"
+    >
+      <template #toolbarLeading>
+        <span class="session-toolbar-leading">
+          {{ t('system.user.stats.total') }} {{ filteredUsers.length }} {{ t('common.itemsUnit') }}
+        </span>
+      </template>
+
+      <template #toolbarActions>
+        <button class="ghost-button" type="button" :disabled="loading" @click="loadWorkspace">
+          {{ loading ? t('common.loading') : t('common.refresh') }}
+        </button>
+        <button v-if="canCreateUsers" class="primary-button" type="button" @click="openCreateDialog">
+          {{ t('system.user.create') }}
+        </button>
+      </template>
+    </SchemaListSection>
 
     <SchemaCrudModal
       :open="modalOpen"
