@@ -56,13 +56,17 @@
   align-items: center;
   min-height: 56px;
   padding: var(--brand-panel-padding, 10px 12px 12px);
-  border: 1px solid color-mix(in srgb, var(--sidebar-border) 88%, transparent);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 90%, transparent) 0%, color-mix(in srgb, var(--sidebar-bg) 96%, transparent) 100%);
-  box-shadow:
+  border: 1px solid var(--brand-panel-border, color-mix(in srgb, var(--sidebar-border) 88%, transparent));
+  border-radius: var(--brand-panel-radius, 18px);
+  background: var(
+    --brand-panel-bg,
+    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 90%, transparent) 0%, color-mix(in srgb, var(--sidebar-bg) 96%, transparent) 100%)
+  );
+  box-shadow: var(
+    --brand-panel-shadow,
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
-    0 12px 26px rgba(15, 36, 58, 0.08);
+    0 12px 26px rgba(15, 36, 58, 0.08)
+  );
   overflow: hidden;
   transition: padding 180ms ease, grid-template-columns 180ms ease, opacity 180ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
@@ -115,7 +119,7 @@
   font-size: 17px;
   font-weight: 800;
   letter-spacing: 0.015em;
-  color: var(--sidebar-foreground);
+  color: var(--brand-title-color, var(--sidebar-foreground));
   line-height: 1.1;
 }
 
@@ -152,11 +156,13 @@
   display: grid;
   gap: var(--nav-group-gap, 6px);
   padding: var(--nav-group-padding, 4px);
-  border: 1px solid color-mix(in srgb, var(--sidebar-border) 62%, transparent);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 80%, transparent) 0%, color-mix(in srgb, var(--sidebar-bg) 98%, transparent) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--nav-group-border, color-mix(in srgb, var(--sidebar-border) 62%, transparent));
+  border-radius: var(--nav-group-radius, 18px);
+  background: var(
+    --nav-group-bg,
+    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 80%, transparent) 0%, color-mix(in srgb, var(--sidebar-bg) 98%, transparent) 100%)
+  );
+  box-shadow: var(--nav-group-shadow, inset 0 1px 0 rgba(255, 255, 255, 0.18));
 }
 
 .nav-group-single {
@@ -180,8 +186,9 @@
   align-items: center;
   min-height: var(--nav-link-min-height, 44px);
   padding: var(--nav-link-padding, 10px 14px);
-  border: 1px solid transparent;
+  border: 1px solid var(--nav-link-border, transparent);
   border-radius: var(--nav-link-radius, 14px);
+  background: transparent;
   color: color-mix(in srgb, var(--nav-link-color) 84%, transparent);
   text-decoration: none;
   overflow: hidden;
@@ -191,10 +198,10 @@
 .nav-link::after {
   content: "";
   position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
+  left: 6px;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
   border-radius: 999px;
   background: transparent;
   transition: background 120ms ease, opacity 120ms ease;
@@ -202,21 +209,27 @@
 }
 
 .nav-link:hover {
-  border-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 8%, transparent) 0%, transparent 100%);
+  border-color: var(--nav-link-hover-border, color-mix(in srgb, var(--color-primary) 10%, transparent));
+  background: var(
+    --nav-link-hover-bg,
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 8%, transparent) 0%, transparent 100%)
+  );
   color: var(--sidebar-foreground);
-  transform: none;
+  transform: var(--nav-link-hover-transform, none);
 }
 
 .nav-link.router-link-active {
-  border-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 18%, transparent) 0%, color-mix(in srgb, var(--color-primary) 5%, transparent) 100%);
-  box-shadow:
+  border-color: var(--nav-link-active-border, color-mix(in srgb, var(--color-primary) 18%, transparent));
+  background: var(
+    --nav-link-active-bg,
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 18%, transparent) 0%, color-mix(in srgb, var(--color-primary) 5%, transparent) 100%)
+  );
+  box-shadow: var(
+    --nav-link-active-shadow,
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 10px 22px rgba(23, 65, 107, 0.1);
-  color: var(--color-primary);
+    0 10px 22px rgba(23, 65, 107, 0.1)
+  );
+  color: var(--nav-link-active-color, var(--color-primary));
 }
 
 .nav-link.router-link-active::after {
@@ -230,13 +243,20 @@
   justify-content: center;
   width: var(--nav-link-icon-size, 20px);
   min-height: var(--nav-link-icon-size, 20px);
-  border-radius: 10px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 94%, white) 0%, color-mix(in srgb, var(--color-action-primary-soft) 56%, white) 100%);
-  box-shadow:
+  border-radius: var(--nav-link-icon-radius, 10px);
+  background: var(
+    --nav-link-icon-bg,
+    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 94%, white) 0%, color-mix(in srgb, var(--color-action-primary-soft) 56%, white) 100%)
+  );
+  box-shadow: var(
+    --nav-link-icon-shadow,
     inset 0 0 0 1px color-mix(in srgb, var(--color-action-primary) 16%, transparent),
-    0 6px 14px rgba(18, 48, 78, 0.08);
-  color: color-mix(in srgb, var(--color-action-primary-strong) 82%, var(--color-text-primary));
+    0 6px 14px rgba(18, 48, 78, 0.08)
+  );
+  color: var(
+    --nav-link-icon-stroke,
+    color-mix(in srgb, var(--color-action-primary-strong) 82%, var(--color-text-primary))
+  );
 }
 
 .nav-link-icon svg {
@@ -254,12 +274,16 @@
 }
 
 .nav-link.router-link-active .nav-link-icon {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 96%, white) 0%, color-mix(in srgb, var(--color-primary) 20%, white) 100%);
-  box-shadow:
+  background: var(
+    --nav-link-active-icon-bg,
+    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 96%, white) 0%, color-mix(in srgb, var(--color-primary) 20%, white) 100%)
+  );
+  box-shadow: var(
+    --nav-link-active-icon-shadow,
     inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 22%, transparent),
-    0 8px 18px rgba(35, 90, 142, 0.14);
-  color: var(--color-primary);
+    0 8px 18px rgba(35, 90, 142, 0.14)
+  );
+  color: var(--nav-link-active-icon-stroke, var(--color-primary));
 }
 
 .nav-group-head {
@@ -271,14 +295,14 @@
   width: 100%;
   min-height: var(--nav-group-head-min-height, 44px);
   padding: var(--nav-group-head-padding, 10px 12px);
-  border: 1px solid transparent;
+  border: 1px solid var(--nav-group-head-border, transparent);
   border-radius: var(--nav-group-head-radius, 14px);
-  background: transparent;
+  background: var(--nav-group-head-bg, transparent);
   color: color-mix(in srgb, var(--sidebar-foreground) 90%, transparent);
   font-size: var(--nav-group-head-font-size, 15px);
   font-weight: var(--nav-group-head-font-weight, 650);
-  text-transform: none;
-  letter-spacing: 0.01em;
+  text-transform: var(--nav-group-head-text-transform, none);
+  letter-spacing: var(--nav-group-head-letter-spacing, 0.01em);
   cursor: pointer;
   transition: all 120ms ease;
 }
@@ -288,13 +312,17 @@
 }
 
 .nav-group-link.router-link-active {
-  border-color: color-mix(in srgb, var(--color-primary) 18%, transparent);
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 14%, transparent) 0%, color-mix(in srgb, var(--color-primary) 4%, transparent) 100%);
+  border-color: var(--nav-link-active-border, color-mix(in srgb, var(--color-primary) 18%, transparent));
+  background: var(
+    --nav-link-active-bg,
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 14%, transparent) 0%, color-mix(in srgb, var(--color-primary) 4%, transparent) 100%)
+  );
   color: var(--sidebar-foreground);
-  box-shadow:
+  box-shadow: var(
+    --nav-link-active-shadow,
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 10px 20px rgba(23, 65, 107, 0.08);
+    0 10px 20px rgba(23, 65, 107, 0.08)
+  );
 }
 
 .nav-group-link.router-link-active .nav-group-head-icon {
@@ -303,8 +331,8 @@
 
 .nav-group-toggle[aria-expanded="true"] {
   color: var(--sidebar-foreground);
-  border-color: color-mix(in srgb, var(--sidebar-border) 88%, transparent);
-  background: color-mix(in srgb, var(--color-bg-surface) 52%, transparent);
+  border-color: var(--nav-group-head-expanded-border, color-mix(in srgb, var(--sidebar-border) 88%, transparent));
+  background: var(--nav-group-head-expanded-bg, color-mix(in srgb, var(--color-bg-surface) 52%, transparent));
 }
 
 .nav-group-toggle[aria-expanded="true"] .nav-group-head-icon {
@@ -325,13 +353,20 @@
   justify-content: center;
   width: 22px;
   height: 22px;
-  border-radius: 10px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 94%, white) 0%, color-mix(in srgb, var(--color-action-primary-soft) 52%, white) 100%);
-  box-shadow:
+  border-radius: var(--nav-link-icon-radius, 10px);
+  background: var(
+    --nav-link-icon-bg,
+    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 94%, white) 0%, color-mix(in srgb, var(--color-action-primary-soft) 52%, white) 100%)
+  );
+  box-shadow: var(
+    --nav-link-icon-shadow,
     inset 0 0 0 1px color-mix(in srgb, var(--color-action-primary) 14%, transparent),
-    0 6px 14px rgba(18, 48, 78, 0.08);
-  color: color-mix(in srgb, var(--color-action-primary-strong) 80%, var(--color-text-primary));
+    0 6px 14px rgba(18, 48, 78, 0.08)
+  );
+  color: var(
+    --nav-link-icon-stroke,
+    color-mix(in srgb, var(--color-action-primary-strong) 80%, var(--color-text-primary))
+  );
   flex: 0 0 auto;
   opacity: 0.95;
 }
@@ -352,8 +387,8 @@
 }
 
 .nav-group-head:hover {
-  border-color: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  border-color: var(--nav-group-head-hover-border, color-mix(in srgb, var(--color-primary) 10%, transparent));
+  background: var(--nav-group-head-hover-bg, color-mix(in srgb, var(--color-primary) 6%, transparent));
   color: var(--sidebar-foreground);
 }
 
@@ -406,24 +441,24 @@
 }
 
 .nav-list-tree {
-  margin-left: 14px;
-  padding: 2px 0 2px 18px;
+  margin-left: 8px;
+  padding: 4px 0 2px 14px;
   border-left: 1px solid color-mix(in srgb, var(--sidebar-foreground) 12%, transparent);
 }
 
 .nav-list-tree .nav-link {
   position: relative;
-  min-height: 40px;
-  padding-left: 12px;
+  min-height: var(--nav-link-child-min-height, 38px);
+  padding-left: 10px;
   border-radius: 12px;
 }
 
 .nav-list-tree .nav-link::before {
   content: "";
   position: absolute;
-  left: -18px;
+  left: -14px;
   top: 50%;
-  width: 11px;
+  width: 9px;
   height: 1px;
   background: color-mix(in srgb, var(--sidebar-foreground) 12%, transparent);
   transform: translateY(-50%);
@@ -475,18 +510,18 @@
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .topbar-sidebar-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--color-border-default) 92%, transparent);
-  border-radius: 14px;
+  border-radius: 12px;
   background: color-mix(in srgb, var(--color-bg-surface) 88%, transparent);
   color: color-mix(in srgb, var(--color-text-secondary) 90%, transparent);
   box-shadow: 0 10px 22px rgba(20, 37, 53, 0.06);
@@ -505,7 +540,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 2px;
 }
 
@@ -539,8 +574,8 @@
 .topbar-pill-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
+  gap: 6px;
+  padding: 4px 5px;
   border: 1px solid color-mix(in srgb, var(--color-border-default) 88%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--color-bg-surface) 86%, transparent);
@@ -551,11 +586,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: 9px;
   background: transparent;
   color: color-mix(in srgb, var(--color-text-secondary) 92%, transparent);
   cursor: pointer;
@@ -675,8 +710,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--color-border-default) 88%, transparent);
   border-radius: 50%;
@@ -703,8 +738,8 @@
 .topbar-user-badge {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--color-action-primary) 0%, var(--color-action-primary-strong) 100%);
   color: var(--color-text-inverse);
@@ -863,7 +898,7 @@
 .tab-bar-scroll {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex: 1 1 auto;
   overflow-x: auto;
   scrollbar-width: none;
@@ -936,8 +971,8 @@
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
-  padding-left: 12px;
-  margin-left: 10px;
+  padding-left: 10px;
+  margin-left: 8px;
   border-left: 1px solid color-mix(in srgb, var(--color-border-default) 92%, transparent);
 }
 
@@ -976,7 +1011,7 @@
   flex-direction: column;
   min-height: 0;
   overflow: auto;
-  padding-bottom: 34px;
+  padding-bottom: 32px;
 }
 
 /* Ensure router-view wrapper stretches to fill remaining space */
@@ -997,7 +1032,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
+  height: 32px;
   padding: 0 12px;
   border-top: 1px solid var(--color-border-default);
   background: color-mix(in srgb, var(--color-bg-surface) 92%, transparent);
