@@ -2020,6 +2020,23 @@
   word-break: break-all;
 }
 
+.dept-tree-table th:first-child,
+.dept-tree-table td:first-child {
+  min-width: 280px;
+}
+
+.dept-tree-table th:nth-child(2),
+.dept-tree-table td:nth-child(2) {
+  min-width: 140px;
+}
+
+.dept-tree-table th:nth-child(3),
+.dept-tree-table td:nth-child(3),
+.dept-tree-table th:nth-child(4),
+.dept-tree-table td:nth-child(4) {
+  min-width: 120px;
+}
+
 .dict-section-toolbar {
   display: flex;
   align-items: center;

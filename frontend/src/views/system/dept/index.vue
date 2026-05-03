@@ -32,49 +32,81 @@
       @reset="resetFilters"
     />
 
-    <div class="detail-stack">
-      <section class="page-card">
-        <MonitorSectionHeader
-          :title="t('system.dept.tree.title')"
-          :description="t('system.dept.tree.description')"
-          :meta="t('system.dept.tree.rootCount', { count: treeNodes.length })"
-        />
+    <section class="page-card">
+      <div v-if="errorMessage" class="state-banner state-banner-error">{{ errorMessage }}</div>
+      <div v-else-if="loading" class="state-banner">{{ t('system.dept.loading') }}</div>
+      <BaseEmptyState
+        v-else-if="departmentTreeRows.length === 0"
+        tone="muted"
+        compact
+        :message="t('system.dept.empty')"
+      />
 
-        <div v-if="errorMessage" class="state-banner state-banner-error">{{ errorMessage }}</div>
-        <div v-else-if="loading" class="state-banner">{{ t('system.dept.loading') }}</div>
-        <div v-else-if="treeNodes.length === 0" class="state-banner">{{ t('system.dept.empty') }}</div>
+      <BaseTableShell v-else>
+        <table class="data-table menu-tree-table dept-tree-table">
+          <thead>
+            <tr>
+              <th>{{ t("system.dept.field.name") }}</th>
+              <th>{{ t("system.dept.field.code") }}</th>
+              <th>{{ t("system.dept.field.leader") }}</th>
+              <th>{{ t("system.dept.field.contactPhone") }}</th>
+              <th class="schema-cell-center">{{ t("system.dept.field.sort") }}</th>
+              <th class="schema-cell-center">{{ t("system.dept.field.status") }}</th>
+              <th class="schema-cell-center">{{ t("common.action") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in departmentTreeRows" :key="row.id">
+              <td>
+                <div
+                  class="menu-tree-cell"
+                  :style="{ '--menu-tree-depth': String(row.depth) }"
+                >
+                  <button
+                    v-if="row.children.length > 0"
+                    type="button"
+                    class="menu-tree-toggle"
+                    :aria-label="isDepartmentExpanded(row.id) ? t('common.collapseSidebar') : t('common.expandSidebar')"
+                    :title="isDepartmentExpanded(row.id) ? t('common.collapseSidebar') : t('common.expandSidebar')"
+                    @click="toggleDepartmentExpanded(row.id)"
+                  >
+                    <svg viewBox="0 0 16 16" fill="none" :class="{ 'menu-tree-toggle-icon-expanded': isDepartmentExpanded(row.id) }">
+                      <path d="M5.5 3.5L10.5 8L5.5 12.5" />
+                    </svg>
+                  </button>
+                  <span v-else class="menu-tree-toggle-placeholder" aria-hidden="true"></span>
 
-        <div class="dept-tree-shell">
-          <ul class="dept-tree-list">
-            <DepartmentTreeItem
-              v-for="node in treeNodes"
-              :key="node.id"
-              :node="node"
-              :editable="canUpdateDepartment"
-              @edit="startEditById"
-            />
-          </ul>
-        </div>
-      </section>
-
-      <section class="page-card">
-        <MonitorSectionHeader
-          :title="t('system.dept.list.title')"
-          :description="t('system.dept.list.description')"
-          :meta="t('system.dept.list.recordCount', { count: departments.length })"
-        />
-
-        <SchemaDataTable
-          :columns="tableColumns"
-          :error-message="errorMessage"
-          :loading="loading"
-          :loading-text="t('system.dept.loading')"
-          :empty-text="t('system.dept.empty')"
-          :row-key="(item) => item.id"
-          :rows="departments"
-        />
-      </section>
-    </div>
+                  <div class="menu-tree-copy">
+                    <strong>{{ row.name }}</strong>
+                    <div class="table-meta">
+                      {{ row.description || t("common.noDescription") }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td><strong>{{ row.code }}</strong></td>
+              <td>{{ row.leader || t("system.dept.placeholder.noLeader") }}</td>
+              <td>{{ row.contact_phone || "-" }}</td>
+              <td class="schema-cell-center">{{ row.sort }}</td>
+              <td class="schema-cell-center">
+                <BaseStatusPill
+                  :label="row.enabled ? t('common.enabled') : t('common.disabled')"
+                  :tone="row.enabled ? 'online' : 'offline'"
+                />
+              </td>
+              <td class="schema-cell-center">
+                <div v-if="canUpdateDepartment" class="table-actions">
+                  <BaseButton variant="ghost" @click="openEditDialog(row)">
+                    {{ t("common.edit") }}
+                  </BaseButton>
+                </div>
+                <span v-else class="table-action-placeholder">-</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </BaseTableShell>
+    </section>
 
     <SchemaCrudModal
       :open="modalOpen"
@@ -102,27 +134,26 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import {
   createSystemDepartment,
-  fetchSystemDepartmentTree,
   fetchSystemDepartments,
   updateSystemDepartment,
   type SystemDepartment,
-  type SystemDepartmentTreeNode,
 } from "@/api/system/departments";
+import BaseButton from "@/components/common/BaseButton.vue";
+import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
+import BaseStatusPill from "@/components/common/BaseStatusPill.vue";
+import BaseTableShell from "@/components/common/BaseTableShell.vue";
 import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
-import SchemaDataTable from "@/components/common/SchemaDataTable.vue";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
-import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFilterField } from "@/components/common/filterSchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useCrudDialog } from "@/composables/useCrudDialog";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
-import MonitorSectionHeader from "@/features/monitor/components/MonitorSectionHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { hasPermission } from "@/features/system/access";
 import { toNumberInput, toOptionalString } from "@/utils/monitorForms";
@@ -145,71 +176,106 @@ interface DepartmentFilterState {
   enabled: string;
 }
 
-const DepartmentTreeItem = defineComponent({
-  name: "DepartmentTreeItem",
-  props: {
-    node: {
-      type: Object as () => SystemDepartmentTreeNode,
-      required: true,
-    },
-    editable: {
-      type: Boolean,
-      default: true,
-    },
-  },
-  emits: ["edit"],
-  setup(props, { emit }) {
-    return () =>
-      h("li", { class: "dept-tree-node" }, [
-        h("div", { class: "dept-tree-node-card" }, [
-          h("div", { class: "dept-tree-node-main" }, [
-            h("strong", props.node.name),
-            h("span", { class: "dept-tree-node-meta" }, props.node.code),
-            h("span", { class: "dept-tree-node-meta" }, props.node.leader || t("system.dept.placeholder.noLeader")),
-          ]),
-          h("div", { class: "dept-tree-node-actions" }, [
-            h(
-              "span",
-              {
-                class: "status-pill",
-                "data-status": props.node.enabled ? "online" : "offline",
-              },
-              props.node.enabled ? t("common.enabled") : t("common.disabled"),
-            ),
-            props.editable
-              ? h(
-                  "button",
-                  {
-                    class: "ghost-button",
-                    type: "button",
-                    onClick: () => emit("edit", props.node.id),
-                  },
-                  t("common.edit"),
-                )
-              : null,
-          ]),
-        ]),
-        props.node.children.length > 0
-          ? h(
-              "ul",
-              { class: "dept-tree-list dept-tree-list-child" },
-              props.node.children.map((child) =>
-                h(DepartmentTreeItem, {
-                  node: child,
-                  editable: props.editable,
-                  onEdit: (departmentId: string) => emit("edit", departmentId),
-                }),
-              ),
-            )
-          : null,
-      ]);
-  },
-});
+interface DepartmentTreeRow extends SystemDepartment {
+  depth: number;
+  children: DepartmentTreeRow[];
+}
+
+const departmentSort = (left: SystemDepartment, right: SystemDepartment) => {
+  if (left.sort !== right.sort) {
+    return left.sort - right.sort;
+  }
+
+  return left.name.localeCompare(right.name, "zh-CN");
+};
+
+function sortDepartments(rows: SystemDepartment[]): SystemDepartment[] {
+  return [...rows].sort(departmentSort);
+}
+
+function buildDepartmentTree(rows: SystemDepartment[]): DepartmentTreeRow[] {
+  const byId = new Set(rows.map((item) => item.id));
+  const byParent = new Map<string | null, SystemDepartment[]>();
+
+  rows.forEach((item) => {
+    const parentKey = item.parent_id && byId.has(item.parent_id) ? item.parent_id : null;
+    const bucket = byParent.get(parentKey) ?? [];
+    bucket.push(item);
+    byParent.set(parentKey, bucket);
+  });
+
+  const build = (parentId: string | null, depth: number): DepartmentTreeRow[] =>
+    sortDepartments(byParent.get(parentId) ?? []).map((item) => ({
+      ...item,
+      depth,
+      children: build(item.id, depth + 1),
+    }));
+
+  return build(null, 0);
+}
+
+function flattenDepartmentTree(tree: DepartmentTreeRow[], expandedIds: string[]): DepartmentTreeRow[] {
+  const expanded = new Set(expandedIds);
+  const result: DepartmentTreeRow[] = [];
+
+  const visit = (nodes: DepartmentTreeRow[]) => {
+    nodes.forEach((node) => {
+      result.push(node);
+      if (node.children.length > 0 && expanded.has(node.id)) {
+        visit(node.children);
+      }
+    });
+  };
+
+  visit(tree);
+  return result;
+}
+
+function collectExpandableDepartmentIds(rows: SystemDepartment[]): string[] {
+  const parentIds = new Set(rows.map((item) => item.parent_id).filter((parentId): parentId is string => Boolean(parentId)));
+  return rows.filter((item) => parentIds.has(item.id)).map((item) => item.id);
+}
+
+function syncExpandedDepartments(rows: SystemDepartment[], expandedIds: string[]): string[] {
+  const availableIds = new Set(rows.map((item) => item.id));
+  const nextExpanded = expandedIds.filter((id) => availableIds.has(id));
+
+  if (nextExpanded.length > 0) {
+    return nextExpanded;
+  }
+
+  return collectExpandableDepartmentIds(rows);
+}
+
+function hasExpandedDepartment(expandedIds: string[], departmentId: string): boolean {
+  return expandedIds.includes(departmentId);
+}
+
+function toggleExpandedDepartment(expandedIds: string[], departmentId: string): string[] {
+  if (hasExpandedDepartment(expandedIds, departmentId)) {
+    return expandedIds.filter((id) => id !== departmentId);
+  }
+
+  return [...expandedIds, departmentId];
+}
+
+function createEmptyForm(): DepartmentFormState {
+  return {
+    parent_id: "",
+    code: "",
+    name: "",
+    leader: "",
+    contact_phone: "",
+    description: "",
+    sort: "0",
+    enabled: true,
+  };
+}
 
 const departments = ref<SystemDepartment[]>([]);
-const treeNodes = ref<SystemDepartmentTreeNode[]>([]);
 const fieldErrors = ref<Record<string, string>>({});
 const showSummaryCards = useSummaryCardVisibility("system.dept");
+const expandedDepartmentIds = ref<string[]>([]);
 
 const filters = reactive<DepartmentFilterState>({
   keyword: "",
@@ -283,45 +349,8 @@ const filterFields = computed<SchemaFilterField[]>(() => [
 ]);
 const canCreateDepartment = computed(() => hasPermission("system:department:create"));
 const canUpdateDepartment = computed(() => hasPermission("system:department:update"));
-
-const tableColumns = computed<SchemaTableColumn<SystemDepartment>[]>(() => [
-  {
-    key: "name",
-    label: t("system.dept.field.name"),
-    kind: "meta",
-    value: (item) => item.name,
-    meta: (item) => item.description || t("common.noDescription"),
-    width: "22%",
-  },
-  { key: "code", label: t("system.dept.field.code"), value: (item) => item.code, strong: true },
-  { key: "parent_name", label: t("system.dept.field.parent"), value: (item) => item.parent_name || "-" },
-  { key: "leader", label: t("system.dept.field.leader"), value: (item) => item.leader || "-" },
-  { key: "contact_phone", label: t("system.dept.field.contactPhone"), value: (item) => item.contact_phone || "-" },
-  { key: "sort", label: t("system.dept.field.sort"), value: (item) => item.sort, align: "center", width: "80px" },
-  {
-    key: "enabled",
-    label: t("system.dept.field.status"),
-    kind: "status",
-    value: (item) => (item.enabled ? t("common.enabled") : t("common.disabled")),
-    tone: (item) => (item.enabled ? "online" : "offline"),
-    align: "center",
-    width: "100px",
-  },
-  {
-    key: "actions",
-    label: t("common.action"),
-    kind: "actions",
-    width: "120px",
-    actions: [
-      {
-        key: "edit",
-        label: t("common.edit"),
-        visible: () => canUpdateDepartment.value,
-        onClick: (item) => openEditDialog(item),
-      },
-    ],
-  },
-]);
+const departmentTree = computed<DepartmentTreeRow[]>(() => buildDepartmentTree(departments.value));
+const departmentTreeRows = computed<DepartmentTreeRow[]>(() => flattenDepartmentTree(departmentTree.value, expandedDepartmentIds.value));
 
 const formSections = computed<SchemaFormSection[]>(() => [
   {
@@ -400,19 +429,6 @@ const formSections = computed<SchemaFormSection[]>(() => [
   },
 ]);
 
-function createEmptyForm(): DepartmentFormState {
-  return {
-    parent_id: "",
-    code: "",
-    name: "",
-    leader: "",
-    contact_phone: "",
-    description: "",
-    sort: "0",
-    enabled: true,
-  };
-}
-
 function applyFilterState(next: Record<string, string>) {
   filters.keyword = next.keyword ?? "";
   filters.enabled = next.enabled ?? "";
@@ -453,17 +469,6 @@ function updateFormModel(next: Record<string, unknown>) {
   fieldErrors.value = nextErrors;
 }
 
-function startEditById(departmentId: string) {
-  if (!canUpdateDepartment.value) {
-    return;
-  }
-
-  const target = departments.value.find((item) => item.id === departmentId);
-  if (target) {
-    openEditDialog(target);
-  }
-}
-
 function resetFilters() {
   filters.keyword = "";
   filters.enabled = "";
@@ -492,13 +497,10 @@ function validateForm(): boolean {
 async function loadWorkspace() {
   await runLoad(async () => {
     const keyword = filters.keyword.trim() || undefined;
-    const [departmentRows, treeRows] = await Promise.all([
-      fetchSystemDepartments({ enabled: enabledFilter.value, keyword }),
-      fetchSystemDepartmentTree({ enabled: enabledFilter.value, keyword }),
-    ]);
+    const departmentRows = await fetchSystemDepartments({ enabled: enabledFilter.value, keyword });
 
     departments.value = departmentRows;
-    treeNodes.value = treeRows;
+    expandedDepartmentIds.value = syncExpandedDepartments(departmentRows, expandedDepartmentIds.value);
   }, t("system.dept.loadError"));
 }
 
@@ -542,5 +544,13 @@ async function submitDepartment() {
 onMounted(() => {
   void loadWorkspace();
 });
+
+function isDepartmentExpanded(departmentId: string): boolean {
+  return hasExpandedDepartment(expandedDepartmentIds.value, departmentId);
+}
+
+function toggleDepartmentExpanded(departmentId: string) {
+  expandedDepartmentIds.value = toggleExpandedDepartment(expandedDepartmentIds.value, departmentId);
+}
 </script>
 
