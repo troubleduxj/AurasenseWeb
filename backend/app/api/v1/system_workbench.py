@@ -5,7 +5,7 @@ from datetime import datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db_session
@@ -71,17 +71,24 @@ def _is_high_priority(priority: str | None) -> bool:
     return (priority or "").lower() in {"high", "critical", "urgent"}
 
 
-def _resolve_notification_event(item: PlatformNotification) -> dict[str, str | None]:
-    if item.category or item.source_type or item.target_route:
+def _resolve_notification_event_from_values(
+    *,
+    category: str | None,
+    source_type: str | None,
+    target_route: str | None,
+    action_url: str | None,
+    target_label: str | None,
+    template_code: str | None,
+) -> dict[str, str | None]:
+    if category or source_type or target_route:
         return {
-            "event_type": item.category or "notification",
-            "source": item.source_type or "system_notification",
-            "action_url": item.target_route or item.action_url or "/system/notification",
-            "source_label": item.target_label or item.source_type or "通知中心",
+            "event_type": category or "notification",
+            "source": source_type or "system_notification",
+            "action_url": target_route or action_url or "/system/notification",
+            "source_label": target_label or source_type or "通知中心",
         }
 
-    template_code = (item.template_code or "").lower()
-    action_url = item.action_url
+    template_code = (template_code or "").lower()
 
     if action_url:
         return {
@@ -147,6 +154,52 @@ def _resolve_notification_event(item: PlatformNotification) -> dict[str, str | N
     }
 
 
+def _resolve_notification_event(item: PlatformNotification) -> dict[str, str | None]:
+    return _resolve_notification_event_from_values(
+        category=item.category,
+        source_type=item.source_type,
+        target_route=item.target_route,
+        action_url=item.action_url,
+        target_label=item.target_label,
+        template_code=item.template_code,
+    )
+
+
+async def _fetch_recent_notifications(
+    session: AsyncSession,
+    recipient_identifier: str,
+) -> list[dict[str, object | None]]:
+    legacy_stmt = (
+        select(
+            PlatformNotification.id.label("id"),
+            PlatformNotification.title.label("title"),
+            PlatformNotification.content.label("content"),
+            PlatformNotification.priority.label("priority"),
+            PlatformNotification.created_at.label("created_at"),
+            PlatformNotification.template_code.label("template_code"),
+            PlatformNotification.action_url.label("action_url"),
+        )
+        .where(PlatformNotification.recipient_identifier == recipient_identifier)
+        .order_by(PlatformNotification.created_at.desc())
+        .limit(4)
+    )
+
+    extended_stmt = legacy_stmt.add_columns(
+        PlatformNotification.category.label("category"),
+        PlatformNotification.source_type.label("source_type"),
+        PlatformNotification.target_route.label("target_route"),
+        PlatformNotification.target_label.label("target_label"),
+    )
+
+    try:
+        result = await session.execute(extended_stmt)
+        return [dict(row) for row in result.mappings().all()]
+    except (ProgrammingError, DBAPIError):
+        await session.rollback()
+        result = await session.execute(legacy_stmt)
+        return [dict(row) for row in result.mappings().all()]
+
+
 @router.get("/overview")
 async def get_workbench_overview(
     request: Request,
@@ -183,13 +236,7 @@ async def get_workbench_overview(
     )
     high_priority_unread_count = high_priority_unread_result.scalar_one() or 0
 
-    notifications_result = await session.execute(
-        select(PlatformNotification)
-        .where(PlatformNotification.recipient_identifier == str(current_user.id))
-        .order_by(PlatformNotification.created_at.desc())
-        .limit(4)
-    )
-    notifications = notifications_result.scalars().all()
+    notifications = await _fetch_recent_notifications(session, str(current_user.id))
 
     sessions_summary: dict[str, int] | None = None
     if _has_permission(permissions, "system:session:view"):
@@ -585,15 +632,20 @@ async def get_workbench_overview(
             "unread_count": unread_count,
             "high_priority_unread_count": high_priority_unread_count,
             "recent": [
-                (
-                    {
-                        "id": str(item.id),
-                        "title": item.title,
-                        "content": item.content,
-                        "priority": item.priority,
-                        "created_at": item.created_at,
-                    }
-                    | _resolve_notification_event(item)
+                {
+                    "id": str(item["id"]),
+                    "title": item["title"],
+                    "content": item["content"],
+                    "priority": item["priority"],
+                    "created_at": item["created_at"],
+                }
+                | _resolve_notification_event_from_values(
+                    category=item.get("category"),
+                    source_type=item.get("source_type"),
+                    target_route=item.get("target_route"),
+                    action_url=item.get("action_url"),
+                    target_label=item.get("target_label"),
+                    template_code=item.get("template_code"),
                 )
                 for item in notifications
             ],
