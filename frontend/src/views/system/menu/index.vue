@@ -22,16 +22,87 @@
 
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
-    <SchemaListSection
-      :columns="tableColumns"
-      :rows="menus"
-      :loading="loading"
-      :error-message="errorMessage"
-      :loading-text="t('system.menu.loading')"
-      :empty-text="t('system.menu.empty')"
-      :row-key="(item) => item.id"
-      headerless
-    />
+    <section class="page-card">
+      <div v-if="errorMessage" class="state-banner state-banner-error">{{ errorMessage }}</div>
+      <div v-else-if="loading" class="state-banner">{{ t('system.menu.loading') }}</div>
+      <BaseEmptyState
+        v-else-if="menuTreeRows.length === 0"
+        tone="muted"
+        compact
+        :message="t('system.menu.empty')"
+      />
+
+      <BaseTableShell v-else>
+        <table class="data-table menu-tree-table">
+          <thead>
+            <tr>
+              <th>{{ t("system.menu.field.title") }}</th>
+              <th>{{ t("system.menu.field.code") }}</th>
+              <th>{{ t("system.menu.field.path") }}</th>
+              <th>{{ t("system.menu.field.permissionCode") }}</th>
+              <th class="schema-cell-center">{{ t("system.menu.field.menuType") }}</th>
+              <th class="schema-cell-center">{{ t("system.menu.field.sort") }}</th>
+              <th class="schema-cell-center">{{ t("system.menu.field.status") }}</th>
+              <th class="schema-cell-center">{{ t("common.action") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in menuTreeRows" :key="row.id">
+              <td>
+                <div
+                  class="menu-tree-cell"
+                  :style="{ '--menu-tree-depth': String(row.depth) }"
+                >
+                  <button
+                    v-if="row.children.length > 0"
+                    type="button"
+                    class="menu-tree-toggle"
+                    :aria-label="isMenuExpanded(row.id) ? t('common.collapseSidebar') : t('common.expandSidebar')"
+                    :title="isMenuExpanded(row.id) ? t('common.collapseSidebar') : t('common.expandSidebar')"
+                    @click="toggleMenuExpanded(row.id)"
+                  >
+                    <svg viewBox="0 0 16 16" fill="none" :class="{ 'menu-tree-toggle-icon-expanded': isMenuExpanded(row.id) }">
+                      <path d="M5.5 3.5L10.5 8L5.5 12.5" />
+                    </svg>
+                  </button>
+                  <span v-else class="menu-tree-toggle-placeholder" aria-hidden="true"></span>
+
+                  <div class="menu-tree-copy">
+                    <strong>{{ row.title }}</strong>
+                    <div class="table-meta">
+                      {{ row.description || t("system.menu.placeholder.noDescription") }}
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td><strong>{{ row.code }}</strong></td>
+              <td>{{ row.path || "-" }}</td>
+              <td>
+                <code class="menu-tree-code">{{ row.permission_code || "-" }}</code>
+              </td>
+              <td class="schema-cell-center">
+                <BaseStatusPill kind="tag" :label="menuTypeLabelMap[row.menu_type] ?? row.menu_type" :show-dot="false" />
+              </td>
+              <td class="schema-cell-center">{{ row.sort }}</td>
+              <td class="schema-cell-center">
+                <BaseStatusPill
+                  :label="row.is_enabled ? t('common.enabled') : t('common.disabled')"
+                  :tone="row.is_enabled ? 'online' : 'offline'"
+                />
+              </td>
+              <td class="schema-cell-center">
+                <div v-if="canUpdateMenu" class="table-actions">
+                  <BaseButton variant="ghost" @click="openEditDialog(row)">
+                    {{ t("common.edit") }}
+                  </BaseButton>
+                </div>
+                <span v-else class="table-action-placeholder">-</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </BaseTableShell>
+    </section>
 
     <SchemaCrudModal
       :open="modalOpen"
@@ -63,9 +134,11 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
 import { createSystemMenu, fetchSystemMenus, updateSystemMenu, type SystemMenu } from "@/api/system/management";
+import BaseButton from "@/components/common/BaseButton.vue";
+import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
+import BaseStatusPill from "@/components/common/BaseStatusPill.vue";
+import BaseTableShell from "@/components/common/BaseTableShell.vue";
 import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
-import SchemaListSection from "@/components/common/SchemaListSection.vue";
-import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useCrudDialog } from "@/composables/useCrudDialog";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
@@ -94,6 +167,11 @@ interface MenuFormState {
   is_enabled: boolean;
 }
 
+interface MenuTreeRow extends SystemMenu {
+  depth: number;
+  children: MenuTreeRow[];
+}
+
 const menuTypeLabelMap: Record<string, string> = {
   directory: t("system.menu.menuType.directory"),
   page: t("system.menu.menuType.page"),
@@ -104,6 +182,7 @@ const accessStore = useAccessStore();
 const showSummaryCards = useSummaryCardVisibility("system.menu");
 const menus = ref<SystemMenu[]>([]);
 const fieldErrors = ref<Record<string, string>>({});
+const expandedMenuIds = ref<string[]>([]);
 
 const {
   loading,
@@ -154,51 +233,8 @@ const parentOptions = computed(() =>
 const canCreateMenu = computed(() => hasPermission("system:menu:create"));
 const canUpdateMenu = computed(() => hasPermission("system:menu:update"));
 
-const tableColumns = computed<SchemaTableColumn<SystemMenu>[]>(() => [
-  {
-    key: "title",
-    label: t("system.menu.field.title"),
-    kind: "meta",
-    value: (item) => item.title,
-    meta: (item) => item.description || t("system.menu.placeholder.noDescription"),
-    width: "22%",
-  },
-  { key: "code", label: t("system.menu.field.code"), value: (item) => item.code, strong: true },
-  { key: "parent_title", label: t("system.menu.field.parent"), value: (item) => item.parent_title || "-" },
-  { key: "path", label: t("system.menu.field.path"), value: (item) => item.path || "-" },
-  {
-    key: "menu_type",
-    label: t("system.menu.field.menuType"),
-    kind: "tag",
-    value: (item) => menuTypeLabelMap[item.menu_type] ?? item.menu_type,
-    align: "center",
-    width: "100px",
-  },
-  { key: "sort", label: t("system.menu.field.sort"), value: (item) => item.sort, align: "center", width: "80px" },
-  {
-    key: "is_enabled",
-    label: t("system.menu.field.status"),
-    kind: "status",
-    value: (item) => (item.is_enabled ? t("common.enabled") : t("common.disabled")),
-    tone: (item) => (item.is_enabled ? "online" : "offline"),
-    align: "center",
-    width: "100px",
-  },
-  {
-    key: "actions",
-    label: t("common.action"),
-    kind: "actions",
-    width: "120px",
-    actions: [
-      {
-        key: "edit",
-        label: t("common.edit"),
-        visible: () => canUpdateMenu.value,
-        onClick: (item) => openEditDialog(item),
-      },
-    ],
-  },
-]);
+const menuTree = computed<MenuTreeRow[]>(() => buildMenuTree(menus.value));
+const menuTreeRows = computed<MenuTreeRow[]>(() => flattenMenuTree(menuTree.value, expandedMenuIds.value));
 
 const formSections = computed<SchemaFormSection[]>(() => [
   {
@@ -434,6 +470,7 @@ function validateForm(): boolean {
 async function loadMenus() {
   await runLoad(async () => {
     menus.value = await fetchSystemMenus();
+    syncExpandedMenus(menus.value);
   }, t("system.menu.loadError"));
 }
 
@@ -498,5 +535,76 @@ async function submitMenu() {
 onMounted(() => {
   void loadMenus();
 });
+
+function buildMenuTree(rows: SystemMenu[]): MenuTreeRow[] {
+  const byParent = new Map<string | null, SystemMenu[]>();
+
+  rows.forEach((item) => {
+    const parentKey = item.parent_id ?? null;
+    const bucket = byParent.get(parentKey) ?? [];
+    bucket.push(item);
+    byParent.set(parentKey, bucket);
+  });
+
+  const sortRows = (items: SystemMenu[]) =>
+    [...items].sort((left, right) => {
+      if (left.sort !== right.sort) {
+        return left.sort - right.sort;
+      }
+
+      return left.title.localeCompare(right.title, "zh-CN");
+    });
+
+  const build = (parentId: string | null, depth: number): MenuTreeRow[] =>
+    sortRows(byParent.get(parentId) ?? []).map((item) => ({
+      ...item,
+      depth,
+      children: build(item.id, depth + 1),
+    }));
+
+  return build(null, 0);
+}
+
+function flattenMenuTree(tree: MenuTreeRow[], expandedIds: string[]): MenuTreeRow[] {
+  const expanded = new Set(expandedIds);
+  const result: MenuTreeRow[] = [];
+
+  const visit = (nodes: MenuTreeRow[]) => {
+    nodes.forEach((node) => {
+      result.push(node);
+      if (node.children.length > 0 && expanded.has(node.id)) {
+        visit(node.children);
+      }
+    });
+  };
+
+  visit(tree);
+  return result;
+}
+
+function syncExpandedMenus(rows: SystemMenu[]) {
+  const availableIds = new Set(rows.map((item) => item.id));
+  const nextExpanded = expandedMenuIds.value.filter((id) => availableIds.has(id));
+
+  if (nextExpanded.length > 0) {
+    expandedMenuIds.value = nextExpanded;
+    return;
+  }
+
+  expandedMenuIds.value = rows.filter((item) => item.menu_type === "directory").map((item) => item.id);
+}
+
+function isMenuExpanded(menuId: string): boolean {
+  return expandedMenuIds.value.includes(menuId);
+}
+
+function toggleMenuExpanded(menuId: string) {
+  if (isMenuExpanded(menuId)) {
+    expandedMenuIds.value = expandedMenuIds.value.filter((id) => id !== menuId);
+    return;
+  }
+
+  expandedMenuIds.value = [...expandedMenuIds.value, menuId];
+}
 </script>
 

@@ -1944,6 +1944,82 @@
   flex-shrink: 0;
 }
 
+.menu-tree-table .data-table tbody td,
+.menu-tree-table tbody td {
+  vertical-align: middle;
+}
+
+.menu-tree-cell {
+  --menu-tree-indent: calc(var(--menu-tree-depth, 0) * 18px);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding-left: var(--menu-tree-indent);
+}
+
+.menu-tree-toggle,
+.menu-tree-toggle-placeholder {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin-top: 1px;
+}
+
+.menu-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease, transform 120ms ease;
+}
+
+.menu-tree-toggle:hover {
+  background: color-mix(in srgb, var(--panel-soft-bg) 78%, transparent);
+  color: var(--color-action-primary-strong);
+}
+
+.menu-tree-toggle svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  transition: transform 120ms ease;
+}
+
+.menu-tree-toggle-icon-expanded {
+  transform: rotate(90deg);
+}
+
+.menu-tree-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.menu-tree-copy strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.menu-tree-code {
+  display: inline-block;
+  max-width: 100%;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  word-break: break-all;
+}
+
 .dict-section-toolbar {
   display: flex;
   align-items: center;
