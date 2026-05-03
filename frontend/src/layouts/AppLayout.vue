@@ -21,7 +21,8 @@
             <img src="/aurasense-logo.svg" class="brand-mark-logo" alt="" />
           </button>
           <div v-show="!sidebarCollapsed" class="brand-copy">
-            <div class="brand-title">AuraSense Web</div>
+            <div class="brand-title">{{ resolvedSystemTitle }}</div>
+            <p class="brand-subtitle">{{ t("brand.appSubtitle") }}</p>
           </div>
         </div>
       </div>
@@ -31,10 +32,160 @@
           v-for="section in sidebarSections"
           :key="section.key"
           class="nav-group"
-          :class="{ 'nav-group-single': isSingleItemSection(section) }"
+          :class="{
+            'nav-group-single': isSingleItemSection(section),
+            'nav-group-active': isSectionActive(section),
+          }"
         >
+          <div
+            v-if="sidebarCollapsed && !isSingleItemSection(section)"
+            class="nav-collapsed-entry"
+            :class="{ 'nav-collapsed-entry-active': isSectionActive(section) }"
+            @focusin="updateCollapsedFlyoutPosition"
+            @mouseenter="updateCollapsedFlyoutPosition"
+          >
+            <button
+              class="nav-group-head nav-collapsed-trigger"
+              type="button"
+              :aria-label="section.title"
+              :title="section.title"
+            >
+              <span class="nav-group-head-main">
+                <span v-if="navigationSettings.show_item_icon" class="nav-group-head-icon" aria-hidden="true">
+                  <Icon :icon="resolveSidebarIconName(resolveSectionIcon(section)) ?? 'carbon:dot-mark'" width="18" height="18" />
+                </span>
+              </span>
+            </button>
+
+            <div class="nav-collapsed-flyout">
+              <nav class="nav-collapsed-flyout-list">
+                <RouterLink
+                  v-for="item in section.items"
+                  :key="item.key"
+                  class="nav-collapsed-flyout-link"
+                  :class="{ 'nav-collapsed-flyout-link-active': route.path === item.path }"
+                  :to="item.path"
+                  :title="item.title"
+                >
+                  <span v-if="navigationSettings.show_item_icon" class="nav-collapsed-flyout-icon" aria-hidden="true">
+                    <svg v-if="resolveNavIcon(item) === 'dashboard'" viewBox="0 0 16 16" fill="none">
+                      <path d="M2.5 8.25L8 3L13.5 8.25" />
+                      <path d="M4 7.25V13H12V7.25" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'pulse'" viewBox="0 0 16 16" fill="none">
+                      <path d="M2 8H4.5L6.25 4.75L8.4 11.25L10.1 7H14" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'history'" viewBox="0 0 16 16" fill="none">
+                      <path d="M3.5 4.5V1.75" />
+                      <path d="M3.5 4.5H6.25" />
+                      <path d="M3.9 4.3A5.25 5.25 0 1 1 2.75 8" />
+                      <path d="M8 5.25V8L9.9 9.4" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'device'" viewBox="0 0 16 16" fill="none">
+                      <rect x="3" y="2.5" width="10" height="11" rx="2" />
+                      <path d="M6 5.5H10" />
+                      <path d="M6 8H10" />
+                      <path d="M6 10.5H8.75" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'layers'" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 2.5L13 5.25L8 8L3 5.25L8 2.5Z" />
+                      <path d="M13 8.25L8 11L3 8.25" />
+                      <path d="M13 11L8 13.5L3 11" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'field'" viewBox="0 0 16 16" fill="none">
+                      <rect x="2.5" y="3" width="11" height="10" rx="2" />
+                      <path d="M5.5 3V13" />
+                      <path d="M2.5 6.5H13.5" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'database'" viewBox="0 0 16 16" fill="none">
+                      <ellipse cx="8" cy="4" rx="4.75" ry="2.25" />
+                      <path d="M3.25 4V8.5C3.25 9.75 5.38 10.75 8 10.75C10.62 10.75 12.75 9.75 12.75 8.5V4" />
+                      <path d="M3.25 8.25V12C3.25 13.25 5.38 14.25 8 14.25C10.62 14.25 12.75 13.25 12.75 12V8.25" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'alarm'" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 2.5L13.25 12.5H2.75L8 2.5Z" />
+                      <path d="M8 6V8.75" />
+                      <path d="M8 11.1V11.25" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'rule'" viewBox="0 0 16 16" fill="none">
+                      <path d="M3 4.5H13" />
+                      <path d="M3 8H9.5" />
+                      <path d="M3 11.5H11" />
+                      <path d="M11.5 7L13.5 8.75L11.5 10.5" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'chart'" viewBox="0 0 16 16" fill="none">
+                      <path d="M2.5 13.5H13.5" />
+                      <path d="M4.5 12V8.5" />
+                      <path d="M8 12V5" />
+                      <path d="M11.5 12V7" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'users'" viewBox="0 0 16 16" fill="none">
+                      <path d="M6 7.25A2.25 2.25 0 1 0 6 2.75A2.25 2.25 0 0 0 6 7.25Z" />
+                      <path d="M2.75 12.75C2.75 10.96 4.21 9.5 6 9.5C7.79 9.5 9.25 10.96 9.25 12.75" />
+                      <path d="M10.5 7.75A1.75 1.75 0 1 0 10.5 4.25A1.75 1.75 0 0 0 10.5 7.75Z" />
+                      <path d="M9.75 9.9C11.14 10.11 12.25 11.29 12.25 12.75" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'key'" viewBox="0 0 16 16" fill="none">
+                      <circle cx="5.25" cy="7.75" r="2.25" />
+                      <path d="M7.25 7.75H13.5" />
+                      <path d="M10.25 7.75V10" />
+                      <path d="M12 7.75V9.25" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'menu'" viewBox="0 0 16 16" fill="none">
+                      <path d="M3 4.5H13" />
+                      <path d="M3 8H13" />
+                      <path d="M3 11.5H13" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'book'" viewBox="0 0 16 16" fill="none">
+                      <path d="M4 3.25H11.5C12.33 3.25 13 3.92 13 4.75V12.75H5.25C4.56 12.75 4 12.19 4 11.5V3.25Z" />
+                      <path d="M4 11.5C4 10.81 4.56 10.25 5.25 10.25H13" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'settings'" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 5.5A2.5 2.5 0 1 0 8 10.5A2.5 2.5 0 0 0 8 5.5Z" />
+                      <path d="M8 2.5V4" />
+                      <path d="M8 12V13.5" />
+                      <path d="M13.5 8H12" />
+                      <path d="M4 8H2.5" />
+                      <path d="M11.89 4.11L10.83 5.17" />
+                      <path d="M5.17 10.83L4.11 11.89" />
+                      <path d="M11.89 11.89L10.83 10.83" />
+                      <path d="M5.17 5.17L4.11 4.11" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'plugin'" viewBox="0 0 16 16" fill="none">
+                      <path d="M6.5 2.75V5.25" />
+                      <path d="M9.5 2.75V5.25" />
+                      <path d="M5.25 5.25H10.75C11.72 5.25 12.5 6.03 12.5 7V8.5H10.5V10.5H12.5V12C12.5 12.97 11.72 13.75 10.75 13.75H5.25C4.28 13.75 3.5 12.97 3.5 12V10.5H5.5V8.5H3.5V7C3.5 6.03 4.28 5.25 5.25 5.25Z" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'bell'" viewBox="0 0 16 16" fill="none">
+                      <path d="M8 13.5C8.83 13.5 9.5 12.83 9.5 12H6.5C6.5 12.83 7.17 13.5 8 13.5Z" />
+                      <path d="M4.25 11.25H11.75L10.75 9.5V7.25C10.75 5.73 9.52 4.5 8 4.5C6.48 4.5 5.25 5.73 5.25 7.25V9.5L4.25 11.25Z" />
+                      <path d="M7.25 3.75H8.75" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'clock'" viewBox="0 0 16 16" fill="none">
+                      <circle cx="8" cy="8" r="5.25" />
+                      <path d="M8 5.25V8L9.9 9.4" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'session'" viewBox="0 0 16 16" fill="none">
+                      <rect x="2.75" y="3" width="10.5" height="8" rx="2" />
+                      <path d="M5 13H11" />
+                      <path d="M6.25 6H9.75" />
+                      <path d="M6.25 8.5H8.75" />
+                    </svg>
+                    <svg v-else-if="resolveNavIcon(item) === 'audit'" viewBox="0 0 16 16" fill="none">
+                      <path d="M5 2.75H11L13 4.75V13.25H5C4.31 13.25 3.75 12.69 3.75 12V4C3.75 3.31 4.31 2.75 5 2.75Z" />
+                      <path d="M10.5 2.75V5.25H13" />
+                      <path d="M6 7H10.75" />
+                      <path d="M6 9.5H10.75" />
+                    </svg>
+                  </span>
+                  <span class="nav-collapsed-flyout-title">{{ item.title }}</span>
+                </RouterLink>
+              </nav>
+            </div>
+          </div>
+
           <RouterLink
-            v-if="isSingleItemSection(section)"
+            v-else-if="isSingleItemSection(section)"
             class="nav-group-head nav-group-link"
             :to="section.items[0].path"
             :title="section.items[0].title"
@@ -62,7 +213,7 @@
               <span class="nav-group-head-title">{{ section.title }}</span>
             </span>
             <span class="nav-toggle-arrow" :class="{ 'nav-toggle-arrow-expanded': isSectionExpanded(section.key) }">
-              &rsaquo;
+              <Icon :icon="isSectionExpanded(section.key) ? 'lucide:chevron-up' : 'lucide:chevron-down'" width="16" height="16" />
             </span>
           </button>
 
@@ -210,26 +361,26 @@
             :title="sidebarCollapsed ? t('layout.expandSidebar') : t('layout.collapseSidebar')"
             @click="toggleSidebar"
           >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
+            <Icon :icon="sidebarCollapsed ? 'lucide:panel-left-open' : 'lucide:panel-left-close'" width="18" height="18" />
           </button>
           <nav class="topbar-breadcrumb" :aria-label="t('layout.breadcrumbAriaLabel')">
-          <template v-for="(item, index) in breadcrumbItems" :key="`${item.label}-${index}`">
-            <RouterLink v-if="item.to" class="topbar-breadcrumb-link" :to="item.to">
-              {{ item.label }}
-            </RouterLink>
-            <span v-else class="topbar-breadcrumb-current">{{ item.label }}</span>
-            <span v-if="index < breadcrumbItems.length - 1" class="topbar-divider">/</span>
-          </template>
-        </nav>
+            <template v-for="(item, index) in breadcrumbItems" :key="`${item.label}-${index}`">
+              <RouterLink v-if="item.to" class="topbar-breadcrumb-link" :to="item.to">
+                <Icon v-if="item.icon" :icon="item.icon" width="15" height="15" />
+                <span>{{ item.label }}</span>
+              </RouterLink>
+              <span v-else class="topbar-breadcrumb-current">
+                <Icon v-if="item.icon" :icon="item.icon" width="15" height="15" />
+                <span>{{ item.label }}</span>
+              </span>
+              <span v-if="index < breadcrumbItems.length - 1" class="topbar-divider">/</span>
+            </template>
+          </nav>
         </div>
 
         <div class="topbar-pill-row">
           <button class="topbar-action-btn" type="button" :title="t('common.search')">
-            <Icon icon="carbon:search" width="18" height="18" />
+            <Icon icon="lucide:search" width="18" height="18" />
           </button>
           <button
             class="topbar-action-btn"
@@ -237,11 +388,13 @@
             :title="isFullscreen ? t('common.exitFullscreen') : t('common.fullscreen')"
             @click="toggleFullscreen"
           >
-            <Icon icon="carbon:fit-to-screen" width="18" height="18" />
+            <Icon icon="lucide:scan" width="18" height="18" />
           </button>
           <NotificationBell
             :items="notificationItems"
             :unread-count="notificationUnreadCount"
+            :high-priority-count="highPriorityUnreadCount"
+            :issue-count="issueCount"
             @mark-read="handleMarkRead"
             @mark-all-read="handleMarkAllRead"
             @click-item="handleNotificationClick"
@@ -252,8 +405,8 @@
             :title="isDark ? t('layout.switchToLight') : t('layout.switchToDark')"
             @click="toggleTheme"
           >
-            <Icon v-if="isDark" icon="carbon:sun" width="18" height="18" />
-            <Icon v-else icon="carbon:moon" width="18" height="18" />
+            <Icon v-if="isDark" icon="lucide:sun-medium" width="18" height="18" />
+            <Icon v-else icon="lucide:moon-star" width="18" height="18" />
           </button>
           <div ref="localeMenuRef" class="topbar-locale-menu">
             <button
@@ -263,7 +416,7 @@
               :title="t('common.language')"
               @click="toggleLocaleMenu"
             >
-              <Icon icon="carbon:translate" width="18" height="18" />
+              <Icon icon="lucide:languages" width="18" height="18" />
             </button>
 
             <div v-if="localeMenuOpen" class="locale-switch-panel">
@@ -289,7 +442,7 @@
               @click="toggleUserMenu"
             >
               <span class="topbar-user-badge">
-                <Icon icon="carbon:user-avatar-filled-alt" width="18" height="18" />
+                <Icon icon="lucide:user-round" width="17" height="17" />
               </span>
               <span class="topbar-user-name">{{ authStore.displayName }}</span>
             </button>
@@ -338,7 +491,7 @@
               aria-label="关闭标签页"
               @click.prevent.stop="closeTab(tab.path)"
             >
-              <Icon icon="carbon:close" width="12" height="12" />
+              <Icon icon="lucide:x" width="12" height="12" />
             </button>
           </RouterLink>
         </div>
@@ -350,16 +503,17 @@
             @click="toggleCurrentPageFavorite"
           >
             <Icon
-              :icon="currentPageFavorite ? 'carbon:star-filled' : 'carbon:star'"
+              :icon="currentPageFavorite ? 'lucide:star' : 'lucide:star'"
               width="16"
               height="16"
+              :class="{ 'tab-bar-action-icon-active': currentPageFavorite }"
             />
           </button>
           <button class="tab-bar-action" type="button" title="刷新当前页" @click="refreshCurrentPage">
-            <Icon icon="carbon:renew" width="16" height="16" />
+            <Icon icon="lucide:rotate-cw" width="16" height="16" />
           </button>
           <button class="tab-bar-action" type="button" title="全屏" @click="toggleFullscreen">
-            <Icon icon="carbon:fit-to-screen" width="16" height="16" />
+            <Icon icon="lucide:scan" width="16" height="16" />
           </button>
         </div>
       </nav>
@@ -390,16 +544,18 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import { AUTH_INVALID_EVENT } from "@/api/http";
 import {
-  fetchNotifications,
-  fetchUnreadCount,
   markNotificationRead,
   markAllNotificationsRead,
-  type NotificationItem as ApiNotificationItem,
 } from "@/api/system/notifications";
 import { Icon } from "@iconify/vue";
 import BaseBanner from "@/components/common/BaseBanner.vue";
 import NotificationBell from "@/components/common/NotificationBell.vue";
+import {
+  loadPlatformSignalOverview,
+  usePlatformSignalOverview,
+} from "@/features/system/composables/usePlatformSignalOverview";
 import { hasPermission, resolveFirstAccessiblePath } from "@/features/system/access";
+import { resolveSystemMenuMeta } from "@/features/system/navigationResolver";
 import {
   addWorkbenchFavorite,
   isWorkbenchFavorite,
@@ -428,12 +584,14 @@ interface ShellNavSection {
   title: string;
   description: string;
   icon?: string | null;
+  mode: "single" | "group";
   items: ShellNavItem[];
 }
 
 interface BreadcrumbItem {
   label: string;
   to?: string;
+  icon?: string | null;
 }
 
 interface AuthInvalidEventDetail {
@@ -468,6 +626,7 @@ function handleFullscreenChange() {
 const sidebarCollapsed = ref(false);
 const sectionExpandedState = ref<Record<string, boolean>>({});
 const sessionFlashMessage = ref("");
+let sessionFlashTimer: ReturnType<typeof window.setTimeout> | null = null;
 const localeMenuOpen = ref(false);
 const localeMenuRef = ref<HTMLElement | null>(null);
 const userMenuOpen = ref(false);
@@ -582,34 +741,16 @@ function resolveRouteIcon(path: string): string | null {
   return null;
 }
 
-// Notification bell state
-const notificationItems = ref<
-  Array<{
-    id: string;
-    title: string;
-    content: string;
-    read: boolean;
-    createdAt: string;
-    actionUrl?: string | null;
-  }>
->([]);
-const notificationUnreadCount = ref(0);
+const {
+  notificationItems,
+  unreadCount: notificationUnreadCount,
+  highPriorityUnreadCount,
+  issueCount,
+} = usePlatformSignalOverview();
 
 async function loadNotifications() {
   try {
-    const [items, unread] = await Promise.all([
-      fetchNotifications(false, 20, 0),
-      fetchUnreadCount(),
-    ]);
-    notificationItems.value = items.map((n: ApiNotificationItem) => ({
-      id: String(n.id),
-      title: n.title || "",
-      content: n.content,
-      read: n.is_read,
-      createdAt: n.created_at,
-      actionUrl: n.action_url,
-    }));
-    notificationUnreadCount.value = unread.count;
+    await loadPlatformSignalOverview(true);
   } catch {
     // Silently fail; notifications are non-critical.
   }
@@ -678,19 +819,49 @@ const sidebarSections = computed<ShellNavSection[]>(() => {
 const activeSidebarSection = computed(() =>
   sidebarSections.value.find((section) => section.items.some((item) => item.path === route.path)),
 );
+const activeSidebarItem = computed(() =>
+  activeSidebarSection.value?.items.find((item) => item.path === route.path) ?? null,
+);
 const breadcrumbItems = computed<BreadcrumbItem[]>(() => {
   const homePath = resolveFirstAccessiblePath();
-  const sectionLabel = activeSidebarSection.value?.title ?? pageSection.value;
-  const sectionPath = activeSidebarSection.value?.items[0]?.path ?? currentSectionPath.value;
+  const section = activeSidebarSection.value;
+  const currentItem = activeSidebarItem.value;
+  const homeIcon = resolveRouteIcon(homePath) ?? resolveRouteIcon(route.path) ?? "carbon:home";
 
-  return [
-    { label: t("common.home"), to: route.path === homePath ? undefined : homePath },
+  if (route.path === homePath) {
+    return [
+      {
+        label: pageTitle.value,
+        icon: homeIcon,
+      },
+    ];
+  }
+
+  const sectionLabel = section?.title ?? pageSection.value;
+  const sectionPath = section?.items[0]?.path ?? currentSectionPath.value;
+  const sectionIcon = section
+    ? resolveSidebarIconName(resolveSectionIcon(section))
+    : resolveRouteIcon(sectionPath);
+  const currentItemLabel = currentItem?.title ?? pageGroup.value ?? pageTitle.value;
+  const currentItemIcon = currentItem
+    ? resolveSidebarIconName(resolveNavIcon(currentItem))
+    : resolveRouteIcon(route.path) ?? sectionIcon;
+  const items: BreadcrumbItem[] = [
     {
       label: sectionLabel,
       to: route.path === sectionPath ? undefined : sectionPath,
+      icon: sectionIcon,
     },
-    { label: pageGroup.value ?? pageTitle.value },
+    {
+      label: currentItemLabel,
+      icon: currentItemIcon,
+    },
   ];
+
+  return items.filter((item, index, array) => {
+    if (index === 0) return true;
+    return item.label !== array[index - 1]?.label;
+  });
 });
 
 function translateRouteMeta(metaKey: string, fallback: string): string {
@@ -705,42 +876,50 @@ function buildSectionsFromMenus(menus: ReturnType<typeof useAccessStore>["menus"
   const sections: ShellNavSection[] = [];
 
   for (const menu of menus) {
+    const resolvedMenu = resolveSystemMenuMeta(menu, t);
+
     if (menu.children?.length > 0) {
       const items = menu.children
         .filter((child) => child.path && !child.path.startsWith("http"))
-        .map((child) => ({
-          key: child.code || child.id,
-          title: child.title,
-          description: child.description || "",
-          path: child.path!,
-          code: child.code || "",
-          icon: child.icon,
-          permissionCode: child.permission_code,
-        }));
+        .map((child) => {
+          const resolvedChild = resolveSystemMenuMeta(child, t);
+          return {
+            key: child.code || child.id,
+            title: resolvedChild.itemTitle || child.title,
+            description: resolvedChild.itemDescription || child.description || "",
+            path: child.path!,
+            code: child.code || "",
+            icon: resolvedChild.navIcon ?? child.icon,
+            permissionCode: child.permission_code,
+          };
+        });
 
       if (items.length > 0) {
+        const visibleItems = items.filter((item) => item.title !== resolvedMenu.sectionTitle);
         sections.push({
           key: menu.code || menu.id,
-          title: menu.title,
-          description: menu.description || "",
-          icon: menu.icon,
-          items: items.map(item => ({ ...item, permissionCode: item.permissionCode || undefined })),
+          title: resolvedMenu.sectionTitle || menu.title,
+          description: resolvedMenu.sectionDescription || menu.description || "",
+          icon: resolvedMenu.navIcon ?? menu.icon,
+          mode: "group",
+          items: visibleItems.map(item => ({ ...item, permissionCode: item.permissionCode || undefined })),
         });
       }
     } else if (menu.path && !menu.path.startsWith("http")) {
       sections.push({
         key: menu.code || menu.id,
-        title: menu.title,
-        description: menu.description || "",
-        icon: menu.icon,
+        title: resolvedMenu.itemTitle || resolvedMenu.sectionTitle || menu.title,
+        description: resolvedMenu.itemDescription || resolvedMenu.sectionDescription || menu.description || "",
+        icon: resolvedMenu.navIcon ?? menu.icon,
+        mode: "single",
         items: [
           {
             key: menu.code || menu.id,
-            title: menu.title,
-            description: menu.description || "",
+            title: resolvedMenu.itemTitle || menu.title,
+            description: resolvedMenu.itemDescription || menu.description || "",
             path: menu.path,
             code: menu.code || "",
-            icon: menu.icon,
+            icon: resolvedMenu.navIcon ?? menu.icon,
             permissionCode: menu.permission_code || undefined,
           },
         ],
@@ -786,6 +965,7 @@ function buildFallbackSections(): ShellNavSection[] {
         title: t(page.sectionTitleKey),
         description: t(page.sectionDescriptionKey),
         icon: page.navIcon,
+        mode: "group",
         items: [item],
       });
     }
@@ -800,11 +980,16 @@ function resolveNavIcon(item: Pick<ShellNavItem, "icon" | "path" | "code">): str
   switch (iconKey) {
     case "dashboard":
     case "home":
+    case "workbench":
       return "dashboard";
     case "pulse":
     case "realtime":
     case "activity":
       return "pulse";
+    case "monitor":
+    case "diagnostic":
+    case "health":
+      return "monitor";
     case "history":
       return "history";
     case "device":
@@ -815,6 +1000,11 @@ function resolveNavIcon(item: Pick<ShellNavItem, "icon" | "path" | "code">): str
       return "layers";
     case "field":
       return "field";
+    case "department":
+    case "dept":
+    case "organization":
+    case "org":
+      return "department";
     case "database":
     case "datasource":
       return "database";
@@ -844,6 +1034,8 @@ function resolveNavIcon(item: Pick<ShellNavItem, "icon" | "path" | "code">): str
       return "settings";
     case "plugin":
       return "plugin";
+    case "workflow":
+      return "rule";
     case "bell":
     case "notification":
       return "bell";
@@ -856,6 +1048,12 @@ function resolveNavIcon(item: Pick<ShellNavItem, "icon" | "path" | "code">): str
     case "audit":
       return "audit";
     default:
+      if (item.path.includes("/department") || item.path.includes("/dept")) {
+        return "department";
+      }
+      if (item.path.includes("/monitor") || item.path.includes("/diagnostic")) {
+        return "monitor";
+      }
       if (item.path.includes("/audit")) {
         return "audit";
       }
@@ -871,12 +1069,16 @@ function resolveNavIcon(item: Pick<ShellNavItem, "icon" | "path" | "code">): str
 
 function resolveSidebarIconName(icon: string): string | null {
   const iconMap: Record<string, string> = {
+    home: "carbon:home",
     dashboard: "carbon:dashboard",
+    workspace: "lucide:layout-dashboard",
     pulse: "carbon:activity",
+    monitor: "lucide:monitor-cog",
     history: "carbon:time",
     device: "carbon:devices",
     layers: "carbon:layers",
     field: "carbon:tag-group",
+    department: "lucide:building-2",
     database: "carbon:data-base",
     alarm: "carbon:warning",
     rule: "carbon:ruler",
@@ -897,11 +1099,35 @@ function resolveSidebarIconName(icon: string): string | null {
 }
 
 function resolveSectionIcon(section: ShellNavSection): string {
+  const firstPath = section.items[0]?.path ?? "";
+  const normalizedKey = section.key.toLowerCase();
+  const normalizedTitle = section.title.toLowerCase();
+
+  if (firstPath === "/" || normalizedKey === "home" || normalizedTitle.includes("首页") || normalizedTitle.includes("home")) {
+    return "home";
+  }
+
+  if (firstPath.startsWith("/dashboard") || normalizedKey.includes("dashboard")) {
+    return "dashboard";
+  }
+
+  if (firstPath.startsWith("/monitor") || normalizedKey.includes("monitor") || normalizedTitle.includes("监控")) {
+    return "monitor";
+  }
+
+  if (firstPath.startsWith("/system") || normalizedKey.includes("system") || normalizedTitle.includes("系统")) {
+    return "settings";
+  }
+
+  if (firstPath.startsWith("/platform") || normalizedKey.includes("platform") || normalizedTitle.includes("平台")) {
+    return "workspace";
+  }
+
   const sectionIcon = section.icon?.trim();
   if (sectionIcon) {
     return resolveNavIcon({
       icon: sectionIcon,
-      path: section.items[0]?.path ?? "",
+      path: firstPath,
       code: section.key,
     });
   }
@@ -909,23 +1135,77 @@ function resolveSectionIcon(section: ShellNavSection): string {
   return resolveNavIcon(section.items[0]);
 }
 
+function buildSectionExpandedState(
+  sections: ShellNavSection[],
+  expandedKey: string | null = null,
+): Record<string, boolean> {
+  return Object.fromEntries(
+    sections.map((section) => [section.key, expandedKey !== null && section.key === expandedKey && !isSingleItemSection(section)]),
+  );
+}
+
+function findSectionByPath(path: string): ShellNavSection | undefined {
+  return sidebarSections.value.find((section) => section.items.some((item) => item.path === path));
+}
+
+function syncExpandedSection(currentPath = route.path) {
+  if (sidebarCollapsed.value || !showGroupedNavigation.value) {
+    return;
+  }
+
+  const activeSection = findSectionByPath(currentPath);
+  const expandedKey =
+    activeSection && !isSingleItemSection(activeSection) ? activeSection.key : null;
+  sectionExpandedState.value = buildSectionExpandedState(sidebarSections.value, expandedKey);
+}
+
+function isSectionActive(section: ShellNavSection): boolean {
+  return section.items.some((item) => item.path === route.path);
+}
+
 function isSectionExpanded(sectionKey: string): boolean {
   return sectionExpandedState.value[sectionKey] === true;
 }
 
 function toggleSection(sectionKey: string) {
-  sectionExpandedState.value = {
-    ...sectionExpandedState.value,
-    [sectionKey]: !isSectionExpanded(sectionKey),
-  };
+  const shouldExpand = !isSectionExpanded(sectionKey);
+  sectionExpandedState.value = buildSectionExpandedState(
+    sidebarSections.value,
+    shouldExpand ? sectionKey : null,
+  );
 }
 
 function isSingleItemSection(section: ShellNavSection): boolean {
-  return section.items.length === 1;
+  return section.mode === "single";
 }
 
 function toggleSidebar() {
   sidebarCollapsed.value = !sidebarCollapsed.value;
+}
+
+function updateCollapsedFlyoutPosition(event: MouseEvent | FocusEvent) {
+  const entry = event.currentTarget;
+  if (!(entry instanceof HTMLElement)) return;
+
+  const flyout = entry.querySelector<HTMLElement>(".nav-collapsed-flyout");
+  if (!flyout) return;
+
+  const viewportPadding = 18;
+  const entryRect = entry.getBoundingClientRect();
+  const maxHeight = Math.max(160, window.innerHeight - viewportPadding * 2);
+  const panelHeight = Math.min(flyout.scrollHeight, maxHeight);
+  const preferredTop = entryRect.top + entryRect.height / 2 - panelHeight / 2;
+  const left = entryRect.right + 10;
+  const top = Math.min(
+    Math.max(viewportPadding, preferredTop),
+    Math.max(viewportPadding, window.innerHeight - panelHeight - viewportPadding),
+  );
+
+  // Reset stale scroll from previous long-menu hovers so the first item is always visible.
+  flyout.scrollTop = 0;
+  entry.style.setProperty("--nav-collapsed-flyout-left", `${Math.round(left)}px`);
+  entry.style.setProperty("--nav-collapsed-flyout-top", `${Math.round(top)}px`);
+  entry.style.setProperty("--nav-collapsed-flyout-max-height", `${Math.round(maxHeight)}px`);
 }
 
 function handleLocaleChange(nextLocale: AppLocale) {
@@ -947,8 +1227,24 @@ function toggleUserMenu() {
   }
 }
 
+function clearSessionFlashTimer() {
+  if (sessionFlashTimer) {
+    window.clearTimeout(sessionFlashTimer);
+    sessionFlashTimer = null;
+  }
+}
+
 function dismissSessionFlash() {
+  clearSessionFlashTimer();
   sessionFlashMessage.value = "";
+}
+
+function showSessionFlash(message: string) {
+  clearSessionFlashTimer();
+  sessionFlashMessage.value = message;
+  sessionFlashTimer = window.setTimeout(() => {
+    dismissSessionFlash();
+  }, 4200);
 }
 
 function goToCurrentSession() {
@@ -1017,7 +1313,7 @@ onMounted(() => {
 
   const loginSessionId = window.sessionStorage.getItem(LOGIN_SESSION_FLASH_KEY);
   if (loginSessionId) {
-    sessionFlashMessage.value = t("shell.sessionCreated", { id: loginSessionId.slice(0, 8) });
+    showSessionFlash(t("shell.sessionCreated", { id: loginSessionId.slice(0, 8) }));
     window.sessionStorage.removeItem(LOGIN_SESSION_FLASH_KEY);
   }
 
@@ -1031,6 +1327,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearSessionFlashTimer();
   window.removeEventListener(AUTH_INVALID_EVENT, handleAuthInvalid as EventListener);
   window.removeEventListener("pointerdown", handlePointerDown);
   document.removeEventListener("fullscreenchange", handleFullscreenChange);
@@ -1039,6 +1336,10 @@ onBeforeUnmount(() => {
 watch(sidebarCollapsed, (value) => {
   if (navigationSettings.value.remember_sidebar_state) {
     window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(value));
+  }
+
+  if (!value) {
+    syncExpandedSection();
   }
 });
 
@@ -1073,10 +1374,15 @@ watch(
 watch(
   sidebarSections,
   (sections) => {
-    const nextState = Object.fromEntries(
-      sections.map((section) => [section.key, sectionExpandedState.value[section.key] === true]),
-    );
-    sectionExpandedState.value = nextState;
+    const currentExpandedKey =
+      sections.find((section) => sectionExpandedState.value[section.key] && !isSingleItemSection(section))?.key ??
+      null;
+    const activeSection = findSectionByPath(route.path);
+    const preferredExpandedKey =
+      !sidebarCollapsed.value && showGroupedNavigation.value && activeSection && !isSingleItemSection(activeSection)
+        ? activeSection.key
+        : currentExpandedKey;
+    sectionExpandedState.value = buildSectionExpandedState(sections, preferredExpandedKey);
   },
   { immediate: true },
 );
@@ -1084,19 +1390,7 @@ watch(
 watch(
   () => route.path,
   (currentPath) => {
-    const activeSection = sidebarSections.value.find((section) =>
-      section.items.some((item) => item.path === currentPath),
-    );
-    if (!activeSection || sidebarCollapsed.value) {
-      return;
-    }
-
-    if (!isSectionExpanded(activeSection.key)) {
-      sectionExpandedState.value = {
-        ...sectionExpandedState.value,
-        [activeSection.key]: true,
-      };
-    }
+    syncExpandedSection(currentPath);
   },
   { immediate: true },
 );
@@ -1104,6 +1398,7 @@ watch(
 watch(
   () => route.path,
   async (currentPath) => {
+    dismissSessionFlash();
     ensureTab(currentPath, pageTitle.value, resolveRouteIcon(currentPath));
     const userIdentity =
       authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
@@ -1112,6 +1407,33 @@ watch(
       title: pageTitle.value,
       icon: resolveRouteIcon(currentPath),
     });
+    syncCurrentPageFavorite();
+    await scrollToActiveTab();
+  },
+);
+
+watch(
+  () => locale.value,
+  async () => {
+    tabs.value = tabs.value.map((tab) => {
+      if (tab.path === route.path) {
+        return {
+          ...tab,
+          title: pageTitle.value,
+          icon: resolveRouteIcon(tab.path),
+        };
+      }
+
+      const matchedRoute = router.resolve(tab.path);
+      const metaTitle = matchedRoute.meta?.titleKey;
+
+      return {
+        ...tab,
+        title: typeof metaTitle === "string" ? t(metaTitle) : tab.title,
+        icon: resolveRouteIcon(tab.path),
+      };
+    });
+    saveTabs();
     syncCurrentPageFavorite();
     await scrollToActiveTab();
   },
