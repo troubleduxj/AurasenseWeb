@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Monitor"
     title="监测快捷入口"
     description="沉淀高频监测操作，减少从菜单层层跳转的路径成本。"
     note="按权限自动展示"

@@ -41,24 +41,7 @@
       :empty-text="t('system.role.empty')"
       :row-key="(item) => item.id"
       headerless
-      :toolbar-title="t('system.role.title')"
-      :toolbar-description="t('system.role.description')"
-    >
-      <template #toolbarLeading>
-        <span class="session-toolbar-leading">
-          {{ t('system.role.stats.total') }} {{ filteredRoles.length }} {{ t('common.itemsUnit') }}
-        </span>
-      </template>
-
-      <template #toolbarActions>
-        <button class="ghost-button" type="button" :disabled="loading" @click="loadWorkspace">
-          {{ loading ? t('common.loading') : t('common.refresh') }}
-        </button>
-        <button v-if="canCreateRoles" class="primary-button" type="button" @click="openCreateDialog">
-          {{ t('system.role.create') }}
-        </button>
-      </template>
-    </SchemaListSection>
+    />
 
     <SchemaCrudModal
       :open="modalOpen"

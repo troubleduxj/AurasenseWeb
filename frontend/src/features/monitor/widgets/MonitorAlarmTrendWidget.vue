@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Insight"
     title="设备在线率曲线"
     description="按近 7 天活跃设备与总设备比例绘制在线率曲线，用于观察整体运行稳定性。"
     link-label="查看实时监测"

@@ -1,6 +1,5 @@
 <template>
   <DashboardPanel
-    eyebrow="Ops"
     title="平台运行监测"
     description="围绕健康检查、就绪状态、指标出口与插件运行构建的系统底座监测面板。"
   >

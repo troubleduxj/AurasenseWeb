@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Monitor"
     title="告警摘要"
     description="聚焦当前告警压力和最近异常事件，作为运维角色的第一观察点。"
     link-label="进入告警中心"

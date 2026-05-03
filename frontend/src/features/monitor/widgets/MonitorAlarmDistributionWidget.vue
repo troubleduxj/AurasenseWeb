@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Insight"
     title="设备告警分类"
     description="用饼形图观察当前告警级别构成，便于快速识别高风险设备告警占比。"
     link-label="进入告警中心"

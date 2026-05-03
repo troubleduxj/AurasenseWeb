@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="System"
     title="系统运行总览"
     description="展示平台健康、会话、通知和插件运行情况，作为系统看板首屏指标层。"
     link-label="进入系统监控"

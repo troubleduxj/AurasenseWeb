@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Workbench"
     title="收藏入口"
     description="保留常用页面，作为稳定快捷入口。"
   >

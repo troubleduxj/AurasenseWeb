@@ -4,7 +4,6 @@
       <div class="welcome-widget__identity">
         <BaseAvatar :seed="displayName" :size="avatarSize" fallback="initials" />
         <div class="welcome-widget__copy">
-          <p class="welcome-widget__eyebrow">Workbench</p>
           <h2 class="welcome-widget__greeting">{{ greeting }}，{{ displayName }}</h2>
           <p class="welcome-widget__subtitle">{{ weatherLikeLine }}</p>
         </div>
@@ -158,15 +157,6 @@ onBeforeUnmount(() => {
 .welcome-widget__copy {
   display: grid;
   gap: 8px;
-}
-
-.welcome-widget__eyebrow {
-  margin: 0;
-  color: var(--workbench-accent-color, var(--color-action-primary));
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
 }
 
 .welcome-widget__greeting {

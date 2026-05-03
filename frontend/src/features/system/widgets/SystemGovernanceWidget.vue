@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="System"
     title="会话与审计治理"
     description="用于承接平台安全治理、会话活跃度和审计异常摘要。"
     :status-message="loading ? '正在加载治理数据...' : errorMessage"

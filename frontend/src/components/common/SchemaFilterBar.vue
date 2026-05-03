@@ -1,11 +1,6 @@
 <template>
   <form class="schema-filter-shell" @submit.prevent="$emit('submit')">
     <div class="schema-filter-bar">
-      <div class="schema-filter-heading">
-        <span class="schema-filter-kicker">{{ t("common.search") }}</span>
-        <span class="schema-filter-heading-note">{{ primaryFields.length }} 项快捷筛选</span>
-      </div>
-
       <div class="schema-filter-fields">
         <label
           v-for="field in primaryFields"
@@ -50,6 +45,9 @@
               <path d="M7 11.5H9" />
             </svg>
           </span>
+          <span class="schema-filter-action-text">
+            {{ advancedExpanded ? resolvedCollapseAdvancedLabel : resolvedExpandAdvancedLabel }}
+          </span>
         </BaseButton>
         <BaseButton
           class="schema-filter-action-button"
@@ -66,6 +64,9 @@
               <circle cx="7" cy="7" r="3.75" />
               <path d="M9.75 9.75L13 13" />
             </svg>
+          </span>
+          <span class="schema-filter-action-text">
+            {{ loading ? resolvedLoadingLabel : resolvedSubmitLabel }}
           </span>
         </BaseButton>
         <BaseButton
@@ -84,6 +85,7 @@
               <path d="M12.15 7.25A4.75 4.75 0 1 1 9.1 3.05L12.5 5.25" />
             </svg>
           </span>
+          <span class="schema-filter-action-text">{{ resolvedResetLabel }}</span>
         </BaseButton>
       </div>
     </div>

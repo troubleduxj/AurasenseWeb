@@ -4,16 +4,16 @@
 
     <div class="dashboard-grid dashboard-grid-system-secondary">
       <SystemOperationsPanel />
-      <DashboardPanel eyebrow="Governance" title="会话与安全治理" description="展示会话活跃、审计异常与治理风险。">
+      <DashboardPanel title="会话与安全治理" description="展示会话活跃、审计异常与治理风险。">
         <SystemGovernanceWidget />
       </DashboardPanel>
     </div>
 
     <div class="dashboard-grid dashboard-grid-system-tertiary">
-      <DashboardPanel eyebrow="Message" title="通知与待处理提醒" description="聚合未读通知与最近平台消息。">
+      <DashboardPanel title="通知与待处理提醒" description="聚合未读通知与最近平台消息。">
         <SystemNotificationSummaryWidget />
       </DashboardPanel>
-      <DashboardPanel eyebrow="Plugin" title="插件运行状态" description="展示插件启用、迁移与基础运行摘要。">
+      <DashboardPanel title="插件运行状态" description="展示插件启用、迁移与基础运行摘要。">
         <PlatformPluginStatusWidget />
       </DashboardPanel>
     </div>

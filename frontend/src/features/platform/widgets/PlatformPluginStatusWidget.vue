@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Platform"
     title="插件状态摘要"
     description="面向平台管理员的插件启用、迁移和基础依赖概览。"
     link-label="进入插件管理"

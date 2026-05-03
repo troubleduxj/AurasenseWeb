@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Monitor"
     title="设备在线概览"
     description="结合在线率、状态分布和活跃趋势，快速判断当前设备运行健康度。"
     link-label="查看实时监测"

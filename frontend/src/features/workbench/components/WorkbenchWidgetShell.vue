@@ -2,7 +2,7 @@
   <section class="page-card widget-shell">
     <header class="widget-shell__header">
       <div class="widget-shell__copy">
-        <p class="widget-shell__eyebrow">{{ eyebrow }}</p>
+        <p v-if="eyebrow" class="widget-shell__eyebrow">{{ eyebrow }}</p>
         <h3 class="widget-shell__title">{{ title }}</h3>
         <p v-if="description" class="widget-shell__description">{{ description }}</p>
       </div>
@@ -40,6 +40,7 @@ const props = withDefaults(defineProps<{
   statusMessage?: string;
   statusTone?: "info" | "error";
 }>(), {
+  eyebrow: "",
   description: "",
   linkTo: undefined,
   linkLabel: "",

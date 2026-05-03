@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Workbench"
     title="最近访问"
     description="快速回到你刚刚处理过的页面。"
   >

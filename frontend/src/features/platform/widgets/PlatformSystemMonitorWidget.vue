@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Platform"
     title="系统监控摘要"
     description="承接平台级健康检查、插件启用情况和指标出口状态。"
     link-label="进入系统监控"

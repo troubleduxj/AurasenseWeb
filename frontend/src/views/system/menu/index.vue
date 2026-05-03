@@ -31,24 +31,7 @@
       :empty-text="t('system.menu.empty')"
       :row-key="(item) => item.id"
       headerless
-      :toolbar-title="t('system.menu.title')"
-      :toolbar-description="t('system.menu.description')"
-    >
-      <template #toolbarLeading>
-        <span class="session-toolbar-leading">
-          {{ t('system.menu.stats.totalNote') }}
-        </span>
-      </template>
-
-      <template #toolbarActions>
-        <button class="ghost-button" type="button" :disabled="loading" @click="loadMenus">
-          {{ loading ? t('common.loading') : t('common.refresh') }}
-        </button>
-        <button v-if="canCreateMenu" class="primary-button" type="button" @click="openCreateDialog">
-          {{ t('system.menu.create') }}
-        </button>
-      </template>
-    </SchemaListSection>
+    />
 
     <SchemaCrudModal
       :open="modalOpen"

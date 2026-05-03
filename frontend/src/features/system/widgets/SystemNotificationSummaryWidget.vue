@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="System"
     title="通知与待处理摘要"
     description="保留与你当前工作最相关的消息与待处理事项。"
     link-label="打开通知中心"

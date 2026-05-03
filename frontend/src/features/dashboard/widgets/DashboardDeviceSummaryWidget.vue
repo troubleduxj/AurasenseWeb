@@ -1,6 +1,5 @@
 <template>
   <WorkbenchWidgetShell
-    eyebrow="Device"
     title="设备态势总览"
     description="顶部卡片聚合设备规模、在线状态与告警压力，作为设备看板首屏摘要。"
     link-label="查看实时监测"
