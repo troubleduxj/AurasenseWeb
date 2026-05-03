@@ -1,61 +1,52 @@
 <template>
-  <section class="welcome-widget">
+  <section class="welcome-widget" :class="{ 'welcome-widget-enterprise': isEnterprisePro }">
     <div class="welcome-widget__hero">
       <div class="welcome-widget__identity">
-        <BaseAvatar :seed="displayName" :size="64" fallback="initials" />
+        <BaseAvatar :seed="displayName" :size="avatarSize" fallback="initials" />
         <div class="welcome-widget__copy">
           <p class="welcome-widget__eyebrow">Workbench</p>
           <h2 class="welcome-widget__greeting">{{ greeting }}，{{ displayName }}</h2>
-          <p class="welcome-widget__subtitle">{{ t("home.welcome.subtitle") }}</p>
-          <div class="welcome-widget__meta">
-            <span class="welcome-widget__meta-pill">{{ roleLabel }}</span>
-            <span class="welcome-widget__meta-text">工作台已按当前权限装载可用卡片与快捷入口</span>
-          </div>
+          <p class="welcome-widget__subtitle">{{ weatherLikeLine }}</p>
         </div>
       </div>
 
-      <div v-if="visibleActions.length > 0" class="welcome-widget__actions">
-        <button
-          v-for="action in visibleActions"
-          :key="action.key"
-          type="button"
-          class="base-button base-button-ghost welcome-widget__action"
-          @click="action.onClick"
-        >
-          <Icon :icon="action.icon" width="16" height="16" />
-          <span>{{ action.label }}</span>
-        </button>
+      <div class="welcome-widget__summary">
+        <div v-for="item in headerStats" :key="item.key" class="welcome-widget__summary-item">
+          <span>{{ item.label }}</span>
+          <strong>{{ item.value }}</strong>
+        </div>
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Icon } from "@iconify/vue";
+import { useThemeContext } from "@monitor-platform/ui";
 
 import BaseAvatar from "@/components/common/BaseAvatar.vue";
-import { useAuthStore } from "@/store/auth";
-import { useAccessStore } from "@/store/access";
-import { hasPermission } from "@/features/system/access";
 import {
-  dispatchApplyWorkbenchTemplate,
-  dispatchToggleWorkbenchManage,
-} from "@/features/workbench/actions";
+  loadWorkbenchFavorites,
+  WORKBENCH_FAVORITES_UPDATED,
+} from "@/features/workbench/favorites";
+import {
+  loadWorkbenchRecentVisits,
+  WORKBENCH_RECENT_VISITS_UPDATED,
+} from "@/features/workbench/recentVisits";
+import { usePlatformSignalOverview } from "@/features/system/composables/usePlatformSignalOverview";
+import { useAuthStore } from "@/store/auth";
 
 const { t } = useI18n();
 const authStore = useAuthStore();
-const accessStore = useAccessStore();
+const { preset } = useThemeContext();
+const isEnterprisePro = computed(() => preset.value === "enterprise-pro");
+const refreshToken = ref(0);
 
 const displayName = computed(() => authStore.displayName || t("common.userFallback", "用户"));
-const roleLabel = computed(() => {
-  if (authStore.currentUser?.is_superuser) {
-    return "Super Admin";
-  }
-
-  return accessStore.roles[0]?.name || accessStore.roles[0]?.code || "Operator";
-});
+const userIdentity = computed(() =>
+  authStore.currentUser?.id || authStore.currentUser?.username || "anonymous",
+);
 
 const greeting = computed(() => {
   const hour = new Date().getHours();
@@ -64,35 +55,74 @@ const greeting = computed(() => {
   return t("home.greeting.evening");
 });
 
-const visibleActions = computed(() => {
-  const actions = [];
+const avatarSize = computed(() => (isEnterprisePro.value ? 52 : 64));
+const {
+  unreadCount,
+  highPriorityUnreadCount,
+  issueCount,
+  loadPlatformSignalOverview,
+} = usePlatformSignalOverview();
 
-  if (hasPermission("home:dashboard:view")) {
-    actions.push({
-      key: "apply-layout",
-      label: "套用推荐布局",
-      icon: "carbon:template",
-      onClick: dispatchApplyWorkbenchTemplate,
-    });
+const recentVisitCount = computed(() => {
+  const token = refreshToken.value;
+  void token;
+  return loadWorkbenchRecentVisits(userIdentity.value).length;
+});
+
+const weatherLikeLine = computed(() => {
+  if (highPriorityUnreadCount.value > 0) {
+    return `当前有 ${highPriorityUnreadCount.value} 条高优先级提醒，建议先处理最重要的事项。`;
   }
 
-  if (hasPermission("home:dashboard:view")) {
-    actions.push({
-      key: "manage-layout",
-      label: "布局管理",
-      icon: "carbon:settings-adjust",
-      onClick: dispatchToggleWorkbenchManage,
-    });
+  if (issueCount.value > 0) {
+    return `平台当前存在 ${issueCount.value} 项风险信号，建议稍后进入系统看板进一步查看。`;
   }
 
-  return actions;
+  if (unreadCount.value > 0) {
+    return `目前仍有 ${unreadCount.value} 条未读通知，今天可以先从待处理消息开始。`;
+  }
+
+  return "今天节奏平稳，适合从常用入口继续推进你的当前任务。";
+});
+
+const headerStats = computed(() => [
+  {
+    key: "projects",
+    label: "最近访问",
+    value: recentVisitCount.value.toLocaleString("zh-CN"),
+  },
+  {
+    key: "pending",
+    label: "待办",
+    value: `${highPriorityUnreadCount.value}/${unreadCount.value}`,
+  },
+  {
+    key: "messages",
+    label: "消息",
+    value: unreadCount.value.toLocaleString("zh-CN"),
+  },
+]);
+
+function handleWorkbenchCollectionUpdated() {
+  refreshToken.value += 1;
+}
+
+onMounted(() => {
+  void loadPlatformSignalOverview();
+  window.addEventListener(WORKBENCH_RECENT_VISITS_UPDATED, handleWorkbenchCollectionUpdated);
+  window.addEventListener(WORKBENCH_FAVORITES_UPDATED, handleWorkbenchCollectionUpdated);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener(WORKBENCH_RECENT_VISITS_UPDATED, handleWorkbenchCollectionUpdated);
+  window.removeEventListener(WORKBENCH_FAVORITES_UPDATED, handleWorkbenchCollectionUpdated);
 });
 </script>
 
 <style scoped>
 .welcome-widget {
   display: grid;
-  gap: 14px;
+  gap: 18px;
   padding: 22px 26px;
   border: 1px solid var(--workbench-widget-border, var(--color-border-default));
   border-radius: var(--workbench-widget-radius, 22px);
@@ -102,17 +132,26 @@ const visibleActions = computed(() => {
   box-shadow: var(--workbench-widget-shadow, var(--panel-shadow));
 }
 
+.welcome-widget-enterprise {
+  padding: 18px 22px;
+  border-color: rgba(206, 218, 232, 0.72);
+  background:
+    radial-gradient(circle at 86% 18%, rgba(37, 99, 235, 0.08) 0%, transparent 22%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 251, 255, 0.98) 100%);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+
 .welcome-widget__hero {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 18px;
 }
 
 .welcome-widget__identity {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 18px;
   min-width: 0;
 }
 
@@ -133,87 +172,51 @@ const visibleActions = computed(() => {
 .welcome-widget__greeting {
   margin: 0;
   color: var(--color-text-primary);
-  font-size: clamp(30px, 3.2vw, 44px);
+  font-size: clamp(24px, 2.8vw, 36px);
   font-weight: 800;
-  line-height: 1.02;
+  line-height: 1.08;
   letter-spacing: -0.02em;
 }
 
 .welcome-widget__subtitle {
   margin: 0;
-  max-width: 820px;
   color: var(--color-text-secondary);
   font-size: 14px;
   line-height: 1.6;
 }
 
-.welcome-widget__meta {
+.welcome-widget__summary {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 28px;
   flex-wrap: wrap;
 }
 
-.welcome-widget__meta-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--workbench-widget-border, #d8e0ea) 88%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--workbench-highlight-bg, rgba(47, 108, 174, 0.1)) 70%, white);
+.welcome-widget__summary-item {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+
+.welcome-widget__summary-item span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.welcome-widget__summary-item strong {
   color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 18px;
+  line-height: 1;
 }
 
-.welcome-widget__meta-text {
-  color: var(--color-text-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.welcome-widget__actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-self: flex-start;
-}
-
-.welcome-widget__action {
-  min-height: 44px;
-  padding-inline: 18px;
-  border-radius: 15px;
-  font-weight: 700;
-}
-
-.welcome-widget__action:first-child {
-  border-color: transparent;
-  background: var(--button-primary-bg);
-  color: var(--button-primary-text);
-  box-shadow: var(--button-primary-shadow);
-}
-
-.welcome-widget__action:first-child:hover {
-  border-color: transparent;
-  transform: translateY(-1px);
-}
-
-.welcome-widget__action:last-child {
-  background: color-mix(in srgb, var(--workbench-widget-bg, #fff) 82%, transparent);
-}
-
-@media (max-width: 960px) {
+@media (max-width: 1100px) {
   .welcome-widget__hero {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .welcome-widget__actions {
-    justify-content: flex-start;
+  .welcome-widget__summary {
+    gap: 20px;
   }
 }
 
@@ -227,11 +230,16 @@ const visibleActions = computed(() => {
   }
 
   .welcome-widget__greeting {
-    font-size: 30px;
+    font-size: 28px;
   }
 
-  .welcome-widget__actions {
+  .welcome-widget__summary {
     width: 100%;
+    justify-content: space-between;
+  }
+
+  .welcome-widget__summary-item {
+    justify-items: start;
   }
 }
 </style>

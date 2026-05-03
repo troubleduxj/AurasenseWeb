@@ -63,6 +63,15 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error(errorMessage);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const contentLength = response.headers.get("content-length");
+  if (contentLength === "0") {
+    return undefined as T;
+  }
+
   return (await response.json()) as T;
 }
 

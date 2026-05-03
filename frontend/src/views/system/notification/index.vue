@@ -102,6 +102,7 @@ import {
   fetchNotifications,
   fetchUnreadCount,
   markAllNotificationsRead,
+  markNotificationHandled,
   markNotificationRead,
   type NotificationItem,
 } from "@/api/system/notifications";
@@ -127,6 +128,7 @@ const markingAll = ref(false);
 
 const filters = reactive({
   unreadOnly: false,
+  handledState: "",
 });
 
 const filterFields = computed<SchemaFilterField[]>(() => [
@@ -139,14 +141,26 @@ const filterFields = computed<SchemaFilterField[]>(() => [
       { label: t("system.notification.filter.unread"), value: "true" },
     ],
   },
+  {
+    key: "handledState",
+    label: "处理状态",
+    type: "select",
+    options: [
+      { label: t("common.all"), value: "" },
+      { label: "待处理", value: "pending" },
+      { label: "已处理", value: "handled" },
+    ],
+  },
 ]);
 
 function applyFilterState(values: Record<string, unknown>) {
   filters.unreadOnly = values.unreadOnly === "true";
+  filters.handledState = String(values.handledState ?? "");
 }
 
 function resetFilters() {
   filters.unreadOnly = false;
+  filters.handledState = "";
   page.value = 1;
   loadWorkspace();
 }
@@ -163,7 +177,7 @@ async function loadWorkspace() {
   try {
     const offset = (page.value - 1) * pageSize.value;
     const [items, unread] = await Promise.all([
-      fetchNotifications(filters.unreadOnly, pageSize.value, offset),
+      fetchNotifications(filters.unreadOnly, filters.handledState || undefined, pageSize.value, offset),
       fetchUnreadCount(),
     ]);
     notifications.value = items;
@@ -201,6 +215,20 @@ const tableColumns = computed<SchemaTableColumn<NotificationItem>[]>(() => [
     },
   },
   {
+    key: "category",
+    label: "事件分类",
+    kind: "tag",
+    value: (row) => row.category,
+    tone: () => "neutral",
+  },
+  {
+    key: "handled_state",
+    label: "处理状态",
+    kind: "tag",
+    value: (row) => (row.handled_state === "handled" ? "已处理" : "待处理"),
+    tone: (row) => (row.handled_state === "handled" ? "success" : "warning"),
+  },
+  {
     key: "is_read",
     label: t("system.notification.field.status"),
     kind: "tag",
@@ -231,6 +259,12 @@ const tableColumns = computed<SchemaTableColumn<NotificationItem>[]>(() => [
         onClick: (row) => handleMarkRead(row.id),
       },
       {
+        key: "markHandled",
+        label: "标记已处理",
+        visible: (row) => row.handled_state !== "handled",
+        onClick: (row) => handleMarkHandled(row.id),
+      },
+      {
         key: "delete",
         label: t("common.delete"),
         buttonType: "danger",
@@ -255,6 +289,8 @@ const detailSummaryItems = computed(() => {
   return [
     { label: t("system.notification.field.title"), value: detailItem.value.title || t("system.notification.noTitle") },
     { label: t("system.notification.field.priority"), value: detailItem.value.priority },
+    { label: "事件分类", value: detailItem.value.category },
+    { label: "处理状态", value: detailItem.value.handled_state === "handled" ? "已处理" : "待处理" },
     { label: t("system.notification.field.channel"), value: detailItem.value.channel },
     { label: t("system.notification.field.createdAt"), value: formatTime(detailItem.value.created_at) },
   ];
@@ -267,6 +303,8 @@ const detailSections = computed(() => {
       title: t("system.notification.field.content"),
       fields: [
         { key: "content", label: t("system.notification.field.content"), value: detailItem.value.content },
+        { key: "targetRoute", label: "处理路由", value: detailItem.value.target_route || detailItem.value.action_url || "-" },
+        { key: "targetLabel", label: "处理目标", value: detailItem.value.target_label || detailItem.value.target_id || "-" },
       ],
     },
   ];
@@ -290,6 +328,15 @@ async function handleMarkAllRead() {
     errorMessage.value = err?.message || t("system.notification.error.markAllRead");
   } finally {
     markingAll.value = false;
+  }
+}
+
+async function handleMarkHandled(id: string) {
+  try {
+    await markNotificationHandled(id);
+    await loadWorkspace();
+  } catch (err: any) {
+    errorMessage.value = err?.message || "标记已处理失败";
   }
 }
 

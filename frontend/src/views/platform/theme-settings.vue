@@ -314,7 +314,7 @@ function hueToHex(hue: number): string {
 
 const thumbColor = computed(() => hueToHex(editingHue.value));
 
-const PRESET_ORDER = ["industrial-blue", "contrast", "fresh"] as const;
+const PRESET_ORDER = ["industrial-blue", "enterprise-pro", "contrast", "fresh"] as const;
 
 interface PresetPreviewTone {
   mode: "light" | "dark";

@@ -9,11 +9,21 @@
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="trend-widget">
-      <div class="trend-widget__meta">
-        <span>当前在线率 {{ currentRateLabel }}</span>
-        <span>{{ peakLabel ? `峰值 ${peakValueLabel} · ${peakLabel}` : `峰值 ${peakValueLabel}` }}</span>
-      </div>
-      <v-chart class="trend-widget__chart" :option="trendOption" autoresize />
+      <template v-if="hasTrendData">
+        <div class="trend-widget__meta">
+          <span>当前在线率 {{ currentRateLabel }}</span>
+          <span>{{ peakLabel ? `峰值 ${peakValueLabel} · ${peakLabel}` : `峰值 ${peakValueLabel}` }}</span>
+        </div>
+        <v-chart class="trend-widget__chart" :option="trendOption" autoresize />
+      </template>
+      <BaseEmptyState
+        v-else
+        compact
+        tone="muted"
+        title="暂无在线率数据"
+        message="当前还没有可绘制的设备活跃趋势。"
+        description="接入设备在线记录后，这里会展示近 7 天在线率曲线。"
+      />
     </div>
   </WorkbenchWidgetShell>
 </template>
@@ -27,6 +37,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
 
 import { fetchWorkbenchOverview, type WorkbenchOverviewMetricPoint } from "@/api/system/workbench";
+import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 import { useMonitorChartTokens } from "./monitorChartTokens";
@@ -59,6 +70,7 @@ const peakPoint = computed(() =>
 const currentRate = computed(() =>
   totalCount.value > 0 ? Number(((trend.value.at(-1)?.value ?? 0) / totalCount.value * 100).toFixed(1)) : 0,
 );
+const hasTrendData = computed(() => totalCount.value > 0 && rateTrend.value.length > 0);
 const currentRateLabel = computed(() => `${currentRate.value}%`);
 const peakValueLabel = computed(() => `${peakPoint.value?.rate ?? 0}%`);
 const peakLabel = computed(() => peakPoint.value?.label ?? "");
@@ -167,5 +179,10 @@ onMounted(() => {
 .trend-widget__chart {
   width: 100%;
   min-height: 320px;
+}
+
+.trend-widget :deep(.base-empty-state) {
+  min-height: 156px;
+  padding-block: 22px;
 }
 </style>

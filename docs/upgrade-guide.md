@@ -48,6 +48,25 @@ npm install
 npm run build
 ```
 
+### 2.4 升级后建议验证
+
+```bash
+# repo root
+powershell -ExecutionPolicy Bypass -File scripts/run-framework-regression.ps1
+
+# backend
+cd backend
+python -m pytest tests/unit/test_app_lifecycle.py tests/unit/test_plugin_contracts.py
+python -m pytest tests/integration/test_platform_framework_flow.py tests/integration/test_system_workflows_api.py
+
+# frontend
+cd ../frontend
+npm run build
+npm run test:e2e:smoke
+```
+
+建议在升级验证时优先执行仓库级回归脚本；若失败，再按 backend / frontend / scaffold 分段定位。
+
 ## 3. 配置变更日志
 
 ### v0.1.0 → v0.2.0（示例）
@@ -83,6 +102,8 @@ npm run build
 - [ ] 运行全量测试套件 `pytest tests/unit tests/integration`
 - [ ] 验证插件 `migrate` 是否正常执行
 - [ ] 检查自定义配置项是否被废弃或更名
+- [ ] 验证首页、Dashboard、系统管理页与插件主链路
+- [ ] 验证多语言、主题切换、标签页与通知壳层交互
 
 ## 6. 回滚策略
 
@@ -98,4 +119,5 @@ npm run build
 
 - 查看框架复用化台账：`docs/18-framework-reuse-tracking.md`
 - 查看能力缺口文档：`docs/17-framework-capability-gap.md`
+- 查看发布与部署检查表：`docs/23-framework-release-and-deployment-guide.md`
 - 提交 Issue 到项目仓库

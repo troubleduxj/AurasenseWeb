@@ -9,6 +9,7 @@ import type { ThemePreset } from "../types";
 import { industrialBluePreset } from "./industrial-blue";
 import { contrastPreset } from "./contrast";
 import { freshPreset } from "./fresh";
+import { enterpriseProPreset } from "./enterprise-pro";
 
 const registry = new Map<string, ThemePreset>();
 const LEGACY_PRESET_ALIASES: Record<string, string> = {
@@ -25,6 +26,7 @@ export function initDefaultPresets(): void {
   registerPreset(industrialBluePreset);
   registerPreset(contrastPreset);
   registerPreset(freshPreset);
+  registerPreset(enterpriseProPreset);
 }
 
 /** 注册预设 */

@@ -68,9 +68,10 @@ async function runPluginCreate(pluginName) {
   console.log(chalk.bold.cyan(`\n  create-monitor-platform plugin:create ${pluginName}\n`));
 
   const spinner = ora(`Generating plugin "${pluginName}"...`).start();
+  let result;
 
   try {
-    await generatePlugin({
+    result = await generatePlugin({
       pluginName,
       cwd: process.cwd(),
     });
@@ -81,9 +82,40 @@ async function runPluginCreate(pluginName) {
   }
 
   console.log(chalk.green(`\n  Done! Next steps:\n`));
-  console.log(chalk.gray(`  1. Backend plugin is already registered via entry-point discovery.`));
-  console.log(chalk.gray(`  2. Frontend routes have been auto-registered in init.ts.`));
-  console.log(chalk.gray(`  3. Restart backend & frontend dev servers`));
+  console.log(chalk.gray(`  1. Verify backend/.env contains PLUGINS=...,${result.snakeName}`));
+  console.log(chalk.gray(`  2. Restart backend so the new plugin metadata is discovered.`));
+  console.log(chalk.gray(`  3. Restart frontend so the new feature component map and locale files are loaded.`));
+  console.log(
+    chalk.gray(
+      `  4. Run backend/.venv/Scripts/python -m pytest tests/unit/test_${result.snakeName}_plugin.py`,
+    ),
+  );
+  console.log(
+    chalk.gray(
+      `  5. Run backend/.venv/Scripts/python -m pytest tests/integration/test_${result.snakeName}_api_smoke.py`,
+    ),
+  );
+  console.log(
+    chalk.gray(
+      `  6. Run backend/.venv/Scripts/python -m pytest tests/integration/test_${result.snakeName}_workflow_example.py`,
+    ),
+  );
+  console.log(
+    chalk.gray(
+      `  7. Run npm run test:unit -- src/features/${result.kebabName}/__tests__/navigation.spec.ts`,
+    ),
+  );
+  console.log(
+    chalk.gray(
+      `  8. Run npm run test:unit -- src/features/${result.kebabName}/__tests__/workflow-example.spec.ts`,
+    ),
+  );
+  console.log(
+    chalk.gray(
+      `  9. Open frontend/src/features/${result.kebabName}/README.md and follow the module upgrade checklist.`,
+    ),
+  );
+  console.log(chalk.gray(`  10. Grant permission ${result.permissionView} to a role, then visit ${result.listPath}`));
   console.log();
 }
 

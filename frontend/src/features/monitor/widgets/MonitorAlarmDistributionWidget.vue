@@ -9,11 +9,21 @@
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="alarm-distribution-layout">
-      <v-chart class="alarm-distribution-chart" :option="pieOption" autoresize />
-      <div class="alarm-distribution-meta">
-        <span>活动告警 {{ totalCount }}</span>
-        <span>{{ dominantLabel }}</span>
-      </div>
+      <template v-if="hasDistributionData">
+        <v-chart class="alarm-distribution-chart" :option="pieOption" autoresize />
+        <div class="alarm-distribution-meta">
+          <span>活动告警 {{ totalCount }}</span>
+          <span>{{ dominantLabel }}</span>
+        </div>
+      </template>
+      <BaseEmptyState
+        v-else
+        compact
+        tone="muted"
+        title="暂无告警分类数据"
+        message="当前没有可统计的活动告警。"
+        description="当系统产生不同级别的设备告警后，这里会自动汇总为分类分布图。"
+      />
     </div>
   </WorkbenchWidgetShell>
 </template>
@@ -30,6 +40,7 @@ import {
   fetchWorkbenchOverview,
   type WorkbenchOverviewAlarmLevelBreakdownItem,
 } from "@/api/system/workbench";
+import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 import { useMonitorChartTokens } from "./monitorChartTokens";
@@ -61,6 +72,7 @@ const distributionItems = computed(() =>
 const totalCount = computed(() =>
   distributionItems.value.reduce((sum, item) => sum + item.count, 0),
 );
+const hasDistributionData = computed(() => distributionItems.value.length > 0 && totalCount.value > 0);
 
 const dominantLabel = computed(() => {
   const dominant = distributionItems.value.reduce<(typeof distributionItems.value)[number] | null>(
@@ -158,5 +170,10 @@ onMounted(() => {
   color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
+}
+
+.alarm-distribution-layout :deep(.base-empty-state) {
+  min-height: 156px;
+  padding-block: 22px;
 }
 </style>

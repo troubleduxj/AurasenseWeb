@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 
 from app.schemas.base import SchemaBase
 
@@ -15,6 +15,30 @@ class WorkflowTransition(SchemaBase):
     permissions: list[str] = Field(default_factory=list)
     guard_expression: str | None = None
 
+    @field_validator("from_state", "to_state", "trigger", mode="before")
+    @classmethod
+    def _normalize_required_text(cls, value: object) -> str:
+        normalized = str(value or "").strip()
+        if not normalized:
+            raise ValueError("This field is required")
+        return normalized
+
+    @field_validator("permissions", mode="before")
+    @classmethod
+    def _normalize_permissions(cls, value: object) -> list[str]:
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            raise ValueError("Permissions must be a list")
+        normalized = []
+        seen: set[str] = set()
+        for item in value:
+            permission = str(item or "").strip()
+            if permission and permission not in seen:
+                seen.add(permission)
+                normalized.append(permission)
+        return normalized
+
 
 class WorkflowDefinitionBase(SchemaBase):
     name: str
@@ -24,6 +48,45 @@ class WorkflowDefinitionBase(SchemaBase):
     states: list[str] = Field(default_factory=list)
     transitions: list[WorkflowTransition] = Field(default_factory=list)
     enabled: bool = True
+
+    @field_validator("name", "entity_type", "default_state", mode="before")
+    @classmethod
+    def _normalize_text(cls, value: object) -> str:
+        normalized = str(value or "").strip()
+        if not normalized:
+            raise ValueError("This field is required")
+        return normalized
+
+    @field_validator("states", mode="before")
+    @classmethod
+    def _normalize_states(cls, value: object) -> list[str]:
+        if not isinstance(value, list):
+            raise ValueError("States must be a list")
+        normalized = []
+        seen: set[str] = set()
+        for item in value:
+            state = str(item or "").strip()
+            if state and state not in seen:
+                seen.add(state)
+                normalized.append(state)
+        return normalized
+
+    @model_validator(mode="after")
+    def _validate_definition(self) -> "WorkflowDefinitionBase":
+        if not self.states:
+            raise ValueError("At least one state is required")
+        if self.default_state not in self.states:
+            raise ValueError("Default state must exist in states")
+        for transition in self.transitions:
+            if transition.from_state not in self.states:
+                raise ValueError(
+                    f"Transition from_state '{transition.from_state}' is not defined in states"
+                )
+            if transition.to_state not in self.states:
+                raise ValueError(
+                    f"Transition to_state '{transition.to_state}' is not defined in states"
+                )
+        return self
 
 
 class WorkflowDefinitionCreate(WorkflowDefinitionBase):

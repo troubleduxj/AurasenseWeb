@@ -62,10 +62,10 @@
   --color-status-info: #2665b2;
   --color-status-info-soft: #e8f1ff;
 
-  --layout-sidebar-width: 320px;
-  --layout-sidebar-width-collapsed: 108px;
-  --layout-sidebar-padding-x: 18px;
-  --layout-sidebar-padding-y: 18px;
+  --layout-sidebar-width: 288px;
+  --layout-sidebar-width-collapsed: 96px;
+  --layout-sidebar-padding-x: 16px;
+  --layout-sidebar-padding-y: 16px;
   --layout-topbar-height: 60px;
   --layout-topbar-sticky-top: 0;
   --layout-topbar-padding-x: 16px;

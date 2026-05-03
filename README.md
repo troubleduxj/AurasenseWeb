@@ -125,6 +125,17 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 - 同步并运行已启用插件的迁移脚本
 - 加载调度器任务
 
+当前启动链路已按阶段拆分：
+
+- `system_bootstrap`
+- `plugin_sync`
+- `plugin_migrations`
+- `plugin_seed`
+- `plugin_startup`
+- `scheduler_startup`
+
+并且每个阶段都会根据对应环境变量解析“启用 / 跳过”状态，便于在开发、测试、生产环境下获得一致且可审计的生命周期行为。
+
 默认访问地址：
 - API 根路径：[`http://localhost:8000/api/v1`](http://localhost:8000/api/v1)
 - Swagger UI：[`http://localhost:8000/docs`](http://localhost:8000/docs)
@@ -152,13 +163,34 @@ npm run dev
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `POSTGRES_HOST` / `POSTGRES_PORT` / `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` | 数据库连接 | `127.0.0.1:5432/device_monitor` |
+| `POSTGRES_SCHEMA` | PostgreSQL schema | `public` |
 | `PLUGINS` | 启用的插件，逗号分隔 | `monitor` |
+| `MONITOR_SEED_DEMO_DATA` | 是否生成监控示例数据 | `false` |
+| `CORS_ORIGINS` | 允许跨域来源，逗号分隔 | `http://localhost:5173` |
+| `CORS_ALLOW_CREDENTIALS` / `CORS_ALLOW_METHODS` / `CORS_ALLOW_HEADERS` | CORS 细粒度控制 | 见 `backend/app/core/config.py` |
+| `RATE_LIMIT_DEFAULT` / `RATE_LIMIT_AUTH` | 通用限流 / 登录限流 | `100/minute` / `5/minute` |
 | `CACHE_PROVIDER` | 缓存后端：`memory` / `redis` | `memory` |
+| `CACHE_REDIS_URL` | Redis 缓存连接串 | 继承 `REDIS_URL` 语义 |
 | `STORAGE_PROVIDER` | 存储后端：`local` / `s3` | `local` |
+| `STORAGE_LOCAL_DIR` / `STORAGE_LOCAL_URL` | 本地存储目录与访问路径 | `uploads` / `/uploads` |
+| `STORAGE_S3_ENDPOINT` / `STORAGE_S3_BUCKET` / `STORAGE_S3_ACCESS_KEY` / `STORAGE_S3_SECRET_KEY` / `STORAGE_S3_REGION` / `STORAGE_S3_PUBLIC_URL` | S3 / Minio 存储配置 | 见 `backend/app/core/config.py` |
 | `TASK_QUEUE_PROVIDER` | 任务队列后端：`memory` / `redis` | `memory` |
+| `TASK_QUEUE_REDIS_URL` | Redis 任务队列连接串 | 可选 |
 | `EVENT_BUS_PROVIDER` | 事件总线后端：`memory` / `redis` | `memory` |
+| `EVENT_BUS_REDIS_URL` | Redis 事件总线连接串 | 可选 |
 | `WEBHOOK_DELIVERY_MODE` | Webhook 投递：`sync` / `async` | `sync` |
 | `NOTIFICATION_CHANNELS` | 通知通道：`in_app,email,sms,webhook` | `in_app` |
+| `DISABLE_SYSTEM_BOOTSTRAP` | 跳过系统基础数据引导 | `false` |
+| `DISABLE_PLUGIN_SYNC` / `DISABLE_PLUGIN_MIGRATIONS` / `DISABLE_PLUGIN_SEED` / `DISABLE_PLUGIN_STARTUP` | 分阶段关闭插件同步、迁移、种子、启动 | `false` |
+| `DISABLE_SCHEDULER` | 禁用调度器启动与同步 | `false` |
+| `AUTH_SECRET_KEY` / `AUTH_ACCESS_TOKEN_EXPIRE_MINUTES` / `AUTH_PASSWORD_ITERATIONS` | 认证密钥、令牌时长、密码哈希轮次 | 见 `backend/app/core/config.py` |
+| `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` / `BOOTSTRAP_ADMIN_DISPLAY_NAME` | 初始管理员账户配置 | `admin` / `Admin123!` / `System Administrator` |
+
+更完整的发布、部署与接入矩阵请参考：
+
+- `docs/23-framework-release-and-deployment-guide.md`
+- `docs/24-framework-example-matrix.md`
+- `docs/upgrade-guide.md`
 
 ## 测试
 
@@ -179,6 +211,33 @@ npm run test:unit
 
 # 端到端测试
 npx playwright test
+
+# 框架壳层冒烟（Chromium）
+npm run test:e2e:smoke
+
+# 仓库级框架回归入口（PowerShell）
+cd ..
+powershell -ExecutionPolicy Bypass -File scripts/run-framework-regression.ps1
+
+# 仓库级框架回归入口（跨平台）
+node scripts/run-framework-regression.mjs
+
+# 关键框架文档门禁
+python scripts/check-framework-docs.py
+```
+
+默认 Playwright 仅启用 Chromium 项目；如果本机已安装 Firefox 浏览器运行时，可通过 `PLAYWRIGHT_INCLUDE_FIREFOX=true npx playwright test` 额外启用 Firefox 回归。
+
+如果只想跳过某一段回归，可使用：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run-framework-regression.ps1 -SkipFrontendBuild
+powershell -ExecutionPolicy Bypass -File scripts/run-framework-regression.ps1 -SkipScaffold
+```
+
+```bash
+node scripts/run-framework-regression.mjs --skip-frontend-build
+node scripts/run-framework-regression.mjs --skip-scaffold
 ```
 
 ## 插件开发
@@ -214,6 +273,10 @@ npm install @monitor-platform/ui
 - `docs/upgrade-guide.md` — 升级指南与兼容策略
 - `docs/17-framework-capability-gap.md` — 框架能力缺口分析与完成状态
 - `docs/18-framework-reuse-tracking.md` — 框架复用化主跟踪台账
+- `docs/21-framework-maturity-assessment.md` — 当前框架成熟度评估与收口任务清单
+- `docs/23-framework-release-and-deployment-guide.md` — 发布、部署与新项目接入检查表
+- `docs/24-framework-example-matrix.md` — 框架级示例接入矩阵
+- `docs/25-shared-component-showcase-guide.md` — 共享组件可视化演示页说明
 
 ## 许可证
 

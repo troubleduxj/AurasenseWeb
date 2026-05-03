@@ -8,7 +8,7 @@
     :status-message="loading ? '正在加载设备状态...' : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
-    <div class="device-status-layout">
+    <div class="device-status-layout" :class="{ 'device-status-layout-empty': isEmptyState }">
       <section class="device-status-main">
         <div class="summary-strip">
           <article class="summary-card summary-card-accent">
@@ -33,19 +33,30 @@
             <strong>设备状态分布</strong>
             <span>在线率 {{ onlineRate.toFixed(0) }}%</span>
           </div>
-          <div class="distribution-track">
-            <span class="distribution-fill distribution-fill-success" :style="{ width: `${onlineRate}%` }" />
-            <span class="distribution-fill distribution-fill-warning" :style="{ width: `${warningRate}%` }" />
-            <span class="distribution-fill distribution-fill-danger" :style="{ width: `${alarmRate}%` }" />
-            <span class="distribution-fill distribution-fill-muted" :style="{ width: `${offlineRate}%` }" />
-            <span class="distribution-fill distribution-fill-maintenance" :style="{ width: `${maintenanceRate}%` }" />
-          </div>
-          <div class="status-legend">
-            <span v-for="item in statusLegend" :key="item.key" class="status-legend__item">
-              <i :class="['status-legend__dot', `status-legend__dot-${item.key}`]" />
-              <span>{{ item.label }}</span>
-              <strong>{{ item.count }}</strong>
-            </span>
+          <template v-if="hasDistributionData">
+            <div class="distribution-track">
+              <span class="distribution-fill distribution-fill-success" :style="{ width: `${onlineRate}%` }" />
+              <span class="distribution-fill distribution-fill-warning" :style="{ width: `${warningRate}%` }" />
+              <span class="distribution-fill distribution-fill-danger" :style="{ width: `${alarmRate}%` }" />
+              <span class="distribution-fill distribution-fill-muted" :style="{ width: `${offlineRate}%` }" />
+              <span class="distribution-fill distribution-fill-maintenance" :style="{ width: `${maintenanceRate}%` }" />
+            </div>
+            <div class="status-legend">
+              <span v-for="item in statusLegend" :key="item.key" class="status-legend__item">
+                <i :class="['status-legend__dot', `status-legend__dot-${item.key}`]" />
+                <span>{{ item.label }}</span>
+                <strong>{{ item.count }}</strong>
+              </span>
+            </div>
+          </template>
+          <div v-else class="device-status-empty-block">
+            <BaseEmptyState
+              compact
+              tone="muted"
+              title="暂无状态分布"
+              message="当前没有纳入统计的设备状态。"
+              description="设备接入并开始上报状态后，这里会展示在线、预警、告警、离线和维护分布。"
+            />
           </div>
         </div>
       </section>
@@ -55,8 +66,19 @@
           <strong>近 7 天在线活跃</strong>
           <span>总设备 {{ totalCount }}</span>
         </div>
-        <v-chart class="trend-panel__chart" :option="trendOption" autoresize />
-        <p class="trend-panel__hint">基于设备最近在线时间聚合，用于辅助观察活跃波动。</p>
+        <template v-if="hasActivityTrend">
+          <v-chart class="trend-panel__chart" :option="trendOption" autoresize />
+          <p class="trend-panel__hint">基于设备最近在线时间聚合，用于辅助观察活跃波动。</p>
+        </template>
+        <div v-else class="device-status-empty-block">
+          <BaseEmptyState
+            compact
+            tone="muted"
+            title="暂无活跃趋势"
+            message="最近 7 天还没有可展示的在线活跃记录。"
+            description="设备产生连续在线数据后，这里会自动生成活跃趋势曲线。"
+          />
+        </div>
       </aside>
     </div>
   </WorkbenchWidgetShell>
@@ -71,6 +93,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
 
 import { fetchWorkbenchOverview, type WorkbenchOverviewMetricPoint } from "@/api/system/workbench";
+import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 import { useMonitorChartTokens } from "./monitorChartTokens";
@@ -101,6 +124,9 @@ const warningRate = computed(() => toPercent(warningCount.value));
 const alarmRate = computed(() => toPercent(alarmCount.value));
 const offlineRate = computed(() => toPercent(offlineCount.value));
 const maintenanceRate = computed(() => toPercent(maintenanceCount.value));
+const hasDistributionData = computed(() => totalCount.value > 0);
+const hasActivityTrend = computed(() => totalCount.value > 0 && activityTrend.value.length > 0);
+const isEmptyState = computed(() => !hasDistributionData.value && !hasActivityTrend.value);
 
 const statusLegend = computed(() => [
   { key: "online", label: "在线", count: onlineCount.value },
@@ -325,6 +351,37 @@ onMounted(() => {
 .trend-panel__hint {
   margin: 0;
   line-height: 1.5;
+}
+
+.device-status-empty-block {
+  display: grid;
+}
+
+.device-status-empty-block :deep(.base-empty-state) {
+  min-height: 132px;
+  padding-block: 20px;
+}
+
+.device-status-layout-empty {
+  grid-template-columns: 1fr;
+}
+
+.device-status-layout-empty .device-status-main {
+  gap: 12px;
+}
+
+.device-status-layout-empty .summary-strip {
+  margin-bottom: 0;
+}
+
+.device-status-layout-empty .distribution-panel,
+.device-status-layout-empty .trend-panel {
+  gap: 10px;
+}
+
+.device-status-layout-empty .trend-panel__head,
+.device-status-layout-empty .distribution-panel__head {
+  align-items: flex-start;
 }
 
 @media (max-width: 1180px) {

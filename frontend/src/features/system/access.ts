@@ -93,6 +93,11 @@ export function resolveFirstAccessiblePath(): string {
     return "/home";
   }
 
+  // 0.5. 首页不可访问时，优先进入新的系统看板中心
+  if (hasPermission("monitor:dashboard:view")) {
+    return "/dashboard/system";
+  }
+
   // 1. 从动态路由注册表获取路径（支持新插件系统）
   const dynamicPaths = generatePrioritizedPaths();
   const dynamicMatch = dynamicPaths.find((item) => hasPermission(item.permissionCode));

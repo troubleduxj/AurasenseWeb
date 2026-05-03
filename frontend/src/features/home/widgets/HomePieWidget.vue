@@ -131,4 +131,38 @@ const pieOption = computed(() => ({
   width: 100%;
   min-height: 300px;
 }
+
+:global(:root[data-theme="enterprise-pro"] .home-chart-widget) {
+  gap: 12px;
+  padding: 18px 20px 14px;
+  border-color: rgba(206, 218, 232, 0.72);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(249, 251, 255, 0.98) 100%);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-chart-widget__eyebrow) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 10px;
+  border: 1px solid rgba(198, 214, 241, 0.9);
+  border-radius: 999px;
+  background: rgba(244, 248, 255, 0.98);
+  letter-spacing: 0.12em;
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-chart-widget__title) {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-chart-widget__description) {
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-chart-widget__canvas) {
+  min-height: 248px;
+}
 </style>

@@ -65,11 +65,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app: Any) -> None:
         super().__init__(app)
         settings = get_settings()
+        api_prefix = settings.api_prefix.rstrip("/")
         self._default_window = self._parse_limit(settings.rate_limit_default)
         self._auth_window = self._parse_limit(settings.rate_limit_auth)
         self._default_limiter = _SlidingWindow(*self._default_window)
         self._auth_limiter = _SlidingWindow(*self._auth_window)
         self._exclude: set[str] = {"/health", "/metrics"}
+        # Only rate-limit credential submission aggressively.
+        self._strict_auth_paths: set[str] = {f"{api_prefix}/auth/login"}
 
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
@@ -78,9 +81,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         client_ip = self._client_ip(request)
-        is_auth = "/auth/" in request.url.path
-        limiter = self._auth_limiter if is_auth else self._default_limiter
-        key = f"{client_ip}:{request.url.path}" if is_auth else client_ip
+        normalized_path = request.url.path.rstrip("/") or "/"
+        is_strict_auth_path = normalized_path in self._strict_auth_paths
+        limiter = self._auth_limiter if is_strict_auth_path else self._default_limiter
+        key = f"{client_ip}:{normalized_path}" if is_strict_auth_path else client_ip
 
         allowed, retry_after = limiter.is_allowed(key)
         if not allowed:

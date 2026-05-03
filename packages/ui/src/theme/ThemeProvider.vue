@@ -68,6 +68,7 @@ watch(
       customSaturation: next.saturation,
     });
   },
+  { flush: "post" },
 );
 
 // 向子树注入 theme 上下文

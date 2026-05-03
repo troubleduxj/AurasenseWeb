@@ -35,12 +35,12 @@ export const industrialBluePreset: ThemePreset = {
     "--color-text-inverse": "#ecf3fa",
 
     // Layout tokens
-    "--layout-sidebar-width": "320px",
-    "--layout-sidebar-width-collapsed": "108px",
+  "--layout-sidebar-width": "288px",
+    "--layout-sidebar-width-collapsed": "96px",
     "--layout-sidebar-bg": "#0f2234",
     "--layout-sidebar-bg-alt": "#17324b",
-    "--layout-sidebar-padding-x": "18px",
-    "--layout-sidebar-padding-y": "18px",
+    "--layout-sidebar-padding-x": "16px",
+    "--layout-sidebar-padding-y": "16px",
     "--layout-topbar-height": "60px",
     "--layout-topbar-sticky-top": "0",
     "--layout-topbar-padding-x": "16px",

@@ -15,6 +15,28 @@ export interface PlatformPageDefinition {
 
 export const platformPageDefinitions: PlatformPageDefinition[] = [
   {
+    path: "component-showcase",
+    name: "PlatformComponentShowcase",
+    titleKey: "platform.pages.componentShowcase.title",
+    navTitleKey: "platform.pages.componentShowcase.title",
+    navDescriptionKey: "platform.pages.componentShowcase.description",
+    pageCode: "PS",
+    permissionCode: "system:view",
+    navIcon: "book",
+    component: () => import("@/views/platform/component-showcase.vue"),
+  },
+  {
+    path: "diagnostic",
+    name: "PlatformDiagnostic",
+    titleKey: "platform.pages.diagnostic.title",
+    navTitleKey: "platform.pages.diagnostic.title",
+    navDescriptionKey: "platform.pages.diagnostic.description",
+    pageCode: "DG",
+    permissionCode: "system:view",
+    navIcon: "monitor",
+    component: () => import("@/views/platform/diagnostic-center.vue"),
+  },
+  {
     path: "plugin",
     name: "PlatformPlugin",
     titleKey: "platform.pages.plugin.title",
@@ -105,4 +127,3 @@ export const pluginRouteConfig: PluginRouteConfig = {
 export const componentMap: Record<string, unknown> = Object.fromEntries(
   platformPageDefinitions.map((item) => [item.name, item.component]),
 );
-

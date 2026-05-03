@@ -2,7 +2,7 @@
   <WorkbenchWidgetShell
     eyebrow="Workbench"
     title="最近访问"
-    description="来自框架层的路由访问记录，帮助用户快速回到最近操作页面。"
+    description="快速回到你刚刚处理过的页面。"
   >
     <div v-if="recentVisits.length > 0" class="recent-visit-list">
       <RouterLink
@@ -18,7 +18,7 @@
           </div>
           <span class="recent-visit-item__time">{{ formatVisitTime(visit.visitedAt) }}</span>
         </div>
-        <p>{{ visit.path }}</p>
+        <span class="recent-visit-item__path">{{ visit.path }}</span>
       </RouterLink>
     </div>
     <div v-else class="base-banner base-banner-compact">
@@ -50,7 +50,7 @@ const recentVisits = computed(() => {
   const userIdentity =
     authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
   void _refreshToken;
-  return loadWorkbenchRecentVisits(userIdentity).slice(0, 6);
+  return loadWorkbenchRecentVisits(userIdentity).slice(0, 4);
 });
 
 function handleRecentVisitsUpdated() {
@@ -94,25 +94,25 @@ function formatVisitTime(value: string): string {
 <style scoped>
 .recent-visit-list {
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .recent-visit-item {
   display: grid;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel-soft-bg) 82%, transparent);
+  gap: 4px;
+  padding: 10px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border-default) 76%, transparent);
   color: inherit;
   text-decoration: none;
-  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  transition: padding-left 120ms ease, color 120ms ease;
+}
+
+.recent-visit-item:last-child {
+  border-bottom: none;
 }
 
 .recent-visit-item:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--color-action-primary) 26%, var(--color-border-default));
-  box-shadow: var(--shadow-soft);
+  padding-left: 6px;
 }
 
 .recent-visit-item__topline {
@@ -133,14 +133,27 @@ function formatVisitTime(value: string): string {
   color: var(--color-text-primary);
   font-size: 14px;
   line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .recent-visit-item__time,
-.recent-visit-item p {
+.recent-visit-item__path {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.recent-visit-item__path {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:global(:root[data-theme="enterprise-pro"] .recent-visit-item__title strong) {
+  font-size: 15px;
 }
 
 @media (max-width: 768px) {

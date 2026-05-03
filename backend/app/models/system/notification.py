@@ -59,6 +59,21 @@ class PlatformNotification(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     priority: Mapped[str] = mapped_column(String(16), nullable=False, default="normal")
     channel: Mapped[str] = mapped_column(String(32), nullable=False, default="in_app")
+    category: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="notification", server_default="notification"
+    )
+    source_type: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="system_notification", server_default="system_notification"
+    )
+    target_route: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_id: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    target_label: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    handled_state: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="pending", server_default="pending"
+    )
+    handled_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     read_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -73,4 +88,7 @@ class PlatformNotification(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     __table_args__ = (
         Index("ix_platform_notifications_unread", "recipient_identifier", "is_read"),
+        Index("ix_platform_notifications_category", "category"),
+        Index("ix_platform_notifications_source_type", "source_type"),
+        Index("ix_platform_notifications_handled_state", "handled_state"),
     )

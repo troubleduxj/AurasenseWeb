@@ -21,12 +21,22 @@
   主题设计语言、设计令牌分层、组件语义、模板产品换肤边界与主题实施路线
 - `components.md`
   组件清单、职责边界、使用约束与组件抽象规则
+- `component-usage-recipes.md`
+  面向实际开发的共享组件速查与使用示例，优先解决“知道组件存在但不会组合使用”的问题
+- `plugin-page-upgrade-recipes.md`
+  面向 `plugin:create` 生成模块的升级手册，说明如何把默认骨架页继续落成标准 CRUD / 详情 / 工作流页面
+- `system-page-recipes.md`
+  系统管理标准页面的组合示例，帮助后续系统页回归统一母版
+- `workbench-dashboard-recipes.md`
+  首页工作台与 Dashboard widget 的注册示例与归属判断，避免业务看板重新侵入首页
 - `layout-navigation.md`
   应用壳层、侧边栏、顶部 Header、页面内容容器与响应式布局规范
 - `crud-page-pattern.md`
   标准 CRUD 页面母版规范，包括状态命名、弹窗流程、Schema 约束和通用 composable 用法
 - `platform-abstraction-boundaries.md`
   平台抽象边界原则，说明哪些能力必须统一、哪些允许差异化、哪些场景应升级为专用页面
+- `framework-boundary-review-checklist.md`
+  平台层 / 插件层 / 页面层的评审清单，帮助把边界原则转成可执行检查项
 - `page-development-checklist.md`
   新页面开发前的判定清单与落地流程，用于判断应该走标准母版、扩展母版还是专用页面
 

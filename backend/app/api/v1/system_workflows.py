@@ -9,16 +9,19 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db_session
+from app.core.exceptions import ConflictError, UnprocessableEntityError
 from app.core.security import get_current_user
+from app.models.system.user import SystemUser
 from app.models.system.workflow import (
     PlatformWorkflowDefinition,
     PlatformWorkflowHistory,
     PlatformWorkflowInstance,
 )
+from app.repositories.system.access import list_accessible_menus, list_roles_for_user
 from app.platform.workflow import (
     StateMachineEngine,
     TransitionRule,
@@ -76,6 +79,59 @@ def _build_engine(definition: PlatformWorkflowDefinition) -> StateMachineEngine:
     return engine
 
 
+async def _build_actor_context(
+    session: AsyncSession,
+    current_user: SystemUser,
+) -> dict[str, list[str]]:
+    roles = await list_roles_for_user(session, current_user.id)
+    menus = await list_accessible_menus(session, current_user)
+    return {
+        "actor_role_codes": [role.code for role in roles if role.code],
+        "actor_permissions": sorted(
+            {
+                menu.permission_code
+                for menu in menus
+                if menu.permission_code and menu.is_enabled
+            }
+        ),
+    }
+
+
+def _serialize_transition_payloads(
+    transitions: list[Any],
+) -> list[dict[str, object]]:
+    return [
+        t.model_dump(mode="json") if hasattr(t, "model_dump") else dict(t)
+        for t in transitions
+    ]
+
+
+def _validate_workflow_definition_payload(
+    *,
+    name: str,
+    description: str | None,
+    entity_type: str,
+    default_state: str,
+    states: list[str],
+    transitions: list[dict[str, object]],
+    enabled: bool,
+) -> None:
+    try:
+        WorkflowDefinitionCreate.model_validate(
+            {
+                "name": name,
+                "description": description,
+                "entity_type": entity_type,
+                "default_state": default_state,
+                "states": states,
+                "transitions": transitions,
+                "enabled": enabled,
+            }
+        )
+    except Exception as exc:
+        raise UnprocessableEntityError(str(exc)) from exc
+
+
 # ------------------------------------------------------------------
 # Workflow Definitions
 # ------------------------------------------------------------------
@@ -101,13 +157,23 @@ async def create_workflow_definition(
     payload: WorkflowDefinitionCreate,
     session: AsyncSession = Depends(get_db_session),
 ) -> WorkflowDefinitionRead:
+    transitions = _serialize_transition_payloads(payload.transitions)
+    _validate_workflow_definition_payload(
+        name=payload.name,
+        description=payload.description,
+        entity_type=payload.entity_type,
+        default_state=payload.default_state,
+        states=payload.states,
+        transitions=transitions,
+        enabled=payload.enabled,
+    )
     item = PlatformWorkflowDefinition(
         name=payload.name,
         description=payload.description,
         entity_type=payload.entity_type,
         default_state=payload.default_state,
         states=payload.states,
-        transitions=[t.model_dump(mode="json") for t in payload.transitions],
+        transitions=transitions,
         enabled=payload.enabled,
     )
     session.add(item)
@@ -140,10 +206,19 @@ async def update_workflow_definition(
     updates: dict[str, Any] = payload.model_dump(exclude_unset=True)
     if "transitions" in updates:
         raw_transitions: list[Any] = updates["transitions"]
-        updates["transitions"] = [
-            t.model_dump(mode="json") if hasattr(t, "model_dump") else dict(t)
-            for t in raw_transitions
-        ]
+        updates["transitions"] = _serialize_transition_payloads(raw_transitions)
+
+    merged = {
+        "name": updates.get("name", item.name),
+        "description": updates.get("description", item.description),
+        "entity_type": item.entity_type,
+        "default_state": updates.get("default_state", item.default_state),
+        "states": updates.get("states", list(item.states)),
+        "transitions": updates.get("transitions", list(item.transitions)),
+        "enabled": updates.get("enabled", item.enabled),
+    }
+    _validate_workflow_definition_payload(**merged)
+
     for key, value in updates.items():
         setattr(item, key, value)
 
@@ -160,6 +235,17 @@ async def delete_workflow_definition(
     item = await session.get(PlatformWorkflowDefinition, definition_id)
     if item is None:
         raise HTTPException(status_code=404, detail="Workflow definition not found")
+
+    instance_count = await session.scalar(
+        select(func.count())
+        .select_from(PlatformWorkflowInstance)
+        .where(PlatformWorkflowInstance.definition_id == definition_id)
+    )
+    if instance_count:
+        raise ConflictError(
+            "Workflow definition has existing instances and cannot be deleted"
+        )
+
     await session.delete(item)
     await session.commit()
 
@@ -247,7 +333,7 @@ async def transition_workflow_instance(
     instance_id: UUID,
     payload: WorkflowTransitionPayload,
     session: AsyncSession = Depends(get_db_session),
-    current_user: dict = Depends(get_current_user),
+    current_user: SystemUser = Depends(get_current_user),
 ) -> WorkflowTransitionResult:
     instance = await session.get(PlatformWorkflowInstance, instance_id)
     if instance is None:
@@ -261,12 +347,7 @@ async def transition_workflow_instance(
 
     engine = _build_engine(definition)
 
-    role_codes = current_user.get("role_codes", [])
-    permissions = current_user.get("permissions", [])
-    ctx = {
-        "actor_role_codes": role_codes,
-        "actor_permissions": permissions,
-    }
+    ctx = await _build_actor_context(session, current_user)
 
     result = engine.transition(
         entity_type=definition.entity_type,
@@ -278,6 +359,11 @@ async def transition_workflow_instance(
 
     if result.success:
         instance.current_state = result.new_state  # type: ignore[assignment]
+        next_rules = engine.available_transitions(
+            definition.entity_type,
+            result.new_state or "",
+        )
+        instance.completed_at = None if next_rules else instance.updated_at
         await session.commit()
         await session.refresh(instance)
 
@@ -286,8 +372,8 @@ async def transition_workflow_instance(
             from_state=result.old_state or "",
             to_state=result.new_state or "",
             trigger=payload.trigger,
-            actor_user_id=current_user.get("id"),
-            actor_username=current_user.get("username"),
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
             reason=payload.reason,
         )
         session.add(history)
@@ -311,6 +397,7 @@ async def transition_workflow_instance(
 async def list_available_transitions(
     instance_id: UUID,
     session: AsyncSession = Depends(get_db_session),
+    current_user: SystemUser = Depends(get_current_user),
 ) -> list[WorkflowAvailableTransition]:
     instance = await session.get(PlatformWorkflowInstance, instance_id)
     if instance is None:
@@ -321,6 +408,7 @@ async def list_available_transitions(
         raise HTTPException(status_code=404, detail="Workflow definition not found")
 
     engine = _build_engine(definition)
+    ctx = await _build_actor_context(session, current_user)
     rules = engine.available_transitions(definition.entity_type, instance.current_state)
     return [
         WorkflowAvailableTransition(
@@ -330,6 +418,12 @@ async def list_available_transitions(
             permissions=r.permissions,
         )
         for r in rules
+        if engine.can_transition(
+            definition.entity_type,
+            instance.current_state,
+            r.trigger,
+            context=ctx,
+        )
     ]
 
 

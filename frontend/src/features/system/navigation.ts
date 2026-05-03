@@ -135,6 +135,17 @@ export const systemPageDefinitions: SystemPageDefinition[] = [
     navIcon: "bell",
     component: () => import("@/views/system/notification/index.vue"),
   },
+  {
+    path: "workflow",
+    name: "SystemWorkflow",
+    titleKey: "system.pages.workflow.title",
+    navTitleKey: "system.pages.workflow.title",
+    navDescriptionKey: "system.pages.workflow.description",
+    pageCode: "WF",
+    permissionCode: "system:workflow:view",
+    navIcon: "workflow",
+    component: () => import("@/views/system/workflow/index.vue"),
+  },
 ];
 
 /** 组件映射表，用于后端驱动路由注册时匹配组件。 */

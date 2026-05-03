@@ -4,6 +4,15 @@ import os
 os.environ.setdefault("RATE_LIMIT_AUTH", "100/minute")
 os.environ.setdefault("RATE_LIMIT_DEFAULT", "1000/minute")
 os.environ.setdefault("PLUGINS", "monitor")
+os.environ.setdefault("DISABLE_SCHEDULER", "true")
+
+# Reuse local development database credentials when present so tests
+# run against the same PostgreSQL instance as the app in this workspace.
+os.environ.setdefault("POSTGRES_HOST", "127.0.0.1")
+os.environ.setdefault("POSTGRES_PORT", "5432")
+os.environ.setdefault("POSTGRES_USER", "dm_v3_app")
+os.environ.setdefault("POSTGRES_PASSWORD", "DmV3_App_2026")
+os.environ.setdefault("POSTGRES_DB", "device_monitor_v3_rebuild")
 
 import uuid
 from collections.abc import AsyncIterator
@@ -67,3 +76,9 @@ def auth_headers() -> dict[str, str]:
     assert response.status_code == 200
     access_token = response.json()["access_token"]
     return {"Authorization": f"Bearer {access_token}"}
+
+
+@pytest.fixture
+def client() -> TestClient:
+    with TestClient(app) as test_client:
+        yield test_client

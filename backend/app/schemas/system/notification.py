@@ -17,6 +17,13 @@ class NotificationRead(SchemaBase):
     content: str
     priority: str
     channel: str
+    category: str
+    source_type: str
+    target_route: str | None = None
+    target_id: str | None = None
+    target_label: str | None = None
+    handled_state: str
+    handled_at: datetime | None = None
     read_at: datetime | None = None
     clicked_at: datetime | None = None
     action_url: str | None = None

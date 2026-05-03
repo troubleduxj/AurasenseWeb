@@ -6,6 +6,9 @@
   "bin": {
     "create-monitor-platform": "./bin/create-monitor-platform.js"
   },
+  "scripts": {
+    "test:plugin-generator": "node ./src/plugin-generator.smoke.js"
+  },
   "files": [
     "bin/",
     "src/",

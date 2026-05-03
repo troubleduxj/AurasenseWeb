@@ -4,7 +4,11 @@ import { useAccessStore } from "@/store/access";
 import { hasPermission } from "@/features/system/access";
 import { useWorkbenchPreferences } from "./useWorkbenchPreferences";
 import { getRegisteredWorkbenchWidgets } from "../registry";
-import type { WorkbenchWidgetArea, WorkbenchWidgetDefinition } from "../types";
+import type {
+  WorkbenchWidgetArea,
+  WorkbenchWidgetDefinition,
+  WorkbenchWidgetSurface,
+} from "../types";
 
 function sortWidgets(a: WorkbenchWidgetDefinition, b: WorkbenchWidgetDefinition): number {
   const orderA = a.order ?? 999;
@@ -17,7 +21,7 @@ function sortWidgets(a: WorkbenchWidgetDefinition, b: WorkbenchWidgetDefinition)
   return a.title.localeCompare(b.title, "zh-CN");
 }
 
-export function useWorkbenchWidgets() {
+export function useWorkbenchWidgets(surface: WorkbenchWidgetSurface = "home") {
   const accessStore = useAccessStore();
   const {
     preferences,
@@ -36,6 +40,11 @@ export function useWorkbenchWidgets() {
 
     return getRegisteredWorkbenchWidgets()
       .filter((widget) => {
+        const widgetSurface = widget.surface ?? "home";
+        if (widgetSurface !== surface) {
+          return false;
+        }
+
         if (widget.permissionCode && !hasPermission(widget.permissionCode)) {
           return false;
         }

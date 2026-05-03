@@ -19,6 +19,7 @@ coverage/
 # IDE
 .vscode/
 .idea/
+.claude/
 
 # OS
 .DS_Store
@@ -37,6 +38,12 @@ logs/
 build/
 tmp/
 temp/
+output/playwright/
+
+# Test artifacts
+.playwright-cli/
+frontend/playwright-report/
+frontend/test-results/
 
 # Keep legacy backup tracked only as source snapshot
 backup/legacy-system/node_modules/

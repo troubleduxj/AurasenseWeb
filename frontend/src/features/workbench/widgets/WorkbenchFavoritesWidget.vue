@@ -2,7 +2,7 @@
   <WorkbenchWidgetShell
     eyebrow="Workbench"
     title="收藏入口"
-    description="为高频页面提供固定入口，作为最近访问之外的长期快捷方式。"
+    description="保留常用页面，作为稳定快捷入口。"
   >
     <div v-if="favoriteItems.length > 0" class="favorite-grid">
       <RouterLink
@@ -25,7 +25,7 @@
             取消
           </button>
         </div>
-        <p>{{ item.description || item.path }}</p>
+        <span class="favorite-card__description">{{ item.description || item.path }}</span>
       </RouterLink>
     </div>
     <div v-else class="base-banner base-banner-compact">
@@ -58,7 +58,7 @@ const favoriteItems = computed(() => {
   const userIdentity =
     authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
   void currentRefreshToken;
-  return loadWorkbenchFavorites(userIdentity).slice(0, 6);
+  return loadWorkbenchFavorites(userIdentity).slice(0, 4);
 });
 
 function handleFavoritesUpdated() {
@@ -83,26 +83,25 @@ onBeforeUnmount(() => {
 <style scoped>
 .favorite-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
 
 .favorite-card {
   display: grid;
-  gap: 8px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel-soft-bg) 82%, transparent);
+  gap: 4px;
+  padding: 10px 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-border-default) 76%, transparent);
   color: inherit;
   text-decoration: none;
-  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  transition: padding-left 120ms ease;
+}
+
+.favorite-card:last-child {
+  border-bottom: none;
 }
 
 .favorite-card:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--color-action-primary) 26%, var(--color-border-default));
-  box-shadow: var(--shadow-soft);
+  padding-left: 6px;
 }
 
 .favorite-card__topline {
@@ -124,11 +123,14 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.favorite-card p {
+.favorite-card__description {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .favorite-card__remove {
@@ -144,11 +146,11 @@ onBeforeUnmount(() => {
   color: var(--color-status-danger);
 }
 
-@media (max-width: 768px) {
-  .favorite-grid {
-    grid-template-columns: 1fr;
-  }
+:global(:root[data-theme="enterprise-pro"] .favorite-card__title strong) {
+  font-size: 15px;
+}
 
+@media (max-width: 768px) {
   .favorite-card__topline {
     flex-direction: column;
     align-items: flex-start;

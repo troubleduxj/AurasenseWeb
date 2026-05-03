@@ -79,6 +79,16 @@ class Settings(BaseSettings):
 
     event_bus_provider: str = Field(default="memory", alias="EVENT_BUS_PROVIDER")
     event_bus_redis_url: str | None = Field(default=None, alias="EVENT_BUS_REDIS_URL")
+    disable_system_bootstrap: bool = Field(
+        default=False, alias="DISABLE_SYSTEM_BOOTSTRAP"
+    )
+    disable_plugin_sync: bool = Field(default=False, alias="DISABLE_PLUGIN_SYNC")
+    disable_plugin_migrations: bool = Field(
+        default=False, alias="DISABLE_PLUGIN_MIGRATIONS"
+    )
+    disable_plugin_seed: bool = Field(default=False, alias="DISABLE_PLUGIN_SEED")
+    disable_plugin_startup: bool = Field(default=False, alias="DISABLE_PLUGIN_STARTUP")
+    disable_scheduler: bool = Field(default=False, alias="DISABLE_SCHEDULER")
     auth_secret_key: str = Field(
         default="aurasenseweb-dev-secret-key",
         alias="AUTH_SECRET_KEY",

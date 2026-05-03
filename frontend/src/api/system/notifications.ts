@@ -7,6 +7,13 @@ export interface NotificationItem {
   content: string;
   priority: string;
   channel: string;
+  category: string;
+  source_type: string;
+  target_route: string | null;
+  target_id: string | null;
+  target_label: string | null;
+  handled_state: string;
+  handled_at: string | null;
   read_at: string | null;
   clicked_at: string | null;
   action_url: string | null;
@@ -24,11 +31,13 @@ import { getJson, postJson, deleteJson } from "@/api/http";
 
 export function fetchNotifications(
   unreadOnly = false,
+  handledState?: string,
   limit = 50,
   offset = 0,
 ): Promise<NotificationItem[]> {
   const params = new URLSearchParams();
   if (unreadOnly) params.append("unread_only", "true");
+  if (handledState) params.append("handled_state", handledState);
   params.append("limit", String(limit));
   params.append("offset", String(offset));
   return getJson<NotificationItem[]>(`/api/v1/system/notifications?${params.toString()}`);
@@ -44,6 +53,10 @@ export function markNotificationRead(id: string): Promise<NotificationItem> {
 
 export function markAllNotificationsRead(): Promise<void> {
   return postJson<void, object>("/api/v1/system/notifications/mark-all-read", {});
+}
+
+export function markNotificationHandled(id: string): Promise<NotificationItem> {
+  return postJson<NotificationItem, object>(`/api/v1/system/notifications/${id}/mark-handled`, {});
 }
 
 export function deleteNotification(id: string): Promise<void> {

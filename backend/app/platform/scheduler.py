@@ -11,6 +11,10 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from apscheduler.schedulers.base import (
+    SchedulerAlreadyRunningError,
+    SchedulerNotRunningError,
+)
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
@@ -45,12 +49,24 @@ class SchedulerEngine:
     _job_id_prefix: str = "platform_scheduled_job_"
 
     def start(self) -> None:
-        self._scheduler.start()
-        logger.info("SchedulerEngine started")
+        if self._scheduler.running:
+            logger.debug("SchedulerEngine start skipped because it is already running")
+            return
+        try:
+            self._scheduler.start()
+            logger.info("SchedulerEngine started")
+        except SchedulerAlreadyRunningError:
+            logger.debug("SchedulerEngine start skipped because it is already running")
 
     def shutdown(self, wait: bool = True) -> None:
-        self._scheduler.shutdown(wait=wait)
-        logger.info("SchedulerEngine shut down")
+        if not self._scheduler.running:
+            logger.debug("SchedulerEngine shutdown skipped because it is not running")
+            return
+        try:
+            self._scheduler.shutdown(wait=wait)
+            logger.info("SchedulerEngine shut down")
+        except SchedulerNotRunningError:
+            logger.debug("SchedulerEngine shutdown skipped because it is not running")
 
     async def sync_from_db(self) -> int:
         """Load all enabled jobs from DB and schedule them."""

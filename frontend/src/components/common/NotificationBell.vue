@@ -2,11 +2,12 @@
   <div ref="bellRef" class="notification-bell">
     <button
       type="button"
-      class="notification-bell__trigger"
+      class="notification-bell__trigger topbar-action-btn"
       :aria-label="t('notifications.title')"
+      :aria-expanded="String(isOpen)"
       @click="toggleOpen"
     >
-      <Icon icon="carbon:notification" width="18" height="18" class="notification-bell__icon" />
+      <Icon icon="lucide:bell" width="17" height="17" class="notification-bell__icon" />
       <span v-if="unreadCount > 0" class="notification-bell__badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </button>
 
@@ -19,6 +20,15 @@
           </button>
         </div>
 
+        <div v-if="highPriorityCount > 0 || issueCount > 0" class="notification-bell__summary">
+          <span v-if="highPriorityCount > 0" class="notification-bell__summary-pill notification-bell__summary-pill-danger">
+            {{ t("notifications.highPriority", { count: highPriorityCount }) }}
+          </span>
+          <span v-if="issueCount > 0" class="notification-bell__summary-pill notification-bell__summary-pill-warning">
+            {{ t("notifications.issues", { count: issueCount }) }}
+          </span>
+        </div>
+
         <ul v-if="items.length" class="notification-bell__list">
           <li
             v-for="item in items.slice(0, maxDisplay)"
@@ -28,7 +38,17 @@
             @click="handleClick(item)"
           >
             <div class="notification-bell__item-content">
-              <p v-if="item.title" class="notification-bell__item-title">{{ item.title }}</p>
+              <div class="notification-bell__item-topline">
+                <p v-if="item.title" class="notification-bell__item-title">{{ item.title }}</p>
+                <span
+                  v-if="item.priorityLabel"
+                  class="notification-bell__item-priority"
+                  :data-priority="item.priority || 'normal'"
+                >
+                  {{ item.priorityLabel }}
+                </span>
+              </div>
+              <span v-if="item.sourceLabel" class="notification-bell__item-source">{{ item.sourceLabel }}</span>
               <p class="notification-bell__item-body">{{ item.content }}</p>
               <span class="notification-bell__item-time">{{ formatTime(item.createdAt) }}</span>
             </div>
@@ -59,14 +79,24 @@ export interface NotificationItem {
   read: boolean;
   createdAt: string;
   actionUrl?: string | null;
+  priority?: string;
+  priorityLabel?: string;
+  sourceLabel?: string;
+  eventType?: string;
 }
 
 const props = withDefaults(
   defineProps<{
     items: NotificationItem[];
+    unreadCount?: number;
+    highPriorityCount?: number;
+    issueCount?: number;
     maxDisplay?: number;
   }>(),
   {
+    unreadCount: undefined,
+    highPriorityCount: 0,
+    issueCount: 0,
     maxDisplay: 5,
   },
 );
@@ -80,7 +110,7 @@ const emit = defineEmits<{
 const isOpen = ref(false);
 const bellRef = ref<HTMLElement | null>(null);
 
-const unreadCount = computed(() => props.items.filter((i) => !i.read).length);
+const unreadCount = computed(() => props.unreadCount ?? props.items.filter((i) => !i.read).length);
 
 function toggleOpen() {
   isOpen.value = !isOpen.value;
@@ -124,170 +154,19 @@ function t(key: string, _params?: Record<string, unknown>) {
     "notifications.markAllRead": "全部已读",
     "notifications.empty": "暂无通知",
     "notifications.more": "还有 {count} 条…",
+    "notifications.highPriority": "高优先级 {count}",
+    "notifications.issues": "风险项 {count}",
   };
-  return dict[key] || key;
+  const template = dict[key] || key;
+  if (!_params) return template;
+  return Object.entries(_params).reduce(
+    (result, [name, value]) => result.replace(`{${name}}`, String(value)),
+    template,
+  );
 }
 </script>
 
 <style scoped>
-.notification-bell {
-  position: relative;
-  display: inline-block;
-}
-
-.notification-bell__trigger {
-  position: relative;
-  background: none;
-  border: none;
-  padding: 6px;
-  cursor: pointer;
-  color: var(--color-text);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.notification-bell__trigger:hover {
-  background: var(--color-bg-hover);
-}
-
-.notification-bell__icon {
-  width: 20px;
-  height: 20px;
-  stroke-width: 2;
-}
-
-.notification-bell__badge {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  background: var(--color-danger);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  padding: 0 5px;
-  height: 16px;
-  line-height: 16px;
-  border-radius: 8px;
-  min-width: 16px;
-  text-align: center;
-}
-
-.notification-bell__dropdown {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: 320px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-  z-index: 100;
-  overflow: hidden;
-}
-
-.notification-bell__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.notification-bell__title {
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.notification-bell__read-all {
-  background: none;
-  border: none;
-  color: var(--color-primary);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.notification-bell__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 320px;
-  overflow-y: auto;
-}
-
-.notification-bell__item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 16px;
-  cursor: pointer;
-  border-bottom: 1px solid var(--color-border-light);
-  transition: background 0.15s;
-}
-
-.notification-bell__item:hover {
-  background: var(--color-bg-hover);
-}
-
-.notification-bell__item--unread {
-  background: var(--color-primary-50);
-}
-
-.notification-bell__item-content {
-  flex: 1;
-  min-width: 0;
-}
-
-.notification-bell__item-title {
-  font-weight: 600;
-  font-size: 13px;
-  margin: 0 0 2px;
-}
-
-.notification-bell__item-body {
-  font-size: 13px;
-  color: var(--color-text-secondary);
-  margin: 0;
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.notification-bell__item-time {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  margin-top: 4px;
-  display: block;
-}
-
-.notification-bell__item-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-primary);
-  flex-shrink: 0;
-  margin-top: 4px;
-}
-
-.notification-bell__empty {
-  padding: 32px 16px;
-  text-align: center;
-  color: var(--color-text-secondary);
-  font-size: 13px;
-}
-
-.notification-bell__footer {
-  padding: 10px 16px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  border-top: 1px solid var(--color-border);
-}
-
 .fade-enter-active,
 .fade-leave-active {
   transition: opacity 0.15s, transform 0.15s;
@@ -297,5 +176,66 @@ function t(key: string, _params?: Record<string, unknown>) {
 .fade-leave-to {
   opacity: 0;
   transform: translateY(-6px);
+}
+
+.notification-bell__summary {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.notification-bell__summary-pill,
+.notification-bell__item-priority {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.notification-bell__summary-pill-danger,
+.notification-bell__item-priority[data-priority="high"] {
+  background: color-mix(in srgb, var(--color-status-danger) 16%, transparent);
+  color: var(--color-status-danger);
+}
+
+.notification-bell__summary-pill-warning,
+.notification-bell__item-priority[data-priority="medium"] {
+  background: color-mix(in srgb, var(--color-status-warning) 18%, transparent);
+  color: var(--color-status-warning);
+}
+
+.notification-bell__item-priority[data-priority="low"] {
+  background: color-mix(in srgb, var(--color-status-info) 16%, transparent);
+  color: var(--color-status-info);
+}
+
+.notification-bell__item-priority[data-priority="normal"] {
+  background: color-mix(in srgb, var(--color-border-default) 70%, transparent);
+  color: var(--color-text-secondary);
+}
+
+.notification-bell__item-topline {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.notification-bell__item-source {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-action-primary-soft) 55%, white);
+  color: var(--color-action-primary);
+  font-size: 11px;
+  font-weight: 700;
 }
 </style>

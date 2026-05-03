@@ -1263,6 +1263,177 @@
   font-size: 12px;
 }
 
+:root[data-theme="enterprise-pro"] .page-container {
+  --page-max-width: 100%;
+  --page-padding-x: 20px;
+  --page-padding-y: 16px;
+  --page-gap: 16px;
+}
+
+:root[data-theme="enterprise-pro"] .page-container-wide {
+  --page-padding-x: 20px;
+}
+
+:root[data-theme="enterprise-pro"] .page-header-simple {
+  padding: 0;
+}
+
+:root[data-theme="enterprise-pro"] .page-title {
+  margin-bottom: 6px;
+  font-size: 23px;
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-shell {
+  gap: 14px;
+  padding: 16px 18px;
+  border-color: rgba(210, 221, 233, 0.95);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(252, 254, 255, 0.995) 0%, rgba(245, 249, 252, 0.98) 100%);
+  box-shadow: 0 14px 30px rgba(15, 42, 74, 0.07);
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-bar {
+  align-items: center;
+  gap: 14px;
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-heading {
+  gap: 5px;
+  min-width: 148px;
+  padding-bottom: 0;
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-kicker {
+  color: #2f6fb8;
+  letter-spacing: 0.12em;
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-heading-note {
+  color: rgba(88, 104, 124, 0.9);
+  font-size: 12px;
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-fields {
+  gap: 14px;
+}
+
+:root[data-theme="enterprise-pro"] .schema-filter-field {
+  gap: 7px;
+}
+
+:root[data-theme="enterprise-pro"] .editor-note,
+:root[data-theme="enterprise-pro"] .page-description,
+:root[data-theme="enterprise-pro"] .catalog-topline-main p,
+:root[data-theme="enterprise-pro"] .config-workbench-copy p,
+:root[data-theme="enterprise-pro"] .config-workbench-card-copy p,
+:root[data-theme="enterprise-pro"] .role-summary-card p {
+  color: rgba(88, 104, 124, 0.9);
+}
+
+:root[data-theme="enterprise-pro"] .base-banner {
+  border-radius: 20px;
+  box-shadow: 0 12px 28px rgba(15, 42, 74, 0.08);
+}
+
+:root[data-theme="enterprise-pro"] .base-banner-muted {
+  border-color: rgba(209, 220, 232, 0.92);
+  background:
+    linear-gradient(180deg, rgba(250, 252, 255, 0.985) 0%, rgba(243, 247, 251, 0.965) 100%);
+  color: #51657b;
+}
+
+:root[data-theme="enterprise-pro"] .base-empty-state,
+:root[data-theme="enterprise-pro"] .base-empty-state-muted {
+  border-color: rgba(209, 220, 232, 0.92);
+  border-style: dashed;
+  background:
+    linear-gradient(180deg, rgba(250, 252, 255, 0.975) 0%, rgba(244, 248, 252, 0.955) 100%);
+  box-shadow: 0 10px 24px rgba(15, 42, 74, 0.05);
+}
+
+:root[data-theme="enterprise-pro"] .base-empty-state-body strong,
+:root[data-theme="enterprise-pro"] .catalog-topline-main strong,
+:root[data-theme="enterprise-pro"] .config-workbench-copy h2,
+:root[data-theme="enterprise-pro"] .config-workbench-card-copy strong,
+:root[data-theme="enterprise-pro"] .role-summary-card strong,
+:root[data-theme="enterprise-pro"] .detail-card strong {
+  color: #10233a;
+}
+
+:root[data-theme="enterprise-pro"] .base-empty-state-body span,
+:root[data-theme="enterprise-pro"] .base-empty-state-body p {
+  color: rgba(88, 104, 124, 0.88);
+}
+
+:root[data-theme="enterprise-pro"] .catalog-meta,
+:root[data-theme="enterprise-pro"] .card-actions,
+:root[data-theme="enterprise-pro"] .config-workbench-head {
+  border-top-color: rgba(214, 224, 235, 0.86);
+  border-bottom-color: rgba(214, 224, 235, 0.86);
+}
+
+:root[data-theme="enterprise-pro"] .catalog-meta dt,
+:root[data-theme="enterprise-pro"] .config-workbench-card-meta dt {
+  color: rgba(99, 115, 136, 0.92);
+}
+
+:root[data-theme="enterprise-pro"] .catalog-meta dd,
+:root[data-theme="enterprise-pro"] .config-workbench-card-meta dd,
+:root[data-theme="enterprise-pro"] .config-workbench-tab strong {
+  color: #163250;
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-kicker {
+  color: #2f6fb8;
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-count {
+  border-color: rgba(210, 221, 233, 0.92);
+  background: rgba(244, 248, 252, 0.92);
+  color: #5b6f86;
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-tab {
+  border-color: rgba(210, 221, 233, 0.92);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.985) 0%, rgba(246, 249, 252, 0.965) 100%);
+  color: #60748b;
+  box-shadow: 0 8px 18px rgba(15, 42, 74, 0.04);
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-tab span {
+  color: rgba(88, 104, 124, 0.92);
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-tab:hover,
+:root[data-theme="enterprise-pro"] .config-workbench-tab-active {
+  border-color: rgba(47, 111, 184, 0.32);
+  background:
+    linear-gradient(180deg, rgba(238, 245, 252, 0.98) 0%, rgba(249, 252, 255, 0.98) 100%);
+  box-shadow: 0 12px 24px rgba(21, 74, 126, 0.1);
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-card,
+:root[data-theme="enterprise-pro"] .role-summary-card,
+:root[data-theme="enterprise-pro"] .detail-card {
+  border-color: rgba(210, 221, 233, 0.92);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(245, 249, 252, 0.97) 100%);
+  box-shadow: 0 14px 30px rgba(15, 42, 74, 0.07);
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-card-meta > div {
+  border-bottom-color: rgba(214, 224, 235, 0.82);
+}
+
+:root[data-theme="enterprise-pro"] .config-workbench-card-preview {
+  border-color: rgba(210, 221, 233, 0.9);
+  background: rgba(244, 248, 252, 0.88);
+}
+
 @media (max-width: 768px) {
   .page-header-simple,
   .config-workbench-head,

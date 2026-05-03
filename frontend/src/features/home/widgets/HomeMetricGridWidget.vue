@@ -29,6 +29,7 @@ const { t } = useI18n();
 const { preset, isDark } = useThemeContext();
 
 const isIndustrialTheme = computed(() => preset.value === "industrial-blue");
+const isEnterprisePro = computed(() => preset.value === "enterprise-pro");
 const totalCount = ref(0);
 const onlineCount = ref(0);
 const offlineCount = ref(0);
@@ -49,6 +50,15 @@ const metricGradients = computed(() => {
           "linear-gradient(135deg, #1f6a63 0%, #2f9287 100%)",
           "linear-gradient(135deg, #8a6415 0%, #b98422 100%)",
         ];
+  }
+
+  if (isEnterprisePro.value) {
+    return [
+      "linear-gradient(135deg, #3d7dff 0%, #2b63e8 100%)",
+      "linear-gradient(135deg, #3f84ff 0%, #2d6cff 100%)",
+      "linear-gradient(135deg, #ff6a57 0%, #ef4444 100%)",
+      "linear-gradient(135deg, #21c58b 0%, #10b981 100%)",
+    ];
   }
 
   return [
@@ -135,6 +145,14 @@ onMounted(() => {
   box-shadow: 0 18px 36px rgba(16, 42, 68, 0.14);
 }
 
+:global(:root[data-theme="enterprise-pro"] .home-metric-card) {
+  gap: 12px;
+  min-height: 142px;
+  padding: 18px 18px 16px;
+  border-radius: 20px;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.1);
+}
+
 .home-metric-card__topline {
   display: flex;
   align-items: center;
@@ -161,6 +179,20 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.6;
   opacity: 0.84;
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-metric-card__label) {
+  opacity: 0.9;
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-metric-card__value) {
+  font-size: clamp(24px, 2vw, 32px);
+}
+
+:global(:root[data-theme="enterprise-pro"] .home-metric-card__hint) {
+  font-size: 11px;
+  line-height: 1.45;
+  opacity: 0.9;
 }
 
 @media (max-width: 1280px) {

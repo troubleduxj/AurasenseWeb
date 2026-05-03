@@ -26,10 +26,22 @@ function ensureDiscoveredWidgetsLoaded() {
   }
 }
 
+function validateWidgetSurface(widget: WorkbenchWidgetDefinition) {
+  const surface = widget.surface ?? "home";
+
+  if (surface === "home" && widget.area === "business") {
+    console.warn(
+      `[workbench] Widget "${widget.key}" is registered on "home" with area "business". ` +
+      "Home surface should remain user-centric; consider moving this widget to a dashboard surface.",
+    );
+  }
+}
+
 export function registerWorkbenchWidgets(widgets: WorkbenchWidgetDefinition[]): void {
   ensureDiscoveredWidgetsLoaded();
 
   for (const widget of widgets) {
+    validateWidgetSurface(widget);
     registry.set(widget.key, { ...widget });
   }
 }

@@ -13,12 +13,19 @@ from app.core.security import get_current_user
 from app.models.monitor.alarm_record import AlarmRecord
 from app.models.monitor.device import Device
 from app.models.monitor.enums import AlarmStatus, DeviceStatus
+from app.models.system.api_key import PlatformApiKey
 from app.models.system.audit_log import SystemAuditLog
 from app.models.system.notification import PlatformNotification
 from app.models.system.plugin_state import PlatformPluginState
+from app.models.system.scheduled_job import PlatformScheduledJob
 from app.models.system.session import SystemSession
 from app.models.system.user import SystemUser
+from app.models.system.workflow import (
+    PlatformWorkflowDefinition,
+    PlatformWorkflowInstance,
+)
 from app.platform.plugin_registry import registry
+from app.platform.tasks import TaskStatus, task_queue
 from app.repositories.system.access import list_accessible_menus
 
 router = APIRouter(prefix="/system/workbench", tags=["system-workbench"])
@@ -60,6 +67,86 @@ def _normalize_day_key(value: datetime | None) -> str | None:
     return value.astimezone(timezone.utc).date().isoformat()
 
 
+def _is_high_priority(priority: str | None) -> bool:
+    return (priority or "").lower() in {"high", "critical", "urgent"}
+
+
+def _resolve_notification_event(item: PlatformNotification) -> dict[str, str | None]:
+    if item.category or item.source_type or item.target_route:
+        return {
+            "event_type": item.category or "notification",
+            "source": item.source_type or "system_notification",
+            "action_url": item.target_route or item.action_url or "/system/notification",
+            "source_label": item.target_label or item.source_type or "通知中心",
+        }
+
+    template_code = (item.template_code or "").lower()
+    action_url = item.action_url
+
+    if action_url:
+        return {
+            "event_type": "notification",
+            "source": "in_app",
+            "action_url": action_url,
+            "source_label": "站内通知",
+        }
+
+    if "workflow" in template_code:
+        return {
+            "event_type": "workflow",
+            "source": "workflow",
+            "action_url": "/system/workflow",
+            "source_label": "工作流",
+        }
+
+    if "plugin" in template_code:
+        return {
+            "event_type": "plugin",
+            "source": "platform_plugin",
+            "action_url": "/platform/plugin",
+            "source_label": "插件治理",
+        }
+
+    if "task" in template_code:
+        return {
+            "event_type": "task",
+            "source": "system_task",
+            "action_url": "/system/task",
+            "source_label": "任务中心",
+        }
+
+    if "api" in template_code or "key" in template_code:
+        return {
+            "event_type": "api_key",
+            "source": "system_api_key",
+            "action_url": "/system/api-key",
+            "source_label": "API Key",
+        }
+
+    if "schedule" in template_code or "job" in template_code:
+        return {
+            "event_type": "scheduled_job",
+            "source": "system_scheduled_job",
+            "action_url": "/system/scheduled-job",
+            "source_label": "调度任务",
+        }
+
+    if "session" in template_code or "auth" in template_code:
+        return {
+            "event_type": "security",
+            "source": "system_security",
+            "action_url": "/system/session",
+            "source_label": "安全治理",
+        }
+
+    return {
+        "event_type": "notification",
+        "source": "system_notification",
+        "action_url": "/system/notification",
+        "source_label": "通知中心",
+    }
+
+
 @router.get("/overview")
 async def get_workbench_overview(
     request: Request,
@@ -67,6 +154,13 @@ async def get_workbench_overview(
     current_user: SystemUser = Depends(get_current_user),
 ) -> dict[str, object]:
     permissions = await _get_permissions(session, current_user)
+    active_session_count = 0
+    failed_login_count = 0
+    revoked_session_count = 0
+    high_priority_unread_count = 0
+    expiring_api_key_count = 0
+    scheduled_job_error_count = 0
+    task_failed_count = 0
 
     unread_result = await session.execute(
         select(func.count())
@@ -77,6 +171,17 @@ async def get_workbench_overview(
         )
     )
     unread_count = unread_result.scalar_one() or 0
+
+    high_priority_unread_result = await session.execute(
+        select(func.count())
+        .select_from(PlatformNotification)
+        .where(
+            PlatformNotification.recipient_identifier == str(current_user.id),
+            PlatformNotification.is_read.is_(False),
+            PlatformNotification.priority.in_(["high", "critical", "urgent"]),
+        )
+    )
+    high_priority_unread_count = high_priority_unread_result.scalar_one() or 0
 
     notifications_result = await session.execute(
         select(PlatformNotification)
@@ -93,8 +198,9 @@ async def get_workbench_overview(
             .select_from(SystemSession)
             .where(SystemSession.status == "active")
         )
+        active_session_count = active_sessions_result.scalar_one() or 0
         sessions_summary = {
-            "active_count": active_sessions_result.scalar_one() or 0,
+            "active_count": active_session_count,
         }
 
     audit_summary: dict[str, int] | None = None
@@ -116,12 +222,15 @@ async def get_workbench_overview(
                 SystemAuditLog.action == "revoke",
             )
         )
+        failed_login_count = login_failed_result.scalar_one() or 0
+        revoked_session_count = revoked_result.scalar_one() or 0
         audit_summary = {
-            "failed_login_count": login_failed_result.scalar_one() or 0,
-            "revoked_session_count": revoked_result.scalar_one() or 0,
+            "failed_login_count": failed_login_count,
+            "revoked_session_count": revoked_session_count,
         }
 
     plugins_summary: dict[str, object] | None = None
+    plugin_anomaly_count = 0
     if _has_permission(permissions, "system:plugin:view"):
         try:
             states: dict[str, PlatformPluginState] = {}
@@ -138,10 +247,13 @@ async def get_workbench_overview(
                 state = states.get(plugin.name)
                 enabled = state.enabled if state else True
                 migration_branch = getattr(plugin, "migration_branch", None)
+                migration_version = state.migration_version if state else None
                 if enabled:
                     enabled_count += 1
                 if migration_branch:
                     migrated_count += 1
+                if enabled and migration_branch and migration_version != plugin.version:
+                    plugin_anomaly_count += 1
                 plugin_items.append(
                     {
                         "name": plugin.name,
@@ -149,6 +261,7 @@ async def get_workbench_overview(
                         "description": plugin.description,
                         "enabled": enabled,
                         "migration_branch": migration_branch,
+                        "migration_version": migration_version,
                         "dependency_count": len(plugin.dependencies),
                     }
                 )
@@ -161,6 +274,123 @@ async def get_workbench_overview(
             }
         except Exception:
             plugins_summary = None
+
+    system_summary: dict[str, object] | None = None
+    if (
+        _has_permission(permissions, "system:view")
+        or _has_permission(permissions, "system:task:view")
+        or _has_permission(permissions, "system:api-key:view")
+        or _has_permission(permissions, "system:scheduled-job:view")
+        or _has_permission(permissions, "system:workflow:view")
+    ):
+        try:
+            api_key_total = 0
+            active_api_key_count = 0
+            inactive_api_key_count = 0
+            expiring_api_key_count = 0
+            if _has_permission(permissions, "system:api-key:view"):
+                api_key_result = await session.execute(select(PlatformApiKey))
+                api_keys = api_key_result.scalars().all()
+                now = datetime.now(timezone.utc)
+                expiry_threshold = now + timedelta(days=7)
+                api_key_total = len(api_keys)
+                active_api_key_count = sum(1 for key in api_keys if key.active)
+                inactive_api_key_count = api_key_total - active_api_key_count
+                expiring_api_key_count = sum(
+                    1
+                    for key in api_keys
+                    if key.active and key.expires_at and now <= key.expires_at <= expiry_threshold
+                )
+
+            scheduled_job_total = 0
+            scheduled_job_enabled_count = 0
+            scheduled_job_running_count = 0
+            if _has_permission(permissions, "system:scheduled-job:view"):
+                scheduled_job_result = await session.execute(select(PlatformScheduledJob))
+                scheduled_jobs = scheduled_job_result.scalars().all()
+                scheduled_job_total = len(scheduled_jobs)
+                scheduled_job_enabled_count = sum(1 for job in scheduled_jobs if job.enabled)
+                scheduled_job_error_count = sum(
+                    1 for job in scheduled_jobs if (job.last_status or "").lower() == "failed"
+                )
+                scheduled_job_running_count = sum(
+                    1 for job in scheduled_jobs if (job.last_status or "").lower() == "running"
+                )
+
+            workflow_definition_total = 0
+            workflow_enabled_definition_count = 0
+            workflow_instance_total = 0
+            workflow_completed_instance_count = 0
+            if _has_permission(permissions, "system:workflow:view"):
+                workflow_definition_total = (
+                    await session.scalar(select(func.count()).select_from(PlatformWorkflowDefinition))
+                    or 0
+                )
+                workflow_enabled_definition_count = (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(PlatformWorkflowDefinition)
+                        .where(PlatformWorkflowDefinition.enabled.is_(True))
+                    )
+                    or 0
+                )
+                workflow_instance_total = (
+                    await session.scalar(select(func.count()).select_from(PlatformWorkflowInstance))
+                    or 0
+                )
+                workflow_completed_instance_count = (
+                    await session.scalar(
+                        select(func.count())
+                        .select_from(PlatformWorkflowInstance)
+                        .where(PlatformWorkflowInstance.completed_at.is_not(None))
+                    )
+                    or 0
+                )
+
+            task_total = 0
+            task_pending_count = 0
+            task_running_count = 0
+            task_success_count = 0
+            if _has_permission(permissions, "system:task:view"):
+                task_records = await task_queue.list_tasks(limit=500)
+                task_total = len(task_records)
+                task_pending_count = sum(1 for record in task_records if record.status == TaskStatus.PENDING)
+                task_running_count = sum(1 for record in task_records if record.status == TaskStatus.RUNNING)
+                task_success_count = sum(1 for record in task_records if record.status == TaskStatus.SUCCESS)
+                task_failed_count = sum(1 for record in task_records if record.status == TaskStatus.FAILED)
+
+            system_summary = {
+                "api_keys": {
+                    "total_count": api_key_total,
+                    "active_count": active_api_key_count,
+                    "inactive_count": inactive_api_key_count,
+                    "expiring_count": expiring_api_key_count,
+                },
+                "scheduled_jobs": {
+                    "total_count": scheduled_job_total,
+                    "enabled_count": scheduled_job_enabled_count,
+                    "error_count": scheduled_job_error_count,
+                    "running_count": scheduled_job_running_count,
+                },
+                "workflows": {
+                    "definition_count": workflow_definition_total,
+                    "enabled_definition_count": workflow_enabled_definition_count,
+                    "instance_count": workflow_instance_total,
+                    "completed_instance_count": workflow_completed_instance_count,
+                },
+                "tasks": {
+                    "total_count": task_total,
+                    "pending_count": task_pending_count,
+                    "running_count": task_running_count,
+                    "success_count": task_success_count,
+                    "failed_count": task_failed_count,
+                },
+                "plugins": {
+                    "anomaly_count": plugin_anomaly_count,
+                },
+            }
+        except Exception:
+            system_summary = None
 
     monitor_summary: dict[str, object] | None = None
     if _has_permission(permissions, "monitor:dashboard:view") or _has_permission(
@@ -310,26 +540,67 @@ async def get_workbench_overview(
             monitor_summary = None
 
     base_url = str(request.base_url).rstrip("/")
+    health_status = "healthy"
+    health_reasons: list[str] = []
+    if plugin_anomaly_count > 0:
+        health_reasons.append(f"存在 {plugin_anomaly_count} 个插件迁移异常")
+    if task_failed_count > 0:
+        health_reasons.append(f"存在 {task_failed_count} 个失败任务")
+    if scheduled_job_error_count > 0:
+        health_reasons.append(f"存在 {scheduled_job_error_count} 个调度失败任务")
+    if expiring_api_key_count > 0:
+        health_reasons.append(f"{expiring_api_key_count} 个 API Key 将在 7 天内过期")
+    if high_priority_unread_count > 0:
+        health_reasons.append(f"{high_priority_unread_count} 条高优先级通知待处理")
+    if failed_login_count >= 3:
+        health_reasons.append(f"近期检测到 {failed_login_count} 次失败登录")
+
+    if (
+        plugin_anomaly_count >= 3
+        or task_failed_count >= 5
+        or scheduled_job_error_count >= 3
+        or high_priority_unread_count >= 5
+        or failed_login_count >= 10
+    ):
+        health_status = "unhealthy"
+    elif health_reasons:
+        health_status = "degraded"
+
     return {
         "health": {
-            "status": "healthy",
+            "status": health_status,
             "metrics_url": f"{base_url}/api/v1/metrics",
+            "issue_count": len(health_reasons),
+            "reasons": health_reasons,
+            "signals": {
+                "plugin_anomaly_count": plugin_anomaly_count,
+                "failed_task_count": task_failed_count,
+                "scheduled_job_error_count": scheduled_job_error_count,
+                "high_priority_notification_count": high_priority_unread_count,
+                "expiring_api_key_count": expiring_api_key_count,
+                "failed_login_count": failed_login_count,
+            },
         },
         "notifications": {
             "unread_count": unread_count,
+            "high_priority_unread_count": high_priority_unread_count,
             "recent": [
-                {
-                    "id": str(item.id),
-                    "title": item.title,
-                    "content": item.content,
-                    "priority": item.priority,
-                    "created_at": item.created_at,
-                }
+                (
+                    {
+                        "id": str(item.id),
+                        "title": item.title,
+                        "content": item.content,
+                        "priority": item.priority,
+                        "created_at": item.created_at,
+                    }
+                    | _resolve_notification_event(item)
+                )
                 for item in notifications
             ],
         },
         "sessions": sessions_summary,
         "audit": audit_summary,
         "plugins": plugins_summary,
+        "system": system_summary,
         "monitor": monitor_summary,
     }

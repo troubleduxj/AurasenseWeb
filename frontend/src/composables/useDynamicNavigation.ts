@@ -2,6 +2,7 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAccessStore } from "@/store/access";
 import type { SystemMenuNode } from "@/api/system/access";
+import { resolveSystemMenuMeta } from "@/features/system/navigationResolver";
 
 export interface NavSection {
   key: string;
@@ -39,6 +40,7 @@ function resolveIconFromPath(path: string): string {
   if (path.includes("/dict")) return "book";
   if (path.includes("/config")) return "settings";
   if (path.includes("/session")) return "session";
+  if (path.includes("/workflow")) return "rule";
   if (path.includes("/audit-log")) return "audit";
   if (path.includes("/dept")) return "org";
   return "settings";
@@ -51,24 +53,29 @@ function buildSectionsFromMenus(menus: SystemMenuNode[], t: (key: string) => str
   const sections: NavSection[] = [];
 
   for (const menu of menus) {
+    const resolvedMenu = resolveSystemMenuMeta(menu, t);
+
     // 只处理有子项的菜单作为分组
     if (menu.children?.length > 0) {
       const items = menu.children
         .filter((child) => child.path && !child.path.startsWith("http"))
-        .map((child) => ({
-          key: child.code || child.id,
-          title: child.title,
-          description: child.description || "",
-          path: child.path!,
-          icon: resolveIconFromPath(child.path || ""),
-          permissionCode: child.permission_code,
-        }));
+        .map((child) => {
+          const resolvedChild = resolveSystemMenuMeta(child, t);
+          return {
+            key: child.code || child.id,
+            title: resolvedChild.itemTitle || child.title,
+            description: resolvedChild.itemDescription || child.description || "",
+            path: child.path!,
+            icon: resolvedChild.navIcon || resolveIconFromPath(child.path || ""),
+            permissionCode: child.permission_code,
+          };
+        });
 
       if (items.length > 0) {
         sections.push({
           key: menu.code || menu.id,
-          title: menu.title,
-          description: menu.description || "",
+          title: resolvedMenu.sectionTitle || menu.title,
+          description: resolvedMenu.sectionDescription || menu.description || "",
           items,
         });
       }
@@ -76,15 +83,15 @@ function buildSectionsFromMenus(menus: SystemMenuNode[], t: (key: string) => str
       // 单层菜单（如 dashboard）
       sections.push({
         key: menu.code || menu.id,
-        title: menu.title,
-        description: menu.description || "",
+        title: resolvedMenu.itemTitle || resolvedMenu.sectionTitle || menu.title,
+        description: resolvedMenu.itemDescription || resolvedMenu.sectionDescription || menu.description || "",
         items: [
           {
             key: menu.code || menu.id,
-            title: menu.title,
-            description: menu.description || "",
+            title: resolvedMenu.itemTitle || menu.title,
+            description: resolvedMenu.itemDescription || menu.description || "",
             path: menu.path,
-            icon: resolveIconFromPath(menu.path),
+            icon: resolvedMenu.navIcon || resolveIconFromPath(menu.path),
             permissionCode: menu.permission_code,
           },
         ],

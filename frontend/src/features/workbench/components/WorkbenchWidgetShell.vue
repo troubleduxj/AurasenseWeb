@@ -149,6 +149,39 @@ const statusToneClass = computed(() =>
   gap: 16px;
 }
 
+:global(:root[data-theme="enterprise-pro"] .widget-shell) {
+  gap: 14px;
+}
+
+:global(:root[data-theme="enterprise-pro"] .widget-shell__eyebrow) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 10px;
+  border: 1px solid rgba(198, 214, 241, 0.9);
+  border-radius: 999px;
+  background: rgba(244, 248, 255, 0.98);
+  color: var(--color-action-primary);
+  letter-spacing: 0.12em;
+}
+
+:global(:root[data-theme="enterprise-pro"] .widget-shell__title) {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+:global(:root[data-theme="enterprise-pro"] .widget-shell__description) {
+  font-size: 13px;
+}
+
+:global(:root[data-theme="enterprise-pro"] .widget-shell__link) {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(198, 214, 241, 0.9);
+  border-radius: 999px;
+  background: rgba(244, 248, 255, 0.98);
+}
+
 @media (max-width: 768px) {
   .widget-shell__header {
     flex-direction: column;
