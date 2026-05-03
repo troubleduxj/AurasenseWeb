@@ -154,3 +154,32 @@ async def get_system_department_read(session: AsyncSession, department_id: UUID)
         if item.id == department_id:
             return item
     raise SystemNotFoundError("Department not found")
+
+
+async def delete_system_department(
+    session: AsyncSession,
+    department_id: UUID,
+    *,
+    actor: SystemUser | None = None,
+) -> None:
+    entity = await department_repository.get_department(session, department_id)
+    if entity is None:
+        raise SystemNotFoundError("Department not found")
+    child_count = await department_repository.count_child_departments(session, department_id)
+    if child_count > 0:
+        raise SystemConflictError("Department with child nodes cannot be deleted")
+
+    department_code = entity.code
+    await department_repository.delete_department(session, entity)
+    await record_audit_log(
+        session,
+        actor=actor,
+        module="system.department",
+        action="delete",
+        target_type="system_department",
+        target_id=str(department_id),
+        target_name=department_code,
+        message=f"Deleted system department '{department_code}'.",
+        detail={},
+    )
+    await session.commit()

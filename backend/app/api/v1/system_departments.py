@@ -13,6 +13,7 @@ from app.schemas.system.department import (
 )
 from app.services.system.departments import (
     create_system_department,
+    delete_system_department,
     list_system_department_tree,
     list_system_departments,
     update_system_department,
@@ -62,3 +63,12 @@ async def update_system_department_endpoint(
     return await update_system_department(
         session, department_id, payload, actor=current_user
     )
+
+
+@router.delete("/{department_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_system_department_endpoint(
+    department_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    current_user=Depends(require_permission("system:department:delete")),
+) -> None:
+    await delete_system_department(session, department_id, actor=current_user)

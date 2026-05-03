@@ -182,6 +182,8 @@ import { useI18n } from "vue-i18n";
 import {
   createSystemDictData,
   createSystemDictType,
+  deleteSystemDictData,
+  deleteSystemDictType,
   fetchSystemDictData,
   fetchSystemDictTypes,
   updateSystemDictData,
@@ -273,8 +275,10 @@ const enabledTypeCount = computed(() => dictTypes.value.filter((item) => item.en
 const selectedType = computed(() => dictTypes.value.find((item) => item.id === selectedTypeId.value) ?? null);
 const canCreateDictType = computed(() => hasPermission("system:dictionary:type:create"));
 const canUpdateDictType = computed(() => hasPermission("system:dictionary:type:update"));
+const canDeleteDictType = computed(() => hasPermission("system:dictionary:type:delete"));
 const canCreateDictData = computed(() => hasPermission("system:dictionary:data:create"));
 const canUpdateDictData = computed(() => hasPermission("system:dictionary:data:update"));
+const canDeleteDictData = computed(() => hasPermission("system:dictionary:data:delete"));
 
 const typeFilterFields = computed<SchemaFilterField[]>(() => [
   {
@@ -362,6 +366,12 @@ const typeTableColumns = computed<SchemaTableColumn<SystemDictType>[]>(() => [
         visible: () => canUpdateDictType.value,
         onClick: (item) => openEditTypeDialog(item),
       },
+      {
+        key: "delete",
+        label: t("common.delete"),
+        visible: (item) => canDeleteDictType.value && !item.is_system,
+        onClick: (item) => void handleDeleteType(item),
+      },
     ],
   },
 ]);
@@ -422,6 +432,12 @@ const dataTableColumns = computed<SchemaTableColumn<SystemDictData>[]>(() => [
         label: t("common.edit"),
         visible: () => canUpdateDictData.value,
         onClick: (item) => openEditDataDialog(item),
+      },
+      {
+        key: "delete",
+        label: t("common.delete"),
+        visible: () => canDeleteDictData.value,
+        onClick: (item) => void handleDeleteData(item),
       },
     ],
   },
@@ -855,6 +871,36 @@ function selectType(dictTypeId: string) {
     syncDataFormContext();
   }
   void loadData();
+}
+
+async function handleDeleteType(item: SystemDictType) {
+  if (!confirm(t("system.dict.confirm.deleteType", { name: item.name }))) {
+    return;
+  }
+
+  try {
+    await deleteSystemDictType(item.id);
+    await loadTypes();
+    await loadData();
+    submitSuccess.value = t("system.dict.success.deleteType", { code: item.code });
+  } catch (error) {
+    typeSubmitError.value = error instanceof Error ? error.message : t("system.dict.deleteTypeError");
+  }
+}
+
+async function handleDeleteData(item: SystemDictData) {
+  if (!confirm(t("system.dict.confirm.deleteData", { label: item.label }))) {
+    return;
+  }
+
+  try {
+    await deleteSystemDictData(item.id);
+    await loadTypes();
+    await loadData();
+    submitSuccess.value = t("system.dict.success.deleteData", { value: item.value });
+  } catch (error) {
+    dataSubmitError.value = error instanceof Error ? error.message : t("system.dict.deleteDataError");
+  }
 }
 
 async function submitType() {

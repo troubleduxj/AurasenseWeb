@@ -498,7 +498,12 @@ const zhCN = {
       success: {
         create: '用户“{name}”已创建。',
         update: '用户“{name}”已更新。',
+        delete: '用户“{name}”已删除。',
       },
+      confirm: {
+        delete: '确定删除用户“{name}”吗？',
+      },
+      deleteError: "删除用户失败。",
     },
     dept: {
       title: "部门管理",
@@ -580,7 +585,12 @@ const zhCN = {
       success: {
         create: '部门“{name}”已创建。',
         update: '部门“{name}”已更新。',
+        delete: '部门“{name}”已删除。',
       },
+      confirm: {
+        delete: '确定删除部门“{name}”吗？',
+      },
+      deleteError: "删除部门失败。",
     },
     role: {
       title: "角色管理",
@@ -661,7 +671,12 @@ const zhCN = {
       success: {
         create: '角色“{name}”已创建。',
         update: '角色“{name}”已更新。',
+        delete: '角色“{name}”已删除。',
       },
+      confirm: {
+        delete: '确定删除角色“{name}”吗？',
+      },
+      deleteError: "删除角色失败。",
     },
     menu: {
       title: "菜单管理",
@@ -742,7 +757,12 @@ const zhCN = {
       success: {
         create: '菜单“{title}”已创建。',
         update: '菜单“{title}”已更新。',
+        delete: '菜单“{title}”已删除。',
       },
+      confirm: {
+        delete: '确定删除菜单“{title}”吗？',
+      },
+      deleteError: "删除菜单失败。",
     },
     dict: {
       title: "字典管理",
@@ -862,9 +882,17 @@ const zhCN = {
       success: {
         createType: '字典类型“{code}”已创建。',
         updateType: '字典类型“{code}”已更新。',
+        deleteType: '字典类型“{code}”已删除。',
         createData: '字典条目“{value}”已创建。',
         updateData: '字典条目“{value}”已更新。',
+        deleteData: '字典条目“{value}”已删除。',
       },
+      confirm: {
+        deleteType: '确定删除字典类型“{name}”吗？其下字典条目也会一并删除。',
+        deleteData: '确定删除字典条目“{label}”吗？',
+      },
+      deleteTypeError: "删除字典类型失败。",
+      deleteDataError: "删除字典条目失败。",
     },
     session: {
       title: "会话管理",

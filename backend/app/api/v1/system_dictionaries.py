@@ -16,6 +16,8 @@ from app.schemas.system.dictionary import (
 from app.services.system.dictionary import (
     create_system_dict_data,
     create_system_dict_type,
+    delete_system_dict_data,
+    delete_system_dict_type,
     list_system_dict_data,
     list_system_dict_types,
     update_system_dict_data,
@@ -56,6 +58,15 @@ async def update_system_dict_type_endpoint(
     return await update_system_dict_type(session, type_id, payload, actor=current_user)
 
 
+@router.delete("/types/{type_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_system_dict_type_endpoint(
+    type_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    current_user=Depends(require_permission("system:dictionary:type:delete")),
+) -> None:
+    await delete_system_dict_type(session, type_id, actor=current_user)
+
+
 @router.get("/data", response_model=list[SystemDictDataRead])
 async def list_system_dict_data_endpoint(
     dict_type_id: UUID | None = None,
@@ -88,3 +99,12 @@ async def update_system_dict_data_endpoint(
     current_user=Depends(require_permission("system:dictionary:data:update")),
 ) -> SystemDictDataRead:
     return await update_system_dict_data(session, data_id, payload, actor=current_user)
+
+
+@router.delete("/data/{data_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_system_dict_data_endpoint(
+    data_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    current_user=Depends(require_permission("system:dictionary:data:delete")),
+) -> None:
+    await delete_system_dict_data(session, data_id, actor=current_user)

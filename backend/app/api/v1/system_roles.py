@@ -12,6 +12,7 @@ from app.schemas.system.management import (
 )
 from app.services.system.management import (
     create_system_role,
+    delete_system_role,
     list_system_roles,
     update_system_role,
 )
@@ -44,3 +45,12 @@ async def update_system_role_endpoint(
     current_user=Depends(require_permission("system:role:update")),
 ) -> SystemRoleRead:
     return await update_system_role(session, role_id, payload, actor=current_user)
+
+
+@router.delete("/{role_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_system_role_endpoint(
+    role_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    current_user=Depends(require_permission("system:role:delete")),
+) -> None:
+    await delete_system_role(session, role_id, actor=current_user)

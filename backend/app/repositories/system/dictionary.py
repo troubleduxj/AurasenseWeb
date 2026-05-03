@@ -56,6 +56,11 @@ async def add_dict_type(session: AsyncSession, entity: SystemDictType) -> System
     return entity
 
 
+async def delete_dict_type(session: AsyncSession, entity: SystemDictType) -> None:
+    await session.delete(entity)
+    await session.flush()
+
+
 async def list_dict_data(
     session: AsyncSession,
     *,
@@ -114,3 +119,8 @@ async def add_dict_data(session: AsyncSession, entity: SystemDictData) -> System
     session.add(entity)
     await session.flush()
     return entity
+
+
+async def delete_dict_data(session: AsyncSession, entity: SystemDictData) -> None:
+    await session.delete(entity)
+    await session.flush()

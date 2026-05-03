@@ -36,6 +36,11 @@ async def add_user(session: AsyncSession, entity: SystemUser) -> SystemUser:
     return entity
 
 
+async def delete_user(session: AsyncSession, entity: SystemUser) -> None:
+    await session.delete(entity)
+    await session.flush()
+
+
 async def list_roles(session: AsyncSession) -> list[SystemRole]:
     statement = select(SystemRole).order_by(SystemRole.name.asc())
     return list((await session.scalars(statement)).all())
@@ -54,6 +59,11 @@ async def add_role(session: AsyncSession, entity: SystemRole) -> SystemRole:
     session.add(entity)
     await session.flush()
     return entity
+
+
+async def delete_role(session: AsyncSession, entity: SystemRole) -> None:
+    await session.delete(entity)
+    await session.flush()
 
 
 async def list_menus(session: AsyncSession) -> list[SystemMenu]:
@@ -76,6 +86,11 @@ async def add_menu(session: AsyncSession, entity: SystemMenu) -> SystemMenu:
     return entity
 
 
+async def delete_menu(session: AsyncSession, entity: SystemMenu) -> None:
+    await session.delete(entity)
+    await session.flush()
+
+
 async def list_user_role_links(session: AsyncSession) -> list[SystemUserRole]:
     statement = select(SystemUserRole)
     return list((await session.scalars(statement)).all())
@@ -84,6 +99,16 @@ async def list_user_role_links(session: AsyncSession) -> list[SystemUserRole]:
 async def list_role_menu_links(session: AsyncSession) -> list[SystemRoleMenu]:
     statement = select(SystemRoleMenu)
     return list((await session.scalars(statement)).all())
+
+
+async def count_users_by_role(session: AsyncSession, role_id: UUID) -> int:
+    statement = select(SystemUserRole).where(SystemUserRole.role_id == role_id)
+    return len(list((await session.scalars(statement)).all()))
+
+
+async def count_child_menus(session: AsyncSession, menu_id: UUID) -> int:
+    statement = select(SystemMenu).where(SystemMenu.parent_id == menu_id)
+    return len(list((await session.scalars(statement)).all()))
 
 
 async def replace_user_roles(session: AsyncSession, user_id: UUID, role_ids: list[UUID]) -> None:

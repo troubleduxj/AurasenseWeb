@@ -12,6 +12,7 @@ from app.schemas.system.management import (
 )
 from app.services.system.management import (
     create_system_menu,
+    delete_system_menu,
     list_system_menus,
     update_system_menu,
 )
@@ -44,3 +45,12 @@ async def update_system_menu_endpoint(
     current_user=Depends(require_permission("system:menu:update")),
 ) -> SystemMenuRead:
     return await update_system_menu(session, menu_id, payload, actor=current_user)
+
+
+@router.delete("/{menu_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_system_menu_endpoint(
+    menu_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    current_user=Depends(require_permission("system:menu:delete")),
+) -> None:
+    await delete_system_menu(session, menu_id, actor=current_user)

@@ -80,6 +80,7 @@ import { useI18n } from "vue-i18n";
 
 import {
   createSystemUser,
+  deleteSystemUser,
   fetchSystemRoles,
   fetchSystemUsers,
   updateSystemUser,
@@ -170,6 +171,7 @@ const activeCount = computed(() => users.value.filter((item) => item.is_active).
 const superuserCount = computed(() => users.value.filter((item) => item.is_superuser).length);
 const canCreateUsers = computed(() => hasPermission("system:user:create"));
 const canUpdateUsers = computed(() => hasPermission("system:user:update"));
+const canDeleteUsers = computed(() => hasPermission("system:user:delete"));
 const roleOptions = computed(() =>
   roles.value.map((role) => ({
     label: `${role.name}（${role.code}）`,
@@ -275,6 +277,12 @@ const tableColumns = computed<SchemaTableColumn<SystemUser>[]>(() => [
         label: t("common.edit"),
         visible: () => canUpdateUsers.value,
         onClick: (item) => openEditDialog(item),
+      },
+      {
+        key: "delete",
+        label: t("common.delete"),
+        visible: (item) => canDeleteUsers.value && item.id !== authStore.currentUser?.id,
+        onClick: (item) => void handleDeleteUser(item),
       },
     ],
   },
@@ -453,6 +461,21 @@ async function refreshShellContext() {
     await accessStore.refresh();
   } catch {
     // 保持 CRUD 主流程稳定，即使壳层上下文刷新偶发失败也不阻塞保存。
+  }
+}
+
+async function handleDeleteUser(item: SystemUser) {
+  if (!confirm(t("system.user.confirm.delete", { name: item.display_name }))) {
+    return;
+  }
+
+  try {
+    await deleteSystemUser(item.id);
+    submitSuccess.value = t("system.user.success.delete", { name: item.display_name });
+    await loadWorkspace();
+    await refreshShellContext();
+  } catch (error) {
+    submitError.value = error instanceof Error ? error.message : t("system.user.deleteError");
   }
 }
 

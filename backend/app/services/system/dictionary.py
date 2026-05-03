@@ -105,6 +105,34 @@ async def update_system_dict_type(
     return SystemDictTypeRead.model_validate({**entity.__dict__, "item_count": item_count})
 
 
+async def delete_system_dict_type(
+    session: AsyncSession,
+    type_id: UUID,
+    *,
+    actor: SystemUser | None = None,
+) -> None:
+    entity = await dictionary_repository.get_dict_type(session, type_id)
+    if entity is None:
+        raise SystemNotFoundError("Dictionary type not found")
+    if entity.is_system:
+        raise SystemConflictError("System dictionary type cannot be deleted")
+
+    type_code = entity.code
+    await dictionary_repository.delete_dict_type(session, entity)
+    await record_audit_log(
+        session,
+        actor=actor,
+        module="system.dictionary",
+        action="delete_type",
+        target_type="dict_type",
+        target_id=str(type_id),
+        target_name=type_code,
+        message=f"Deleted dictionary type '{type_code}'.",
+        detail={},
+    )
+    await session.commit()
+
+
 async def list_system_dict_data(
     session: AsyncSession,
     *,
@@ -202,6 +230,32 @@ async def update_system_dict_data(
     if refreshed is None:
         raise SystemNotFoundError("Dictionary data not found after update")
     return _build_dict_data_read(refreshed)
+
+
+async def delete_system_dict_data(
+    session: AsyncSession,
+    data_id: UUID,
+    *,
+    actor: SystemUser | None = None,
+) -> None:
+    entity = await dictionary_repository.get_dict_data(session, data_id)
+    if entity is None:
+        raise SystemNotFoundError("Dictionary data not found")
+
+    target_name = f"{entity.dict_type.code}:{entity.value}"
+    await dictionary_repository.delete_dict_data(session, entity)
+    await record_audit_log(
+        session,
+        actor=actor,
+        module="system.dictionary",
+        action="delete_data",
+        target_type="dict_data",
+        target_id=str(data_id),
+        target_name=target_name,
+        message=f"Deleted dictionary data '{target_name}'.",
+        detail={},
+    )
+    await session.commit()
 
 
 async def _normalize_default_entry(session: AsyncSession, entity: SystemDictData) -> None:

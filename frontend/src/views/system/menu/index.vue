@@ -91,9 +91,12 @@
                 />
               </td>
               <td class="schema-cell-center">
-                <div v-if="canUpdateMenu" class="table-actions">
-                  <BaseButton variant="ghost" @click="openEditDialog(row)">
+                <div v-if="canUpdateMenu || canDeleteMenu" class="table-actions">
+                  <BaseButton v-if="canUpdateMenu" variant="ghost" @click="openEditDialog(row)">
                     {{ t("common.edit") }}
+                  </BaseButton>
+                  <BaseButton v-if="canDeleteMenu" variant="danger" @click="handleDeleteMenu(row)">
+                    {{ t("common.delete") }}
                   </BaseButton>
                 </div>
                 <span v-else class="table-action-placeholder">-</span>
@@ -133,7 +136,7 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
-import { createSystemMenu, fetchSystemMenus, updateSystemMenu, type SystemMenu } from "@/api/system/management";
+import { createSystemMenu, deleteSystemMenu, fetchSystemMenus, updateSystemMenu, type SystemMenu } from "@/api/system/management";
 import BaseButton from "@/components/common/BaseButton.vue";
 import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
 import BaseStatusPill from "@/components/common/BaseStatusPill.vue";
@@ -232,6 +235,7 @@ const parentOptions = computed(() =>
 );
 const canCreateMenu = computed(() => hasPermission("system:menu:create"));
 const canUpdateMenu = computed(() => hasPermission("system:menu:update"));
+const canDeleteMenu = computed(() => hasPermission("system:menu:delete"));
 
 const menuTree = computed<MenuTreeRow[]>(() => buildMenuTree(menus.value));
 const menuTreeRows = computed<MenuTreeRow[]>(() => flattenMenuTree(menuTree.value, expandedMenuIds.value));
@@ -479,6 +483,21 @@ async function refreshAccessContext() {
     await accessStore.refresh();
   } catch {
     // 避免导航权限刷新失败影响菜单维护主流程。
+  }
+}
+
+async function handleDeleteMenu(item: SystemMenu) {
+  if (!confirm(t("system.menu.confirm.delete", { title: item.title }))) {
+    return;
+  }
+
+  try {
+    await deleteSystemMenu(item.id);
+    submitSuccess.value = t("system.menu.success.delete", { title: item.title });
+    await loadMenus();
+    await refreshAccessContext();
+  } catch (error) {
+    submitError.value = error instanceof Error ? error.message : t("system.menu.deleteError");
   }
 }
 

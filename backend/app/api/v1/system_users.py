@@ -12,6 +12,7 @@ from app.schemas.system.management import (
 )
 from app.services.system.management import (
     create_system_user,
+    delete_system_user,
     list_system_users,
     update_system_user,
 )
@@ -44,3 +45,12 @@ async def update_system_user_endpoint(
     current_user=Depends(require_permission("system:user:update")),
 ) -> SystemUserRead:
     return await update_system_user(session, user_id, payload, actor=current_user)
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_system_user_endpoint(
+    user_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+    current_user=Depends(require_permission("system:user:delete")),
+) -> None:
+    await delete_system_user(session, user_id, actor=current_user)

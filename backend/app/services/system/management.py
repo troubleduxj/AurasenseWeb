@@ -193,6 +193,34 @@ async def get_system_user_read(session: AsyncSession, user_id: UUID) -> SystemUs
     raise SystemNotFoundError("User not found")
 
 
+async def delete_system_user(
+    session: AsyncSession,
+    user_id: UUID,
+    *,
+    actor: SystemUser | None = None,
+) -> None:
+    entity = await management_repository.get_user(session, user_id)
+    if entity is None:
+        raise SystemNotFoundError("User not found")
+    if actor is not None and actor.id == user_id:
+        raise SystemConflictError("Current user cannot be deleted")
+
+    username = entity.username
+    await management_repository.delete_user(session, entity)
+    await record_audit_log(
+        session,
+        actor=actor,
+        module="system.user",
+        action="delete",
+        target_type="system_user",
+        target_id=str(user_id),
+        target_name=username,
+        message=f"Deleted system user '{username}'.",
+        detail={},
+    )
+    await session.commit()
+
+
 async def list_system_roles(session: AsyncSession) -> list[SystemRoleRead]:
     roles = await management_repository.list_roles(session)
     role_menu_links = await management_repository.list_role_menu_links(session)
@@ -278,6 +306,37 @@ async def get_system_role_read(session: AsyncSession, role_id: UUID) -> SystemRo
     raise SystemNotFoundError("Role not found")
 
 
+async def delete_system_role(
+    session: AsyncSession,
+    role_id: UUID,
+    *,
+    actor: SystemUser | None = None,
+) -> None:
+    entity = await management_repository.get_role(session, role_id)
+    if entity is None:
+        raise SystemNotFoundError("Role not found")
+    if entity.is_system:
+        raise SystemConflictError("System role cannot be deleted")
+    linked_user_count = await management_repository.count_users_by_role(session, role_id)
+    if linked_user_count > 0:
+        raise SystemConflictError("Role is assigned to users and cannot be deleted")
+
+    role_code = entity.code
+    await management_repository.delete_role(session, entity)
+    await record_audit_log(
+        session,
+        actor=actor,
+        module="system.role",
+        action="delete",
+        target_type="system_role",
+        target_id=str(role_id),
+        target_name=role_code,
+        message=f"Deleted system role '{role_code}'.",
+        detail={},
+    )
+    await session.commit()
+
+
 async def list_system_menus(session: AsyncSession) -> list[SystemMenuRead]:
     menus = await management_repository.list_menus(session)
     return _build_menu_reads(menus)
@@ -354,6 +413,35 @@ async def get_system_menu_read(session: AsyncSession, menu_id: UUID) -> SystemMe
         if menu.id == menu_id:
             return menu
     raise SystemNotFoundError("Menu not found")
+
+
+async def delete_system_menu(
+    session: AsyncSession,
+    menu_id: UUID,
+    *,
+    actor: SystemUser | None = None,
+) -> None:
+    entity = await management_repository.get_menu(session, menu_id)
+    if entity is None:
+        raise SystemNotFoundError("Menu not found")
+    child_count = await management_repository.count_child_menus(session, menu_id)
+    if child_count > 0:
+        raise SystemConflictError("Menu with child nodes cannot be deleted")
+
+    menu_code = entity.code
+    await management_repository.delete_menu(session, entity)
+    await record_audit_log(
+        session,
+        actor=actor,
+        module="system.menu",
+        action="delete",
+        target_type="system_menu",
+        target_id=str(menu_id),
+        target_name=menu_code,
+        message=f"Deleted system menu '{menu_code}'.",
+        detail={},
+    )
+    await session.commit()
 
 
 async def _resolve_roles(session: AsyncSession, role_ids: list[UUID]) -> list[SystemRole]:

@@ -502,7 +502,12 @@ const enUS = {
       success: {
         create: 'User "{name}" created.',
         update: 'User "{name}" updated.',
+        delete: 'User "{name}" deleted.',
       },
+      confirm: {
+        delete: 'Delete user "{name}"?',
+      },
+      deleteError: "Failed to delete user.",
     },
     dept: {
       title: "Departments",
@@ -584,7 +589,12 @@ const enUS = {
       success: {
         create: 'Department "{name}" created.',
         update: 'Department "{name}" updated.',
+        delete: 'Department "{name}" deleted.',
       },
+      confirm: {
+        delete: 'Delete department "{name}"?',
+      },
+      deleteError: "Failed to delete department.",
     },
     role: {
       title: "Roles",
@@ -665,7 +675,12 @@ const enUS = {
       success: {
         create: 'Role "{name}" created.',
         update: 'Role "{name}" updated.',
+        delete: 'Role "{name}" deleted.',
       },
+      confirm: {
+        delete: 'Delete role "{name}"?',
+      },
+      deleteError: "Failed to delete role.",
     },
     menu: {
       title: "Menus",
@@ -746,7 +761,12 @@ const enUS = {
       success: {
         create: 'Menu "{title}" created.',
         update: 'Menu "{title}" updated.',
+        delete: 'Menu "{title}" deleted.',
       },
+      confirm: {
+        delete: 'Delete menu "{title}"?',
+      },
+      deleteError: "Failed to delete menu.",
     },
     dict: {
       title: "Dictionary",
@@ -866,9 +886,17 @@ const enUS = {
       success: {
         createType: 'Dictionary type "{code}" created.',
         updateType: 'Dictionary type "{code}" updated.',
+        deleteType: 'Dictionary type "{code}" deleted.',
         createData: 'Dictionary entry "{value}" created.',
         updateData: 'Dictionary entry "{value}" updated.',
+        deleteData: 'Dictionary entry "{value}" deleted.',
       },
+      confirm: {
+        deleteType: 'Delete dictionary type "{name}"? Its entries will be deleted as well.',
+        deleteData: 'Delete dictionary entry "{label}"?',
+      },
+      deleteTypeError: "Failed to delete dictionary type.",
+      deleteDataError: "Failed to delete dictionary entry.",
     },
     session: {
       title: "Sessions",

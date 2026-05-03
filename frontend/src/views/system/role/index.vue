@@ -126,6 +126,7 @@ import { useI18n } from "vue-i18n";
 
 import {
   createSystemRole,
+  deleteSystemRole,
   fetchSystemMenus,
   fetchSystemRoles,
   updateSystemRole,
@@ -272,6 +273,7 @@ const enabledCount = computed(() => roles.value.filter((item) => item.enabled).l
 const systemCount = computed(() => roles.value.filter((item) => item.is_system).length);
 const canCreateRoles = computed(() => hasPermission("system:role:create"));
 const canUpdateRoles = computed(() => hasPermission("system:role:update"));
+const canDeleteRoles = computed(() => hasPermission("system:role:delete"));
 
 const filterFields = computed<SchemaFilterField[]>(() => [
   {
@@ -372,6 +374,12 @@ const tableColumns = computed<SchemaTableColumn<SystemRole>[]>(() => [
         label: t("common.edit"),
         visible: () => canUpdateRoles.value,
         onClick: (item) => openEditDialog(item),
+      },
+      {
+        key: "delete",
+        label: t("common.delete"),
+        visible: (item) => canDeleteRoles.value && !item.is_system,
+        onClick: (item) => void handleDeleteRole(item),
       },
     ],
   },
@@ -657,6 +665,21 @@ async function refreshAccessContext() {
     await accessStore.refresh();
   } catch {
     // 避免上下文刷新失败影响角色维护主流程。
+  }
+}
+
+async function handleDeleteRole(item: SystemRole) {
+  if (!confirm(t("system.role.confirm.delete", { name: item.name }))) {
+    return;
+  }
+
+  try {
+    await deleteSystemRole(item.id);
+    submitSuccess.value = t("system.role.success.delete", { name: item.name });
+    await loadWorkspace();
+    await refreshAccessContext();
+  } catch (error) {
+    submitError.value = error instanceof Error ? error.message : t("system.role.deleteError");
   }
 }
 

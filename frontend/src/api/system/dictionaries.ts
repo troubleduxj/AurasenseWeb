@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from "@/api/http";
+import { deleteJson, getJson, postJson, putJson } from "@/api/http";
 
 export interface SystemDictType {
   id: string;
@@ -98,6 +98,10 @@ export function updateSystemDictType(dictTypeId: string, payload: SystemDictType
   return putJson<SystemDictType, SystemDictTypeUpdatePayload>(`/api/v1/system/dicts/types/${dictTypeId}`, payload);
 }
 
+export function deleteSystemDictType(dictTypeId: string): Promise<void> {
+  return deleteJson<void>(`/api/v1/system/dicts/types/${dictTypeId}`);
+}
+
 export function fetchSystemDictData(
   query: {
     dict_type_id?: string;
@@ -120,4 +124,8 @@ export function createSystemDictData(payload: SystemDictDataCreatePayload): Prom
 
 export function updateSystemDictData(dictDataId: string, payload: SystemDictDataUpdatePayload): Promise<SystemDictData> {
   return putJson<SystemDictData, SystemDictDataUpdatePayload>(`/api/v1/system/dicts/data/${dictDataId}`, payload);
+}
+
+export function deleteSystemDictData(dictDataId: string): Promise<void> {
+  return deleteJson<void>(`/api/v1/system/dicts/data/${dictDataId}`);
 }

@@ -47,3 +47,13 @@ async def add_department(session: AsyncSession, entity: SystemDepartment) -> Sys
     session.add(entity)
     await session.flush()
     return entity
+
+
+async def delete_department(session: AsyncSession, entity: SystemDepartment) -> None:
+    await session.delete(entity)
+    await session.flush()
+
+
+async def count_child_departments(session: AsyncSession, department_id: UUID) -> int:
+    statement = select(SystemDepartment).where(SystemDepartment.parent_id == department_id)
+    return len(list((await session.scalars(statement)).all()))

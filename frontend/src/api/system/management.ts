@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from "@/api/http";
+import { deleteJson, getJson, postJson, putJson } from "@/api/http";
 
 export interface SystemRoleOption {
   id: string;
@@ -127,6 +127,10 @@ export function updateSystemUser(userId: string, payload: SystemUserUpdatePayloa
   return putJson<SystemUser, SystemUserUpdatePayload>(`/api/v1/system/users/${userId}`, payload);
 }
 
+export function deleteSystemUser(userId: string): Promise<void> {
+  return deleteJson<void>(`/api/v1/system/users/${userId}`);
+}
+
 export function fetchSystemRoles(): Promise<SystemRole[]> {
   return getJson<SystemRole[]>("/api/v1/system/roles");
 }
@@ -139,6 +143,10 @@ export function updateSystemRole(roleId: string, payload: SystemRoleUpdatePayloa
   return putJson<SystemRole, SystemRoleUpdatePayload>(`/api/v1/system/roles/${roleId}`, payload);
 }
 
+export function deleteSystemRole(roleId: string): Promise<void> {
+  return deleteJson<void>(`/api/v1/system/roles/${roleId}`);
+}
+
 export function fetchSystemMenus(): Promise<SystemMenu[]> {
   return getJson<SystemMenu[]>("/api/v1/system/menus");
 }
@@ -149,4 +157,8 @@ export function createSystemMenu(payload: SystemMenuCreatePayload): Promise<Syst
 
 export function updateSystemMenu(menuId: string, payload: SystemMenuUpdatePayload): Promise<SystemMenu> {
   return putJson<SystemMenu, SystemMenuUpdatePayload>(`/api/v1/system/menus/${menuId}`, payload);
+}
+
+export function deleteSystemMenu(menuId: string): Promise<void> {
+  return deleteJson<void>(`/api/v1/system/menus/${menuId}`);
 }

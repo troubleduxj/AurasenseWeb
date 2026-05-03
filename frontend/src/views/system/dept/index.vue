@@ -95,9 +95,12 @@
                 />
               </td>
               <td class="schema-cell-center">
-                <div v-if="canUpdateDepartment" class="table-actions">
-                  <BaseButton variant="ghost" @click="openEditDialog(row)">
+                <div v-if="canUpdateDepartment || canDeleteDepartment" class="table-actions">
+                  <BaseButton v-if="canUpdateDepartment" variant="ghost" @click="openEditDialog(row)">
                     {{ t("common.edit") }}
+                  </BaseButton>
+                  <BaseButton v-if="canDeleteDepartment" variant="danger" @click="handleDeleteDepartment(row)">
+                    {{ t("common.delete") }}
                   </BaseButton>
                 </div>
                 <span v-else class="table-action-placeholder">-</span>
@@ -139,6 +142,7 @@ import { useI18n } from "vue-i18n";
 
 import {
   createSystemDepartment,
+  deleteSystemDepartment,
   fetchSystemDepartments,
   updateSystemDepartment,
   type SystemDepartment,
@@ -349,6 +353,7 @@ const filterFields = computed<SchemaFilterField[]>(() => [
 ]);
 const canCreateDepartment = computed(() => hasPermission("system:department:create"));
 const canUpdateDepartment = computed(() => hasPermission("system:department:update"));
+const canDeleteDepartment = computed(() => hasPermission("system:department:delete"));
 const departmentTree = computed<DepartmentTreeRow[]>(() => buildDepartmentTree(departments.value));
 const departmentTreeRows = computed<DepartmentTreeRow[]>(() => flattenDepartmentTree(departmentTree.value, expandedDepartmentIds.value));
 
@@ -473,6 +478,20 @@ function resetFilters() {
   filters.keyword = "";
   filters.enabled = "";
   void loadWorkspace();
+}
+
+async function handleDeleteDepartment(item: SystemDepartment) {
+  if (!confirm(t("system.dept.confirm.delete", { name: item.name }))) {
+    return;
+  }
+
+  try {
+    await deleteSystemDepartment(item.id);
+    submitSuccess.value = t("system.dept.success.delete", { name: item.name });
+    await loadWorkspace();
+  } catch (error) {
+    submitError.value = error instanceof Error ? error.message : t("system.dept.deleteError");
+  }
 }
 
 function validateForm(): boolean {

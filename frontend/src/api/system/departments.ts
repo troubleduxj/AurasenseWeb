@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from "@/api/http";
+import { deleteJson, getJson, postJson, putJson } from "@/api/http";
 
 export interface SystemDepartment {
   id: string;
@@ -84,4 +84,8 @@ export function createSystemDepartment(payload: SystemDepartmentCreatePayload): 
 
 export function updateSystemDepartment(departmentId: string, payload: SystemDepartmentUpdatePayload): Promise<SystemDepartment> {
   return putJson<SystemDepartment, SystemDepartmentUpdatePayload>(`/api/v1/system/departments/${departmentId}`, payload);
+}
+
+export function deleteSystemDepartment(departmentId: string): Promise<void> {
+  return deleteJson<void>(`/api/v1/system/departments/${departmentId}`);
 }
