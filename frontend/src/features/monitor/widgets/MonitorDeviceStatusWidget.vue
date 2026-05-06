@@ -1,36 +1,36 @@
 <template>
   <WorkbenchWidgetShell
-    title="设备在线概览"
-    description="结合在线率、状态分布和活跃趋势，快速判断当前设备运行健康度。"
-    link-label="查看实时监测"
+    :title="t('dashboard.widgets.deviceStatus.title')"
+    :description="t('dashboard.widgets.deviceStatus.description')"
+    :link-label="t('dashboard.widgets.deviceStatus.linkLabel')"
     link-to="/monitor/realtime"
-    :status-message="loading ? '正在加载设备状态...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.deviceStatus.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="device-status-layout" :class="{ 'device-status-layout-empty': isEmptyState }">
       <section class="device-status-main">
         <div class="summary-strip">
           <article class="summary-card summary-card-accent">
-            <label>在线设备</label>
+            <label>{{ t("dashboard.widgets.deviceStatus.cards.online.label") }}</label>
             <strong>{{ onlineCount }}</strong>
-            <p>当前状态为在线的设备数量。</p>
+            <p>{{ t("dashboard.widgets.deviceStatus.cards.online.note") }}</p>
           </article>
           <article class="summary-card">
-            <label>离线 / 维护</label>
+            <label>{{ t("dashboard.widgets.deviceStatus.cards.offlineMaintenance.label") }}</label>
             <strong>{{ offlineAndMaintenanceCount }}</strong>
-            <p>包含离线与维护状态设备。</p>
+            <p>{{ t("dashboard.widgets.deviceStatus.cards.offlineMaintenance.note") }}</p>
           </article>
           <article class="summary-card base-card-warning">
-            <label>预警 / 告警</label>
+            <label>{{ t("dashboard.widgets.deviceStatus.cards.risky.label") }}</label>
             <strong>{{ riskyCount }}</strong>
-            <p>存在潜在风险或异常的设备数。</p>
+            <p>{{ t("dashboard.widgets.deviceStatus.cards.risky.note") }}</p>
           </article>
         </div>
 
         <div class="distribution-panel">
           <div class="distribution-panel__head">
-            <strong>设备状态分布</strong>
-            <span>在线率 {{ onlineRate.toFixed(0) }}%</span>
+            <strong>{{ t("dashboard.widgets.deviceStatus.distribution.title") }}</strong>
+            <span>{{ t("dashboard.widgets.deviceStatus.distribution.rate", { rate: onlineRate.toFixed(0) }) }}</span>
           </div>
           <template v-if="hasDistributionData">
             <div class="distribution-track">
@@ -52,9 +52,9 @@
             <BaseEmptyState
               compact
               tone="muted"
-              title="暂无状态分布"
-              message="当前没有纳入统计的设备状态。"
-              description="设备接入并开始上报状态后，这里会展示在线、预警、告警、离线和维护分布。"
+              :title="t('dashboard.widgets.deviceStatus.distribution.empty.title')"
+              :message="t('dashboard.widgets.deviceStatus.distribution.empty.message')"
+              :description="t('dashboard.widgets.deviceStatus.distribution.empty.description')"
             />
           </div>
         </div>
@@ -62,20 +62,20 @@
 
       <aside class="trend-panel">
         <div class="trend-panel__head">
-          <strong>近 7 天在线活跃</strong>
-          <span>总设备 {{ totalCount }}</span>
+          <strong>{{ t("dashboard.widgets.deviceStatus.activity.title") }}</strong>
+          <span>{{ t("dashboard.widgets.deviceStatus.activity.total", { count: totalCount }) }}</span>
         </div>
         <template v-if="hasActivityTrend">
           <v-chart class="trend-panel__chart" :option="trendOption" autoresize />
-          <p class="trend-panel__hint">基于设备最近在线时间聚合，用于辅助观察活跃波动。</p>
+          <p class="trend-panel__hint">{{ t("dashboard.widgets.deviceStatus.activity.hint") }}</p>
         </template>
         <div v-else class="device-status-empty-block">
           <BaseEmptyState
             compact
             tone="muted"
-            title="暂无活跃趋势"
-            message="最近 7 天还没有可展示的在线活跃记录。"
-            description="设备产生连续在线数据后，这里会自动生成活跃趋势曲线。"
+            :title="t('dashboard.widgets.deviceStatus.activity.empty.title')"
+            :message="t('dashboard.widgets.deviceStatus.activity.empty.message')"
+            :description="t('dashboard.widgets.deviceStatus.activity.empty.description')"
           />
         </div>
       </aside>
@@ -90,6 +90,7 @@ import { LineChart } from "echarts/charts";
 import { GridComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
+import { useI18n } from "vue-i18n";
 
 import { fetchWorkbenchOverview, type WorkbenchOverviewMetricPoint } from "@/api/system/workbench";
 import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
@@ -99,6 +100,7 @@ import { useMonitorChartTokens } from "./monitorChartTokens";
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent]);
 
+const { t } = useI18n();
 const chartTokens = useMonitorChartTokens();
 
 const loading = ref(true);
@@ -128,11 +130,11 @@ const hasActivityTrend = computed(() => totalCount.value > 0 && activityTrend.va
 const isEmptyState = computed(() => !hasDistributionData.value && !hasActivityTrend.value);
 
 const statusLegend = computed(() => [
-  { key: "online", label: "在线", count: onlineCount.value },
-  { key: "warning", label: "预警", count: warningCount.value },
-  { key: "alarm", label: "告警", count: alarmCount.value },
-  { key: "offline", label: "离线", count: offlineCount.value },
-  { key: "maintenance", label: "维护", count: maintenanceCount.value },
+  { key: "online", label: t("dashboard.widgets.deviceStatus.legend.online"), count: onlineCount.value },
+  { key: "warning", label: t("dashboard.widgets.deviceStatus.legend.warning"), count: warningCount.value },
+  { key: "alarm", label: t("dashboard.widgets.deviceStatus.legend.alarm"), count: alarmCount.value },
+  { key: "offline", label: t("dashboard.widgets.deviceStatus.legend.offline"), count: offlineCount.value },
+  { key: "maintenance", label: t("dashboard.widgets.deviceStatus.legend.maintenance"), count: maintenanceCount.value },
 ]);
 
 const trendOption = computed(() => ({
@@ -201,7 +203,7 @@ async function loadWidget() {
     alarmCount.value = Number(overview.monitor?.alarm_count ?? 0);
     activityTrend.value = overview.monitor?.device_activity_trend ?? [];
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载设备状态失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.deviceStatus.loadError");
   } finally {
     loading.value = false;
   }

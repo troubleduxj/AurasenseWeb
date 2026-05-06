@@ -7,7 +7,7 @@
 
 import type { ThemePreset, ThemeTokens, ThemeVariant } from "./types";
 import { generatePalette, paletteToCssVars } from "./tokens/colors";
-import { defaultSpacingTokens, compactSpacingTokens, comfortableSpacingTokens, spacingTokensToCssVars } from "./tokens/spacing";
+import { defaultSpacingTokens, spacingTokensToCssVars } from "./tokens/spacing";
 import { defaultComponentTokens, componentTokensToCssVars } from "./tokens/components";
 import { generateSemanticTokens } from "./tokens/semantic";
 
@@ -135,7 +135,7 @@ function applySemanticMirrorOverrides(tokens: ThemeTokens, overrides?: Partial<T
  * 5. 主题变体专属覆盖层 (variant.overrides)
  * 7. Legacy + Shadcn 别名 (applyAliases)
  */
-export function generateTokens(preset: ThemePreset, isDark: boolean, density: string = "default"): ThemeTokens {
+export function generateTokens(preset: ThemePreset, isDark: boolean): ThemeTokens {
   const variant = isDark ? preset.dark : preset.light;
   const palette = generatePalette({
     baseHue: variant.baseHue,
@@ -145,13 +145,7 @@ export function generateTokens(preset: ThemePreset, isDark: boolean, density: st
 
   const colorVars = paletteToCssVars(palette);
   const semanticVars = generateSemanticTokens(palette, isDark);
-
-  const densityMap: Record<string, typeof defaultSpacingTokens> = {
-    compact: compactSpacingTokens,
-    default: defaultSpacingTokens,
-    comfortable: comfortableSpacingTokens,
-  };
-  const spacingVars = spacingTokensToCssVars(densityMap[density] ?? defaultSpacingTokens);
+  const spacingVars = spacingTokensToCssVars(defaultSpacingTokens);
   const componentVars = componentTokensToCssVars(defaultComponentTokens);
 
   // 合并优先级：自动语义 < 变体覆盖
@@ -187,8 +181,8 @@ function formatCssRule(tokens: ThemeTokens, selector: string): string {
  *
  * 机制：创建/更新 `<style id="theme-runtime-vars">` 标签。
  */
-export function applyTheme(preset: ThemePreset, isDark: boolean, density?: string, target?: HTMLElement): void {
-  const tokens = generateTokens(preset, isDark, density);
+export function applyTheme(preset: ThemePreset, isDark: boolean, target?: HTMLElement): void {
+  const tokens = generateTokens(preset, isDark);
   const selector = target
     ? `:where(${target.tagName.toLowerCase()})`
     : `:root[data-theme="${preset.name}"]`;
@@ -220,8 +214,8 @@ export function applyTheme(preset: ThemePreset, isDark: boolean, density?: strin
  *
  * 用于配置面板中「实时预览」功能。
  */
-export function generatePreviewCss(preset: ThemePreset, isDark: boolean, density?: string, selector = `:root[data-theme="${preset.name}"]`): string {
-  const tokens = generateTokens(preset, isDark, density);
+export function generatePreviewCss(preset: ThemePreset, isDark: boolean, selector = `:root[data-theme="${preset.name}"]`): string {
+  const tokens = generateTokens(preset, isDark);
   return formatCssRule(tokens, selector);
 }
 
@@ -230,9 +224,10 @@ export function generatePreviewCss(preset: ThemePreset, isDark: boolean, density
  *
  * 调用 `removePreview()` 清除。
  */
-export function applyPreview(preset: ThemePreset, isDark: boolean, density?: string, target?: HTMLElement): void {
-  const tokens = generateTokens(preset, isDark, density);
+export function applyPreview(preset: ThemePreset, isDark: boolean, target?: HTMLElement): void {
+  const tokens = generateTokens(preset, isDark);
   const scope = target ?? document.documentElement;
+  const rootScope = scope === document.documentElement;
 
   // 先保存原始值
   const original = new Map<string, string>();
@@ -241,10 +236,17 @@ export function applyPreview(preset: ThemePreset, isDark: boolean, density?: str
     if (val) original.set(key, val);
   }
   (scope as any).__themePreviewOriginal = original;
+  if (rootScope) {
+    (scope as any).__themePreviewOriginalTheme = document.documentElement.dataset.theme ?? "";
+  }
 
   // 写入预览值
   for (const [key, value] of Object.entries(tokens)) {
     scope.style.setProperty(key, value);
+  }
+
+  if (rootScope) {
+    document.documentElement.dataset.theme = preset.name;
   }
 }
 
@@ -257,6 +259,7 @@ export function applyPreview(preset: ThemePreset, isDark: boolean, density?: str
 export function removePreview(target?: HTMLElement): void {
   const scope = target ?? document.documentElement;
   const original: Map<string, string> | undefined = (scope as any).__themePreviewOriginal;
+  const rootScope = scope === document.documentElement;
 
   if (!original) return;
 
@@ -278,6 +281,16 @@ export function removePreview(target?: HTMLElement): void {
     if (!original.has(key)) {
       scope.style.removeProperty(key);
     }
+  }
+
+  if (rootScope) {
+    const originalTheme = (scope as any).__themePreviewOriginalTheme;
+    if (typeof originalTheme === "string" && originalTheme) {
+      document.documentElement.dataset.theme = originalTheme;
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    delete (scope as any).__themePreviewOriginalTheme;
   }
 
   delete (scope as any).__themePreviewOriginal;

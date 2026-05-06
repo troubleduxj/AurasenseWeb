@@ -15,11 +15,19 @@
     </MonitorPageHeader>
 
     <div v-if="showSummaryCards" class="summary-strip">
-      <MonitorStatCard :label="t('system.dict.stats.typeCount')" :value="dictTypes.length" :note="t('system.dict.stats.typeCountNote')" tone="accent" />
-      <MonitorStatCard :label="t('system.dict.stats.enabledTypeCount')" :value="enabledTypeCount" :note="t('system.dict.stats.enabledTypeCountNote')" />
-      <MonitorStatCard :label="t('system.dict.stats.dataCount')" :value="dictData.length" :note="t('system.dict.stats.dataCountNote')" tone="warning" />
+      <MonitorStatCard
+        v-for="item in summaryItems"
+        :key="item.key"
+        :label="item.label"
+        :value="item.value"
+        :note="item.note"
+        :tone="item.tone"
+      />
     </div>
 
+    <div v-if="resourceRegistryError" class="state-banner state-banner-warning">
+      {{ resourceRegistryError }}
+    </div>
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
     <SchemaFilterBar
@@ -32,86 +40,91 @@
       @reset="resetTypeFilters"
     />
 
-    <div class="detail-stack">
-      <section class="page-card">
-        <MonitorSectionHeader
-          :title="t('system.dict.list.typeTitle')"
-          :description="t('system.dict.list.typeDescription')"
-          :meta="t('system.dept.list.recordCount', { count: dictTypes.length })"
-        />
+    <MasterDetailResourceSection
+      :master-title="t('system.dict.list.typeTitle')"
+      :master-description="t('system.dict.list.typeDescription')"
+      :master-meta="t('system.dept.list.recordCount', { count: dictTypes.length })"
+      :master-columns="typeTableColumns"
+      :master-error-message="typeErrorMessage"
+      :master-loading="loadingTypes"
+      :master-loading-text="t('system.dict.loadingTypes')"
+      :master-empty-text="t('system.dict.emptyTypes')"
+      :master-row-key="(item) => item.id"
+      :master-row-class-name="resolveTypeRowClass"
+      :master-rows="dictTypes"
+      :on-master-row-click="(item) => selectType(item.id)"
+      master-paginated
+      :master-page="typePage"
+      :master-page-size="typePageSize"
+      :master-page-size-options="[10, 20, 50]"
+      :detail-open="dataDetailOpen"
+      :detail-eyebrow="t('system.dict.eyebrowData')"
+      :detail-title="dataDetailTitle"
+      :detail-description="dataDetailDescription"
+      detail-width="wide"
+      :detail-rows="selectedType ? dictData : []"
+      :detail-columns="dataTableColumns"
+      :detail-error-message="dataErrorMessage"
+      :detail-loading="loadingData"
+      :detail-loading-text="t('system.dict.loadingData')"
+      :detail-empty-text="t('system.dict.emptyData')"
+      :detail-row-key="(item) => item.id"
+      detail-paginated
+      :detail-page="dataPage"
+      :detail-page-size="dataPageSize"
+      :detail-page-size-options="[10, 20, 50]"
+      @update:master-page="typePage = $event"
+      @update:master-page-size="handleTypePageSizeChange"
+      @update:detail-page="dataPage = $event"
+      @update:detail-page-size="handleDataPageSizeChange"
+      @close-detail="closeDataDetailModal"
+    >
+      <template #detail>
+        <div class="dict-detail-modal">
+          <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
-        <SchemaDataTable
-          :columns="typeTableColumns"
-          :error-message="typeErrorMessage"
-          :loading="loadingTypes"
-          :loading-text="t('system.dict.loadingTypes')"
-          :empty-text="t('system.dict.emptyTypes')"
-          :row-key="(item) => item.id"
-          :row-class-name="resolveTypeRowClass"
-          :rows="dictTypes"
-          :on-row-click="(item) => selectType(item.id)"
-        />
-      </section>
+          <div class="dict-section-toolbar">
+            <div class="dict-section-toolbar-copy">
+              <strong>{{ selectedType?.name ?? t('system.dict.placeholder.noTypeSelected') }}</strong>
+              <span>{{ selectedTypeMeta }}</span>
+            </div>
 
-      <section class="page-card">
-        <MonitorSectionHeader
-          :title="t('system.dict.list.dataTitle')"
-          :description="selectedType ? t('system.dict.list.dataDescription') : t('system.dict.placeholder.selectTypeFirst')"
-          :meta="selectedType ? t('system.dept.list.recordCount', { count: dictData.length }) : t('system.dict.placeholder.noTypeSelected')"
-        />
-
-        <div class="dict-section-toolbar">
-          <div class="dict-section-toolbar-copy">
-            <strong>{{ selectedType?.name ?? t('system.dict.placeholder.noTypeSelected') }}</strong>
-            <span>
-              {{
-                selectedType
-                  ? `${selectedType.code} / ${selectedType.category}`
-                  : t('system.dict.placeholder.selectTypeHint')
-              }}
-            </span>
+            <button
+              v-if="canCreateDictData"
+              class="primary-button"
+              type="button"
+              :disabled="!selectedType"
+              @click="openCreateDataDialog"
+            >
+              {{ t('system.dict.createData') }}
+            </button>
           </div>
 
-          <button
-            v-if="canCreateDictData"
-            class="primary-button"
-            type="button"
-            :disabled="!selectedType"
-            @click="openCreateDataDialog"
-          >
-            {{ t('system.dict.createData') }}
-          </button>
+          <SchemaFilterBar
+            :fields="dataFilterFields"
+            :loading="loadingData"
+            :model-value="dataFilters"
+            @update:model-value="applyDataFilterState"
+            @submit="loadData"
+            @reset="resetDataFilters"
+          />
+
+          <div v-if="!selectedType" class="state-banner">{{ t('system.dict.placeholder.selectTypeFirst') }}</div>
         </div>
+      </template>
 
-        <SchemaFilterBar
-          :fields="dataFilterFields"
-          :loading="loadingData"
-          :model-value="dataFilters"
-          @update:model-value="applyDataFilterState"
-          @submit="loadData"
-          @reset="resetDataFilters"
-        />
+      <template #detail-cell-color="{ row }">
+        <span class="dict-color-chip" :style="{ '--chip-color': row.color || '#607286' }">
+          {{ row.color || t('system.dict.placeholder.noColor') }}
+        </span>
+      </template>
 
-        <div v-if="!selectedType" class="state-banner">{{ t('system.dict.placeholder.selectTypeFirst') }}</div>
-
-        <SchemaDataTable
-          v-else
-          :columns="dataTableColumns"
-          :error-message="dataErrorMessage"
-          :loading="loadingData"
-          :loading-text="t('system.dict.loadingData')"
-          :empty-text="t('system.dict.emptyData')"
-          :row-key="(item) => item.id"
-          :rows="dictData"
-        >
-          <template #cell-color="{ row }">
-            <span class="dict-color-chip" :style="{ '--chip-color': row.color || '#607286' }">
-              {{ row.color || t('system.dict.placeholder.noColor') }}
-            </span>
-          </template>
-        </SchemaDataTable>
-      </section>
-    </div>
+      <template #detailFooter>
+        <div class="dict-detail-footer">
+          <button class="ghost-button" type="button" @click="closeDataDetailModal">{{ t('common.close') }}</button>
+        </div>
+      </template>
+    </MasterDetailResourceSection>
 
     <SchemaCrudModal
       :open="typeModalOpen"
@@ -192,14 +205,20 @@ import {
   type SystemDictType,
 } from "@/api/system/dictionaries";
 import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
-import SchemaDataTable from "@/components/common/SchemaDataTable.vue";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
 import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFilterField } from "@/components/common/filterSchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
+import {
+  buildResourceFilterFields,
+  buildResourceSummaryItems,
+} from "@/features/admin/resourceAdapters";
+import MasterDetailResourceSection from "@/features/admin/MasterDetailResourceSection.vue";
+import type { AdminResourceMeta } from "@/features/admin/resourceTypes";
+import { useAdminResourceMetadata } from "@/features/admin/useAdminResourceMetadata";
+import { useMasterDetailResourceState } from "@/features/admin/useMasterDetailResourceState";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
-import MonitorSectionHeader from "@/features/monitor/components/MonitorSectionHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { hasPermission } from "@/features/system/access";
 import { toNumberInput, toOptionalString } from "@/utils/monitorForms";
@@ -245,7 +264,27 @@ const submitSuccess = ref("");
 const dictTypes = ref<SystemDictType[]>([]);
 const dictData = ref<SystemDictData[]>([]);
 const showSummaryCards = useSummaryCardVisibility("system.dict");
-const selectedTypeId = ref("");
+const dictTypeResource = ref<AdminResourceMeta | null>(null);
+const dictDataResource = ref<AdminResourceMeta | null>(null);
+const {
+  errorMessage: resourceRegistryError,
+  loadResources: loadAdminResources,
+} = useAdminResourceMetadata();
+const {
+  selectedMasterId: selectedTypeId,
+  selectedMaster: selectedType,
+  detailOpen: dataDetailOpen,
+  selectMaster: selectDictType,
+  ensureSelectedMaster: ensureSelectedDictType,
+  openDetail: openDictDataDetail,
+  closeDetail: closeDictDataDetail,
+} = useMasterDetailResourceState({
+  masters: dictTypes,
+});
+const typePage = ref(1);
+const typePageSize = ref(10);
+const dataPage = ref(1);
+const dataPageSize = ref(10);
 
 const typeModalOpen = ref(false);
 const dataModalOpen = ref(false);
@@ -271,50 +310,63 @@ const dataFilters = reactive<DataFilterState>({
 const typeForm = reactive<TypeFormState>(createEmptyTypeForm());
 const dataForm = reactive<DataFormState>(createEmptyDataForm());
 
-const enabledTypeCount = computed(() => dictTypes.value.filter((item) => item.enabled).length);
-const selectedType = computed(() => dictTypes.value.find((item) => item.id === selectedTypeId.value) ?? null);
+const selectedTypeMeta = computed(() =>
+  selectedType.value
+    ? `${selectedType.value.code} / ${selectedType.value.category} / ${t("system.dict.list.itemCountMeta", { count: dictData.value.length })}`
+    : t("system.dict.placeholder.selectTypeHint"),
+);
+const dataDetailTitle = computed(() =>
+  selectedType.value
+    ? t("system.dict.list.dataDetailTitle", { name: selectedType.value.name })
+    : t("system.dict.list.dataTitle"),
+);
+const dataDetailDescription = computed(() =>
+  selectedType.value
+    ? t("system.dict.list.dataDetailDescription", { code: selectedType.value.code, category: selectedType.value.category })
+    : t("system.dict.placeholder.selectTypeFirst"),
+);
 const canCreateDictType = computed(() => hasPermission("system:dictionary:type:create"));
 const canUpdateDictType = computed(() => hasPermission("system:dictionary:type:update"));
 const canDeleteDictType = computed(() => hasPermission("system:dictionary:type:delete"));
 const canCreateDictData = computed(() => hasPermission("system:dictionary:data:create"));
 const canUpdateDictData = computed(() => hasPermission("system:dictionary:data:update"));
 const canDeleteDictData = computed(() => hasPermission("system:dictionary:data:delete"));
-
-const typeFilterFields = computed<SchemaFilterField[]>(() => [
-  {
-    key: "keyword",
-    label: t("system.dict.field.keyword"),
-    placeholder: t("system.dict.placeholder.typeKeyword"),
-  },
-  {
-    key: "enabled",
-    label: t("system.dict.field.status"),
-    type: "select",
-    options: [
-      { label: t("system.dict.status.all"), value: "" },
-      { label: t("common.enabled"), value: "true" },
-      { label: t("common.disabled"), value: "false" },
-    ],
-  },
+const summaryItems = computed(() => [
+  ...buildResourceSummaryItems(dictTypes.value, dictTypes.value.length, [
+    {
+      kind: "total",
+      label: t("system.dict.stats.typeCount"),
+      note: t("system.dict.stats.typeCountNote"),
+      tone: "accent",
+    },
+    {
+      kind: "truthy-count",
+      field: "enabled",
+      label: t("system.dict.stats.enabledTypeCount"),
+      note: t("system.dict.stats.enabledTypeCountNote"),
+    },
+  ]),
+  ...buildResourceSummaryItems(dictData.value, dictData.value.length, [
+    {
+      kind: "total",
+      label: t("system.dict.stats.dataCount"),
+      note: t("system.dict.stats.dataCountNote"),
+      tone: "warning",
+    },
+  ]),
 ]);
 
-const dataFilterFields = computed<SchemaFilterField[]>(() => [
-  {
-    key: "keyword",
-    label: t("system.dict.field.keyword"),
-    placeholder: t("system.dict.placeholder.dataKeyword"),
-  },
-  {
-    key: "enabled",
-    label: t("system.dict.field.status"),
-    type: "select",
-    options: [
-      { label: t("system.dict.status.all"), value: "" },
-      { label: t("common.enabled"), value: "true" },
-      { label: t("common.disabled"), value: "false" },
-    ],
-  },
-]);
+const typeFilterFields = computed<SchemaFilterField[]>(() =>
+  dictTypeResource.value
+    ? buildDictionaryFilterFieldsFromResource(dictTypeResource.value, "type")
+    : buildFallbackDictionaryFilterFields("type"),
+);
+
+const dataFilterFields = computed<SchemaFilterField[]>(() =>
+  dictDataResource.value
+    ? buildDictionaryFilterFieldsFromResource(dictDataResource.value, "data")
+    : buildFallbackDictionaryFilterFields("data"),
+);
 
 const typeTableColumns = computed<SchemaTableColumn<SystemDictType>[]>(() => [
   {
@@ -323,7 +375,7 @@ const typeTableColumns = computed<SchemaTableColumn<SystemDictType>[]>(() => [
     kind: "meta",
     value: (item) => item.name,
     meta: (item) => item.code,
-    width: "24%",
+    width: "22%",
   },
   {
     key: "category",
@@ -335,7 +387,7 @@ const typeTableColumns = computed<SchemaTableColumn<SystemDictType>[]>(() => [
     label: t("system.dict.field.itemCount"),
     value: (item) => item.item_count,
     align: "center",
-    width: "90px",
+    width: "96px",
   },
   {
     key: "enabled",
@@ -344,7 +396,7 @@ const typeTableColumns = computed<SchemaTableColumn<SystemDictType>[]>(() => [
     value: (item) => (item.enabled ? t("common.enabled") : t("common.disabled")),
     tone: (item) => (item.enabled ? "online" : "offline"),
     align: "center",
-    width: "110px",
+    width: "104px",
   },
   {
     key: "scope",
@@ -352,14 +404,20 @@ const typeTableColumns = computed<SchemaTableColumn<SystemDictType>[]>(() => [
     kind: "tag",
     value: (item) => (item.is_system ? t("system.dict.scope.system") : t("system.dict.scope.custom")),
     align: "center",
-    width: "110px",
+    width: "108px",
   },
   {
     key: "actions",
     label: t("common.action"),
     kind: "actions",
-    width: "120px",
+    width: "260px",
     actions: [
+      {
+        key: "entries",
+        label: t("system.dict.action.viewData"),
+        visible: () => true,
+        onClick: (item) => void openDataDetailModal(item),
+      },
       {
         key: "edit",
         label: t("common.edit"),
@@ -383,7 +441,7 @@ const dataTableColumns = computed<SchemaTableColumn<SystemDictData>[]>(() => [
     kind: "meta",
     value: (item) => item.label,
     meta: (item) => item.description || t("common.noDescription"),
-    width: "24%",
+    width: "22%",
   },
   {
     key: "value",
@@ -395,14 +453,14 @@ const dataTableColumns = computed<SchemaTableColumn<SystemDictData>[]>(() => [
     key: "color",
     label: t("system.dict.field.color"),
     value: (item) => item.color || t("system.dict.placeholder.noColor"),
-    width: "120px",
+    width: "132px",
   },
   {
     key: "sort",
     label: t("system.dict.field.sort"),
     value: (item) => item.sort,
     align: "right",
-    width: "90px",
+    width: "88px",
   },
   {
     key: "enabled",
@@ -411,7 +469,7 @@ const dataTableColumns = computed<SchemaTableColumn<SystemDictData>[]>(() => [
     value: (item) => (item.enabled ? t("common.enabled") : t("common.disabled")),
     tone: (item) => (item.enabled ? "online" : "offline"),
     align: "center",
-    width: "110px",
+    width: "104px",
   },
   {
     key: "default",
@@ -419,13 +477,13 @@ const dataTableColumns = computed<SchemaTableColumn<SystemDictData>[]>(() => [
     kind: "tag",
     value: (item) => (item.is_default ? t("system.dict.defaultValue.default") : t("system.dict.defaultValue.optional")),
     align: "center",
-    width: "110px",
+    width: "108px",
   },
   {
     key: "actions",
     label: t("common.action"),
     kind: "actions",
-    width: "120px",
+    width: "180px",
     actions: [
       {
         key: "edit",
@@ -613,6 +671,64 @@ function createEmptyDataForm(): DataFormState {
   };
 }
 
+function buildFallbackDictionaryFilterFields(scope: "type" | "data"): SchemaFilterField[] {
+  return [
+    {
+      key: "keyword",
+      label: t("system.dict.field.keyword"),
+      placeholder:
+        scope === "type"
+          ? t("system.dict.placeholder.typeKeyword")
+          : t("system.dict.placeholder.dataKeyword"),
+    },
+    {
+      key: "enabled",
+      label: t("system.dict.field.status"),
+      type: "select",
+      options: [
+        { label: t("system.dict.status.all"), value: "" },
+        { label: t("common.enabled"), value: "true" },
+        { label: t("common.disabled"), value: "false" },
+      ],
+    },
+  ];
+}
+
+function buildDictionaryFilterFieldsFromResource(
+  resource: AdminResourceMeta,
+  scope: "type" | "data",
+): SchemaFilterField[] {
+  return buildResourceFilterFields(resource)
+    .filter((field) => field.key !== "dict_type_id")
+    .map((field) => {
+      if (field.key === "q") {
+        return {
+          ...field,
+          key: "keyword",
+          label: t("system.dict.field.keyword"),
+          placeholder:
+            scope === "type"
+              ? t("system.dict.placeholder.typeKeyword")
+              : t("system.dict.placeholder.dataKeyword"),
+        };
+      }
+
+      if (field.key === "enabled") {
+        return {
+          ...field,
+          label: t("system.dict.field.status"),
+          options: [
+            { label: t("system.dict.status.all"), value: "" },
+            { label: t("common.enabled"), value: "true" },
+            { label: t("common.disabled"), value: "false" },
+          ],
+        };
+      }
+
+      return field;
+    });
+}
+
 function applyTypeForm(next: TypeFormState) {
   Object.assign(typeForm, next);
 }
@@ -624,11 +740,13 @@ function applyDataForm(next: DataFormState) {
 function applyTypeFilterState(next: Record<string, string>) {
   typeFilters.keyword = next.keyword ?? "";
   typeFilters.enabled = next.enabled ?? "";
+  typePage.value = 1;
 }
 
 function applyDataFilterState(next: Record<string, string>) {
   dataFilters.keyword = next.keyword ?? "";
   dataFilters.enabled = next.enabled ?? "";
+  dataPage.value = 1;
 }
 
 function updateTypeFormModel(next: Record<string, unknown>) {
@@ -748,17 +866,29 @@ function openEditDataDialog(item: SystemDictData) {
 function resetTypeFilters() {
   typeFilters.keyword = "";
   typeFilters.enabled = "";
+  typePage.value = 1;
   void loadTypes();
 }
 
 function resetDataFilters() {
   dataFilters.keyword = "";
   dataFilters.enabled = "";
+  dataPage.value = 1;
   void loadData();
 }
 
 function resolveTypeRowClass(item: SystemDictType): string {
   return item.id === selectedTypeId.value ? "dict-selectable-row dict-selectable-row-active" : "dict-selectable-row";
+}
+
+function handleTypePageSizeChange(value: number) {
+  typePageSize.value = value;
+  typePage.value = 1;
+}
+
+function handleDataPageSizeChange(value: number) {
+  dataPageSize.value = value;
+  dataPage.value = 1;
 }
 
 function validateTypeForm(): boolean {
@@ -815,15 +945,12 @@ async function loadTypes() {
     dictTypes.value = nextTypes;
 
     if (nextTypes.length === 0) {
-      selectedTypeId.value = "";
       dictData.value = [];
+      ensureSelectedDictType(nextTypes);
       return;
     }
 
-    const currentStillExists = nextTypes.some((item) => item.id === selectedTypeId.value);
-    if (!currentStillExists) {
-      selectedTypeId.value = nextTypes[0].id;
-    }
+    ensureSelectedDictType(nextTypes);
   } catch (error) {
     typeErrorMessage.value = error instanceof Error ? error.message : t("system.dict.loadError");
   } finally {
@@ -858,19 +985,45 @@ async function loadData() {
 
 async function loadWorkspace() {
   await loadTypes();
-  await loadData();
+  if (dataDetailOpen.value) {
+    await loadData();
+  }
+}
+
+async function loadDictionaryResources() {
+  await loadAdminResources(
+    [
+      { model: "SystemDictType", target: dictTypeResource },
+      { model: "SystemDictData", target: dictDataResource },
+    ],
+    {
+      missing: "字典资源元数据未完整注册，页面已切换为兼容模式。",
+      loadError: "字典资源元数据加载失败，页面已切换为兼容模式。",
+    },
+  );
 }
 
 function selectType(dictTypeId: string) {
-  if (selectedTypeId.value === dictTypeId) {
+  if (!selectDictType(dictTypeId)) {
     return;
   }
 
-  selectedTypeId.value = dictTypeId;
+  dataPage.value = 1;
   if (dataModalOpen.value) {
     syncDataFormContext();
   }
-  void loadData();
+  if (dataDetailOpen.value) {
+    void loadData();
+  }
+}
+
+async function openDataDetailModal(item: SystemDictType) {
+  openDictDataDetail(item);
+  await loadData();
+}
+
+function closeDataDetailModal() {
+  closeDictDataDetail();
 }
 
 async function handleDeleteType(item: SystemDictType) {
@@ -881,7 +1034,9 @@ async function handleDeleteType(item: SystemDictType) {
   try {
     await deleteSystemDictType(item.id);
     await loadTypes();
-    await loadData();
+    if (dataDetailOpen.value) {
+      await loadData();
+    }
     submitSuccess.value = t("system.dict.success.deleteType", { code: item.code });
   } catch (error) {
     typeSubmitError.value = error instanceof Error ? error.message : t("system.dict.deleteTypeError");
@@ -939,7 +1094,9 @@ async function submitType() {
       selectedTypeId.value = created.id;
       closeTypeModal();
       submitSuccess.value = t("system.dict.success.createType", { code: created.code });
-      await loadData();
+      if (dataDetailOpen.value) {
+        await loadData();
+      }
     }
   } catch (error) {
     typeSubmitError.value = error instanceof Error ? error.message : t("system.dict.saveTypeError");
@@ -997,7 +1154,7 @@ async function submitData() {
 }
 
 onMounted(() => {
-  void loadWorkspace();
+  void Promise.all([loadDictionaryResources(), loadTypes()]);
 });
 </script>
 

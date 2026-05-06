@@ -9,8 +9,16 @@
   font-family: var(--font-ui, "Bahnschrift", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
   color: var(--color-text-primary, #142535);
   background:
-    radial-gradient(circle at top right, rgba(110, 169, 228, 0.16), transparent 28%),
-    linear-gradient(180deg, #eef4f8 0%, var(--color-bg-page, #e6edf5) 100%);
+    radial-gradient(
+      circle at top right,
+      color-mix(in srgb, var(--color-action-primary-soft, rgba(61, 122, 190, 0.14)) 88%, white) 0%,
+      transparent 28%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-bg-page-muted, #f3f6fa) 78%, white) 0%,
+      var(--color-bg-page, #e6edf5) 100%
+    );
   line-height: 1.5;
   font-weight: 400;
 }

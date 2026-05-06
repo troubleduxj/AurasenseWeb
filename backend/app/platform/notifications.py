@@ -19,9 +19,13 @@ Usage::
 from __future__ import annotations
 
 import asyncio
+import smtplib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from email.message import EmailMessage
 from typing import Any
+
+import httpx
 
 
 @dataclass
@@ -63,11 +67,37 @@ class InAppChannel(NotificationChannel):
 
 
 class EmailChannel(NotificationChannel):
-    """Placeholder for SMTP-based email delivery."""
+    """SMTP-based email delivery."""
+
+    def __init__(self, config: dict[str, Any]) -> None:
+        self._config = config
 
     async def send(self, recipient: str, content: NotificationContent) -> None:
-        # Placeholder – integrate with SMTP / SendGrid / SES here.
-        pass
+        host = str(self._config.get("host") or "").strip()
+        port = int(self._config.get("port") or 25)
+        username = str(self._config.get("username") or "").strip()
+        password = str(self._config.get("password") or "").strip()
+        sender = str(self._config.get("from_email") or username).strip()
+        use_tls = bool(self._config.get("use_tls", True))
+
+        if not host or not sender:
+            raise ValueError("Email channel is not fully configured")
+
+        message = EmailMessage()
+        message["From"] = sender
+        message["To"] = recipient
+        message["Subject"] = content.title or "System Notification"
+        message.set_content(content.body or "")
+
+        def _send_email() -> None:
+            with smtplib.SMTP(host, port, timeout=10) as smtp:
+                if use_tls:
+                    smtp.starttls()
+                if username:
+                    smtp.login(username, password)
+                smtp.send_message(message)
+
+        await asyncio.to_thread(_send_email)
 
 
 class SmsChannel(NotificationChannel):
@@ -79,11 +109,60 @@ class SmsChannel(NotificationChannel):
 
 
 class WebhookChannel(NotificationChannel):
-    """Placeholder for DingTalk / WeCom / Feishu bot webhooks."""
+    """Generic webhook-based message delivery."""
+
+    def __init__(self, config: dict[str, Any]) -> None:
+        self._config = config
 
     async def send(self, recipient: str, content: NotificationContent) -> None:
-        # Placeholder – send HTTP POST to bot webhook URL.
-        pass
+        webhook_url = str(self._config.get("webhook_url") or "").strip()
+        provider = str(self._config.get("provider") or "generic").strip().lower()
+        if not webhook_url:
+            raise ValueError("Webhook channel is not fully configured")
+
+        payload = build_webhook_payload(provider, recipient, content)
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.post(webhook_url, json=payload)
+            response.raise_for_status()
+
+
+def build_webhook_payload(
+    provider: str,
+    recipient: str,
+    content: NotificationContent,
+) -> dict[str, Any]:
+    title = content.title or "System Notification"
+    body = content.body or ""
+
+    if provider == "dingtalk":
+        text = f"{title}\n\n{body}"
+        if recipient:
+            text = f"{text}\n\n接收对象: {recipient}"
+        return {
+            "msgtype": "text",
+            "text": {
+                "content": text,
+            },
+        }
+
+    if provider == "wecom":
+        text = f"{title}\n{body}"
+        if recipient:
+            text = f"{text}\n接收对象: {recipient}"
+        return {
+            "msgtype": "text",
+            "text": {
+                "content": text,
+            },
+        }
+
+    return {
+        "recipient": recipient,
+        "title": title,
+        "content": body,
+        "action_url": content.action_url,
+        "meta": content.meta,
+    }
 
 
 class NotificationService:

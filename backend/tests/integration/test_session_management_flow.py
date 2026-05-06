@@ -35,7 +35,11 @@ class TestSessionManagementFlow:
             # 1. List sessions - should include current session
             list_resp = client.get("/api/v1/system/sessions", headers=admin_headers)
             assert list_resp.status_code == 200
-            sessions = list_resp.json()["items"]
+            payload = list_resp.json()
+            sessions = payload["items"]
+            assert payload["page"] == 1
+            assert payload["page_size"] == 20
+            assert payload["total"] >= 1
             assert len(sessions) >= 1
             # Session summary contains username directly, not nested user object
             assert any(s["username"] == "admin" for s in sessions)

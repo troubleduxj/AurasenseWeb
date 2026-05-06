@@ -29,15 +29,23 @@ async def list_sessions(
     *,
     status: str | None = None,
     user_id: UUID | None = None,
+    session_id: UUID | None = None,
     keyword: str | None = None,
-    limit: int = 200,
-) -> list[SystemSession]:
+    current_session_id: UUID | None = None,
+    current_only: bool = False,
+    page: int = 1,
+    page_size: int = 20,
+) -> tuple[list[SystemSession], int]:
     statement: Select[tuple[SystemSession]] = select(SystemSession)
 
     if status:
         statement = statement.where(SystemSession.status == status)
     if user_id:
         statement = statement.where(SystemSession.user_id == user_id)
+    if session_id:
+        statement = statement.where(SystemSession.id == session_id)
+    if current_only and current_session_id:
+        statement = statement.where(SystemSession.id == current_session_id)
     if keyword:
         pattern = f"%{keyword}%"
         statement = statement.where(
@@ -49,8 +57,12 @@ async def list_sessions(
             ),
         )
 
-    statement = statement.order_by(SystemSession.created_at.desc()).limit(limit)
-    return list((await session.scalars(statement)).all())
+    count_statement = select(func.count()).select_from(statement.subquery())
+    total = int((await session.scalar(count_statement)) or 0)
+
+    offset = max(0, (page - 1) * page_size)
+    statement = statement.order_by(SystemSession.created_at.desc()).offset(offset).limit(page_size)
+    return list((await session.scalars(statement)).all()), total
 
 
 async def list_active_sessions_by_user(

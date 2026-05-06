@@ -77,7 +77,55 @@
           {{ row.enabled ? t("platform.pluginManagement.active") : t("platform.pluginManagement.inactive") }}
         </span>
       </template>
+
+      <template #cell-migration_version="{ row }">
+        <div class="plugin-migration-cell">
+          <span
+            class="status-pill"
+            :class="isPluginMigrated(row) ? 'status-pill-online' : 'status-pill-offline'"
+          >
+            {{
+              isPluginMigrated(row)
+                ? t("platform.pluginManagement.migrationUpToDate")
+                : t("platform.pluginManagement.migrationPending")
+            }}
+          </span>
+          <span class="plugin-migration-version">
+            {{ row.migration_version || "—" }}
+          </span>
+        </div>
+      </template>
     </SchemaListSection>
+
+    <div v-if="actionFeedback" class="state-banner state-banner-success">
+      {{ actionFeedback }}
+    </div>
+
+    <BaseModalShell
+      :open="Boolean(pendingAction)"
+      :title="pendingAction ? pendingAction.title : ''"
+      :description="pendingAction ? pendingAction.description : ''"
+      width="default"
+      @close="closePendingAction"
+    >
+      <div class="plugin-action-modal">
+        <p class="plugin-action-modal__hint">
+          {{ pendingAction?.hint }}
+        </p>
+        <div class="plugin-action-modal__actions">
+          <BaseButton variant="ghost" @click="closePendingAction">
+            {{ t("common.cancel") }}
+          </BaseButton>
+          <BaseButton
+            :variant="pendingAction?.confirmVariant ?? 'primary'"
+            :loading="pendingAction ? isPendingActionLoading(pendingAction) : false"
+            @click="confirmPendingAction"
+          >
+            {{ pendingAction?.confirmLabel }}
+          </BaseButton>
+        </div>
+      </div>
+    </BaseModalShell>
   </section>
 </template>
 
@@ -85,6 +133,9 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
+import { hasPermission } from "@/features/system/access";
+import BaseButton from "@/components/common/BaseButton.vue";
+import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
@@ -93,15 +144,32 @@ import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFilterField } from "@/components/common/filterSchema";
 import { useCrudDialog } from "@/composables/useCrudDialog";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
-import { fetchPlugins, type PluginInfo } from "@/api/platform/plugins";
+import {
+  disablePlugin,
+  enablePlugin,
+  fetchPlugins,
+  migratePlugin,
+  type PluginInfo,
+} from "@/api/platform/plugins";
 
 interface PluginFilterState {
   keyword: string;
   status: string;
 }
 
+interface PendingPluginAction {
+  plugin: PluginInfo;
+  type: "enable" | "disable" | "migrate";
+  title: string;
+  description: string;
+  hint: string;
+  confirmLabel: string;
+  confirmVariant: "primary" | "secondary" | "danger";
+}
+
 const { t } = useI18n();
 const showSummaryCards = useSummaryCardVisibility("platform.plugin");
+const canManagePlugins = computed(() => hasPermission("system:plugin:manage"));
 
 const filters = reactive<PluginFilterState>({
   keyword: "",
@@ -118,6 +186,9 @@ const {
 });
 
 const plugins = ref<PluginInfo[]>([]);
+const actionFeedback = ref("");
+const actionLoading = reactive<Record<string, boolean>>({});
+const pendingAction = ref<PendingPluginAction | null>(null);
 
 const isEnabledFilter = computed<boolean | null>(() => {
   if (filters.status === "") return null;
@@ -181,7 +252,13 @@ const tableColumns = computed<SchemaTableColumn<PluginInfo>[]>(() => [
     key: "migration_branch",
     label: t("platform.pluginManagement.migrationBranch"),
     value: (item) => item.migration_branch || "—",
-    width: "15%",
+    width: "14%",
+  },
+  {
+    key: "migration_version",
+    label: t("platform.pluginManagement.migrationStatus"),
+    value: (item) => item.migration_version || "—",
+    width: "18%",
   },
   {
     key: "status",
@@ -191,6 +268,41 @@ const tableColumns = computed<SchemaTableColumn<PluginInfo>[]>(() => [
     tone: (item) => (item.enabled ? "online" : "offline"),
     align: "center",
     width: "100px",
+  },
+  {
+    key: "actions",
+    label: t("common.action"),
+    kind: "actions",
+    width: "260px",
+    actions: [
+      {
+        key: "toggle",
+        label: t("platform.pluginManagement.enable"),
+        loadingLabel: t("platform.pluginManagement.enabling"),
+        buttonType: "primary",
+        visible: (item) => canManagePlugins.value && !item.enabled,
+        loading: (item) => Boolean(actionLoading[`${item.name}:toggle`]),
+        onClick: (item) => openPendingAction(item, "enable"),
+      },
+      {
+        key: "disable",
+        label: t("platform.pluginManagement.disable"),
+        loadingLabel: t("platform.pluginManagement.disabling"),
+        buttonType: "secondary",
+        visible: (item) => canManagePlugins.value && item.enabled,
+        loading: (item) => Boolean(actionLoading[`${item.name}:toggle`]),
+        onClick: (item) => openPendingAction(item, "disable"),
+      },
+      {
+        key: "migrate",
+        label: t("platform.pluginManagement.migrate"),
+        loadingLabel: t("platform.pluginManagement.migrating"),
+        buttonType: "ghost",
+        visible: () => canManagePlugins.value,
+        loading: (item) => Boolean(actionLoading[`${item.name}:migrate`]),
+        onClick: (item) => openPendingAction(item, "migrate"),
+      },
+    ],
   },
 ]);
 
@@ -209,6 +321,140 @@ async function loadWorkspace() {
   await runLoad(async () => {
     plugins.value = await fetchPlugins();
   }, t("platform.pluginManagement.loadError"));
+}
+
+function setActionLoading(pluginName: string, action: "toggle" | "migrate", value: boolean) {
+  actionLoading[`${pluginName}:${action}`] = value;
+}
+
+function isPluginMigrated(plugin: PluginInfo) {
+  return Boolean(plugin.migration_version && plugin.migration_version === plugin.version);
+}
+
+function openPendingAction(plugin: PluginInfo, type: PendingPluginAction["type"]) {
+  if (type === "enable") {
+    pendingAction.value = {
+      plugin,
+      type,
+      title: t("platform.pluginManagement.confirm.enableTitle", { name: plugin.name }),
+      description: t("platform.pluginManagement.confirm.enableDescription"),
+      hint: t("platform.pluginManagement.confirm.restartHint"),
+      confirmLabel: t("platform.pluginManagement.enable"),
+      confirmVariant: "primary",
+    };
+    return;
+  }
+
+  if (type === "disable") {
+    pendingAction.value = {
+      plugin,
+      type,
+      title: t("platform.pluginManagement.confirm.disableTitle", { name: plugin.name }),
+      description: t("platform.pluginManagement.confirm.disableDescription"),
+      hint: t("platform.pluginManagement.confirm.restartHint"),
+      confirmLabel: t("platform.pluginManagement.disable"),
+      confirmVariant: "danger",
+    };
+    return;
+  }
+
+  pendingAction.value = {
+    plugin,
+    type,
+    title: t("platform.pluginManagement.confirm.migrateTitle", { name: plugin.name }),
+    description: t("platform.pluginManagement.confirm.migrateDescription"),
+    hint: plugin.migration_branch
+      ? t("platform.pluginManagement.confirm.migrateBranchHint", { branch: plugin.migration_branch })
+      : t("platform.pluginManagement.confirm.migrateHint"),
+    confirmLabel: t("platform.pluginManagement.migrate"),
+    confirmVariant: "secondary",
+  };
+}
+
+function closePendingAction() {
+  pendingAction.value = null;
+}
+
+function isPendingActionLoading(action: PendingPluginAction) {
+  const key = action.type === "migrate" ? "migrate" : "toggle";
+  return Boolean(actionLoading[`${action.plugin.name}:${key}`]);
+}
+
+async function confirmPendingAction() {
+  const current = pendingAction.value;
+  if (!current) return;
+
+  if (current.type === "enable") {
+    await handleEnable(current.plugin);
+  } else if (current.type === "disable") {
+    await handleDisable(current.plugin);
+  } else {
+    await handleMigrate(current.plugin);
+  }
+
+  if (!errorMessage.value) {
+    closePendingAction();
+  }
+}
+
+async function handleEnable(plugin: PluginInfo) {
+  errorMessage.value = "";
+  actionFeedback.value = "";
+  setActionLoading(plugin.name, "toggle", true);
+  try {
+    const result = await enablePlugin(plugin.name);
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    actionFeedback.value = t("platform.pluginManagement.feedback.enabled", { name: plugin.name });
+    if (result.note) {
+      actionFeedback.value += ` ${t("platform.pluginManagement.restartRequired")}`;
+    }
+    await loadWorkspace();
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : t("platform.pluginManagement.actionFailed");
+  } finally {
+    setActionLoading(plugin.name, "toggle", false);
+  }
+}
+
+async function handleDisable(plugin: PluginInfo) {
+  errorMessage.value = "";
+  actionFeedback.value = "";
+  setActionLoading(plugin.name, "toggle", true);
+  try {
+    const result = await disablePlugin(plugin.name);
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    actionFeedback.value = t("platform.pluginManagement.feedback.disabled", { name: plugin.name });
+    if (result.note) {
+      actionFeedback.value += ` ${t("platform.pluginManagement.restartRequired")}`;
+    }
+    await loadWorkspace();
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : t("platform.pluginManagement.actionFailed");
+  } finally {
+    setActionLoading(plugin.name, "toggle", false);
+  }
+}
+
+async function handleMigrate(plugin: PluginInfo) {
+  errorMessage.value = "";
+  actionFeedback.value = "";
+  setActionLoading(plugin.name, "migrate", true);
+  try {
+    const result = await migratePlugin(plugin.name);
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    actionFeedback.value = t("platform.pluginManagement.feedback.migrated", { name: plugin.name });
+    await loadWorkspace();
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : t("platform.pluginManagement.actionFailed");
+  } finally {
+    setActionLoading(plugin.name, "migrate", false);
+  }
 }
 
 onMounted(() => {
@@ -233,6 +479,17 @@ onMounted(() => {
   font-size: 13px;
   color: var(--text-secondary);
 }
+
+.plugin-migration-cell {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.plugin-migration-version {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
 .text-muted {
   color: var(--text-tertiary);
 }
@@ -250,6 +507,23 @@ onMounted(() => {
 .status-pill-offline {
   background: var(--surface-muted);
   color: var(--text-tertiary);
+}
+
+.plugin-action-modal {
+  display: grid;
+  gap: 1rem;
+}
+
+.plugin-action-modal__hint {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.plugin-action-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
 }
 </style>
 

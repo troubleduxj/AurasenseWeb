@@ -1,43 +1,43 @@
 <template>
   <WorkbenchWidgetShell
-    title="会话与审计治理"
-    description="用于承接平台安全治理、会话活跃度和审计异常摘要。"
-    :status-message="loading ? '正在加载治理数据...' : errorMessage"
+    :title="t('dashboard.widgets.systemGovernance.title')"
+    :description="t('dashboard.widgets.systemGovernance.description')"
+    :status-message="loading ? t('dashboard.widgets.systemGovernance.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <template #actions>
       <div class="widget-actions">
-        <RouterLink v-if="canViewSessions" class="widget-link" to="/system/session">会话管理</RouterLink>
-        <RouterLink v-if="canViewAuditLog" class="widget-link" to="/system/audit-log">审计日志</RouterLink>
+        <RouterLink v-if="canViewSessions" class="widget-link" to="/system/session">{{ t("dashboard.widgets.systemGovernance.links.sessions") }}</RouterLink>
+        <RouterLink v-if="canViewAuditLog" class="widget-link" to="/system/audit-log">{{ t("dashboard.widgets.systemGovernance.links.auditLog") }}</RouterLink>
       </div>
     </template>
 
       <div class="summary-strip">
         <article v-if="canViewSessions" class="summary-card summary-card-accent">
-          <label>活动会话</label>
+          <label>{{ t("dashboard.widgets.systemGovernance.cards.activeSessions.label") }}</label>
           <strong>{{ activeSessionCount }}</strong>
-          <p>当前仍处于活动中的用户会话数量。</p>
+          <p>{{ t("dashboard.widgets.systemGovernance.cards.activeSessions.note") }}</p>
         </article>
         <article v-if="canViewAuditLog" class="summary-card base-card-warning">
-          <label>登录失败</label>
+          <label>{{ t("dashboard.widgets.systemGovernance.cards.loginFailed.label") }}</label>
           <strong>{{ loginFailedCount }}</strong>
-          <p>近期审计样本中失败登录次数。</p>
+          <p>{{ t("dashboard.widgets.systemGovernance.cards.loginFailed.note") }}</p>
         </article>
         <article v-if="canViewAuditLog" class="summary-card">
-          <label>强制下线</label>
+          <label>{{ t("dashboard.widgets.systemGovernance.cards.revoked.label") }}</label>
           <strong>{{ revokedAuditCount }}</strong>
-          <p>近期会话治理中的强制下线次数。</p>
+          <p>{{ t("dashboard.widgets.systemGovernance.cards.revoked.note") }}</p>
         </article>
       </div>
 
       <div class="governance-list">
         <div v-if="canViewSessions" class="governance-row">
-          <strong>会话状态</strong>
-          <span>{{ activeSessionCount }} 个活动会话正在运行</span>
+          <strong>{{ t("dashboard.widgets.systemGovernance.rows.sessionState.label") }}</strong>
+          <span>{{ t("dashboard.widgets.systemGovernance.rows.sessionState.value", { count: activeSessionCount }) }}</span>
         </div>
         <div v-if="canViewAuditLog" class="governance-row">
-          <strong>认证风险</strong>
-          <span>{{ loginFailedCount }} 次失败认证，{{ revokedAuditCount }} 次强制下线</span>
+          <strong>{{ t("dashboard.widgets.systemGovernance.rows.authRisk.label") }}</strong>
+          <span>{{ t("dashboard.widgets.systemGovernance.rows.authRisk.value", { failed: loginFailedCount, revoked: revokedAuditCount }) }}</span>
         </div>
       </div>
   </WorkbenchWidgetShell>
@@ -45,6 +45,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 
 import { fetchWorkbenchOverview } from "@/api/system/workbench";
@@ -52,6 +53,7 @@ import { hasPermission } from "@/features/system/access";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
+const { t } = useI18n();
 const canViewSessions = hasPermission("system:session:view");
 const canViewAuditLog = hasPermission("system:audit-log:view");
 
@@ -76,7 +78,7 @@ async function loadWidget() {
     loginFailedCount.value = canViewAuditLog ? Number(overview.audit?.failed_login_count ?? 0) : 0;
     revokedAuditCount.value = canViewAuditLog ? Number(overview.audit?.revoked_session_count ?? 0) : 0;
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载治理摘要失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.systemGovernance.loadError");
   } finally {
     loading.value = false;
   }

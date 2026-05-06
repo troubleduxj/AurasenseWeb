@@ -10,9 +10,6 @@ export type ThemePresetName = "industrial-blue" | "contrast" | "fresh" | string;
 /** 主题模式 */
 export type ThemeMode = "light" | "dark" | "auto";
 
-/** 密度模式 */
-export type DensityMode = "compact" | "default" | "comfortable";
-
 /** 单条主题变体定义 */
 export interface ThemeVariant {
   /** 主色色相 (0–360) */
@@ -118,8 +115,6 @@ export interface ThemeEngineConfig {
 export interface UserThemePreference {
   mode: ThemeMode;
   preset: ThemePresetName;
-  /** 密度模式 */
-  density?: DensityMode;
   /** 自定义主色色相 */
   customHue?: number;
   /** 自定义主色饱和度 */

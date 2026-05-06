@@ -4,7 +4,7 @@
       <div class="welcome-widget__identity">
         <BaseAvatar :seed="displayName" :size="avatarSize" fallback="initials" />
         <div class="welcome-widget__copy">
-          <h2 class="welcome-widget__greeting">{{ greeting }}，{{ displayName }}</h2>
+          <h2 class="welcome-widget__greeting">{{ greeting }}{{ greetingSeparator }}{{ displayName }}</h2>
           <p class="welcome-widget__subtitle">{{ weatherLikeLine }}</p>
         </div>
       </div>
@@ -36,7 +36,7 @@ import {
 import { usePlatformSignalOverview } from "@/features/system/composables/usePlatformSignalOverview";
 import { useAuthStore } from "@/store/auth";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const authStore = useAuthStore();
 const { preset } = useThemeContext();
 const isEnterprisePro = computed(() => preset.value === "enterprise-pro");
@@ -53,6 +53,7 @@ const greeting = computed(() => {
   if (hour < 18) return t("home.greeting.afternoon");
   return t("home.greeting.evening");
 });
+const greetingSeparator = computed(() => (locale.value === "en-US" ? ", " : "，"));
 
 const avatarSize = computed(() => (isEnterprisePro.value ? 52 : 64));
 const {
@@ -70,35 +71,35 @@ const recentVisitCount = computed(() => {
 
 const weatherLikeLine = computed(() => {
   if (highPriorityUnreadCount.value > 0) {
-    return `当前有 ${highPriorityUnreadCount.value} 条高优先级提醒，建议先处理最重要的事项。`;
+    return t("home.welcome.priorityNotice", { count: highPriorityUnreadCount.value });
   }
 
   if (issueCount.value > 0) {
-    return `平台当前存在 ${issueCount.value} 项风险信号，建议稍后进入系统看板进一步查看。`;
+    return t("home.welcome.issueNotice", { count: issueCount.value });
   }
 
   if (unreadCount.value > 0) {
-    return `目前仍有 ${unreadCount.value} 条未读通知，今天可以先从待处理消息开始。`;
+    return t("home.welcome.unreadNotice", { count: unreadCount.value });
   }
 
-  return "今天节奏平稳，适合从常用入口继续推进你的当前任务。";
+  return t("home.welcome.steadyNotice");
 });
 
 const headerStats = computed(() => [
   {
     key: "projects",
-    label: "最近访问",
-    value: recentVisitCount.value.toLocaleString("zh-CN"),
+    label: t("home.summary.recentVisits"),
+    value: recentVisitCount.value.toLocaleString(locale.value),
   },
   {
     key: "pending",
-    label: "待办",
+    label: t("home.summary.pending"),
     value: `${highPriorityUnreadCount.value}/${unreadCount.value}`,
   },
   {
     key: "messages",
-    label: "消息",
-    value: unreadCount.value.toLocaleString("zh-CN"),
+    label: t("home.summary.messages"),
+    value: unreadCount.value.toLocaleString(locale.value),
   },
 ]);
 

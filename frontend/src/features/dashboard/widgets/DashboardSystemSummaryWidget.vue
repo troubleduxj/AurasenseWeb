@@ -1,10 +1,10 @@
 <template>
   <WorkbenchWidgetShell
-    title="系统运行总览"
-    description="展示平台健康、会话、通知和插件运行情况，作为系统看板首屏指标层。"
-    link-label="进入系统监控"
+    :title="t('dashboard.widgets.systemSummary.title')"
+    :description="t('dashboard.widgets.systemSummary.description')"
+    :link-label="t('dashboard.widgets.systemSummary.linkLabel')"
     link-to="/platform/monitor"
-    :status-message="loading ? '正在加载系统指标...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.systemSummary.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="system-summary-grid">
@@ -28,10 +28,12 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { Icon } from "@iconify/vue";
+import { useI18n } from "vue-i18n";
 
 import { usePlatformSignalOverview } from "@/features/system/composables/usePlatformSignalOverview";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
+const { t, locale } = useI18n();
 const {
   loading,
   errorMessage,
@@ -48,33 +50,35 @@ const {
 const cards = computed(() => [
   {
     key: "health",
-    label: "平台健康",
+    label: t("dashboard.widgets.systemSummary.cards.health.label"),
     value: healthLabel.value,
-    note: `当前平台存在 ${issueCount.value} 项风险信号。`,
+    note: t("dashboard.widgets.systemSummary.cards.health.note", { count: issueCount.value }),
     icon: "carbon:activity",
     tone: healthStatus.value === "healthy" ? "success" : healthStatus.value === "degraded" ? "warning" : "danger",
   },
   {
     key: "session",
-    label: "活动会话",
-    value: sessionCount.value.toLocaleString("zh-CN"),
-    note: "当前仍处于活动中的用户会话数量。",
+    label: t("dashboard.widgets.systemSummary.cards.session.label"),
+    value: sessionCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.systemSummary.cards.session.note"),
     icon: "carbon:laptop",
     tone: "primary",
   },
   {
     key: "notification",
-    label: "未读通知",
-    value: unreadCount.value.toLocaleString("zh-CN"),
-    note: `其中 ${highPriorityUnreadCount.value.toLocaleString("zh-CN")} 条为高优先级待处理。`,
+    label: t("dashboard.widgets.systemSummary.cards.notification.label"),
+    value: unreadCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.systemSummary.cards.notification.note", {
+      count: highPriorityUnreadCount.value.toLocaleString(locale.value),
+    }),
     icon: "carbon:notification",
     tone: "accent",
   },
   {
     key: "plugin",
-    label: "启用插件",
-    value: enabledPluginCount.value.toLocaleString("zh-CN"),
-    note: "当前处于启用状态的插件数量。",
+    label: t("dashboard.widgets.systemSummary.cards.plugin.label"),
+    value: enabledPluginCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.systemSummary.cards.plugin.note"),
     icon: "carbon:plug",
     tone: "muted",
   },

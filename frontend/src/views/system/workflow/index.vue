@@ -9,10 +9,18 @@
           <BaseButton variant="ghost" :disabled="loading" @click="loadWorkspace">
             {{ loading ? t("common.loading") : t("common.refresh") }}
           </BaseButton>
-          <BaseButton v-if="canCreateDefinition" variant="primary" @click="openCreateDefinition">
+          <BaseButton
+            v-if="activeView === 'definitions' && canCreateDefinition"
+            variant="primary"
+            @click="openCreateDefinition"
+          >
             {{ t("system.workflow.action.createDefinition") }}
           </BaseButton>
-          <BaseButton v-if="canCreateDefinition" variant="secondary" @click="openCreateInstance">
+          <BaseButton
+            v-if="activeView === 'instances' && canCreateDefinition"
+            variant="primary"
+            @click="openCreateInstance"
+          >
             {{ t("system.workflow.action.createInstance") }}
           </BaseButton>
         </div>
@@ -28,6 +36,24 @@
 
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
+    <BaseCard class="page-card workflow-view-switch-card">
+      <div class="workflow-view-switch" role="tablist" :aria-label="t('system.workflow.viewSwitchLabel')">
+        <button
+          v-for="item in workflowViewOptions"
+          :key="item.value"
+          class="workflow-view-switch__item"
+          :class="{ 'workflow-view-switch__item-active': activeView === item.value }"
+          type="button"
+          role="tab"
+          :aria-selected="activeView === item.value"
+          @click="setActiveView(item.value)"
+        >
+          <span class="workflow-view-switch__title">{{ item.label }}</span>
+          <span class="workflow-view-switch__description">{{ item.description }}</span>
+        </button>
+      </div>
+    </BaseCard>
+
     <SchemaFilterBar
       class="page-card"
       :fields="filterFields"
@@ -38,7 +64,7 @@
       @reset="resetFilters"
     />
 
-    <BaseCard class="page-card workflow-section-card">
+    <BaseCard v-if="activeView === 'definitions'" class="page-card workflow-section-card">
       <BaseSectionHeader
         :title="t('system.workflow.definitionSectionTitle')"
         :description="t('system.workflow.definitionSectionDescription')"
@@ -55,7 +81,7 @@
       />
     </BaseCard>
 
-    <BaseCard class="page-card workflow-section-card">
+    <BaseCard v-else class="page-card workflow-section-card">
       <BaseSectionHeader
         :title="t('system.workflow.instanceSectionTitle')"
         :description="t('system.workflow.instanceSectionDescription')"
@@ -102,86 +128,240 @@
       @close="closeDefinitionModal"
     >
       <template #field-states="{ setValue }">
-        <div class="workflow-editor">
-          <div class="workflow-editor-toolbar">
-            <BaseInput
-              :model-value="stateDraft"
-              :placeholder="t('system.workflow.placeholder.state')"
-              @update:model-value="stateDraft = $event"
-            />
-            <BaseButton variant="secondary" @click="appendState(setValue)">
-              {{ t("system.workflow.action.addState") }}
-            </BaseButton>
+        <div class="workflow-flow-shell">
+          <div class="workflow-flow-topbar">
+            <div>
+              <strong>{{ t("system.workflow.flow.title") }}</strong>
+              <p>{{ t("system.workflow.flow.description") }}</p>
+            </div>
+            <div class="workflow-editor-toolbar">
+              <BaseInput
+                :model-value="stateDraft"
+                :placeholder="t('system.workflow.placeholder.state')"
+                @update:model-value="stateDraft = $event"
+              />
+              <BaseButton variant="secondary" @click="appendState(setValue)">
+                {{ t("system.workflow.action.addState") }}
+              </BaseButton>
+            </div>
           </div>
-          <div class="workflow-chip-list">
-            <button
-              v-for="state in stateList"
-              :key="state"
-              class="workflow-chip"
-              type="button"
-              @click="removeState(state, setValue)"
-            >
-              <span>{{ state }}</span>
-              <span aria-hidden="true">×</span>
-            </button>
+
+          <div class="workflow-flow-layout">
+            <div class="workflow-flow-board workflow-flow-canvas">
+              <BaseEmptyState
+                v-if="!flowNodes.length"
+                class="workflow-flow-empty-state"
+                tone="muted"
+                :title="t('system.workflow.flow.emptyCanvasTitle')"
+                :message="t('system.workflow.flow.emptyCanvasMessage')"
+                :description="t('system.workflow.flow.emptyCanvasDescription')"
+              />
+              <svg
+                v-if="flowEdges.length"
+                class="workflow-flow-svg"
+                :viewBox="`0 0 ${flowCanvasWidth} ${flowCanvasHeight}`"
+                preserveAspectRatio="xMidYMid meet"
+                role="presentation"
+              >
+                <defs>
+                  <marker
+                    id="workflow-flow-arrow"
+                    markerWidth="10"
+                    markerHeight="10"
+                    refX="8"
+                    refY="3"
+                    orient="auto"
+                    markerUnits="strokeWidth"
+                  >
+                    <path d="M0,0 L0,6 L9,3 z" fill="currentColor" />
+                  </marker>
+                </defs>
+                <g
+                  v-for="edge in flowEdges"
+                  :key="edge.uid"
+                  class="workflow-flow-edge"
+                  :class="{
+                    'workflow-flow-edge-active': selectedFlowState === edge.from,
+                    'workflow-flow-edge-selected': selectedFlowEdgeUid === edge.uid,
+                  }"
+                  @click="selectFlowEdge(edge.uid)"
+                >
+                  <path
+                    :d="edge.path"
+                    class="workflow-flow-edge__hit"
+                  />
+                  <path
+                    :d="edge.path"
+                    class="workflow-flow-edge__line"
+                    marker-end="url(#workflow-flow-arrow)"
+                  />
+                  <text
+                    :x="edge.labelX"
+                    :y="edge.labelY"
+                    class="workflow-flow-edge__label"
+                    text-anchor="middle"
+                  >
+                    {{ edge.label }}
+                  </text>
+                </g>
+              </svg>
+
+              <div
+                v-for="node in flowNodes"
+                :key="node.state"
+                class="workflow-flow-node-shell"
+                :style="{
+                  left: `${node.x}px`,
+                  top: `${node.y}px`,
+                }"
+              >
+                <button
+                  class="workflow-flow-node"
+                  :class="{
+                    'workflow-flow-node-active': selectedFlowState === node.state,
+                    'workflow-flow-node-default': definitionForm.default_state === node.state,
+                  }"
+                  type="button"
+                  @click="selectFlowState(node.state)"
+                >
+                  <span class="workflow-flow-node__title">{{ node.state }}</span>
+                  <span v-if="definitionForm.default_state === node.state" class="workflow-flow-node__meta">
+                    {{ t("system.workflow.flow.defaultStateBadge") }}
+                  </span>
+                  <span class="workflow-flow-node__meta">
+                    {{
+                      t("system.workflow.flow.outgoingCount", {
+                        count: getStateOutgoingTransitions(node.state).length,
+                      })
+                    }}
+                  </span>
+                </button>
+                <button
+                  class="workflow-flow-node__quick-action"
+                  type="button"
+                  @click.stop="appendTransitionForState(node.state, setValue)"
+                >
+                  {{ t("system.workflow.action.addTransition") }}
+                </button>
+              </div>
+            </div>
+
+            <div class="workflow-flow-inspector">
+              <div class="workflow-flow-inspector__header">
+                <div>
+                  <strong>
+                    {{
+                      selectedFlowState
+                        ? t("system.workflow.flow.inspectorTitle", { state: selectedFlowState })
+                        : t("system.workflow.flow.emptyTitle")
+                    }}
+                  </strong>
+                  <p>
+                    {{
+                      selectedFlowState
+                        ? t("system.workflow.flow.inspectorDescription")
+                        : t("system.workflow.flow.emptyDescription")
+                    }}
+                  </p>
+                </div>
+                <div v-if="selectedFlowState" class="workflow-flow-inspector__actions">
+                  <BaseButton variant="secondary" @click="setDefaultState(selectedFlowState)">
+                    {{ t("system.workflow.action.setDefaultState") }}
+                  </BaseButton>
+                  <BaseButton variant="danger" @click="removeState(selectedFlowState, setValue)">
+                    {{ t("common.delete") }}
+                  </BaseButton>
+                </div>
+              </div>
+
+              <div v-if="selectedFlowState" class="workflow-flow-edges">
+                <div class="workflow-flow-edges__toolbar">
+                  <BaseButton variant="secondary" @click="appendTransitionForState(selectedFlowState, setValue)">
+                    {{ t("system.workflow.action.addTransition") }}
+                  </BaseButton>
+                </div>
+
+                <div v-if="selectedStateTransitions.length" class="workflow-transition-list">
+                  <div
+                    v-for="transition in selectedStateTransitions"
+                    :key="transition.uid"
+                    class="workflow-transition-card"
+                    :class="{ 'workflow-transition-card-selected': selectedFlowEdgeUid === transition.uid }"
+                    @click="selectedFlowEdgeUid = transition.uid"
+                  >
+                    <div class="workflow-transition-card__summary">
+                      <strong>{{ transition.from_state }} → {{ transition.to_state || "?" }}</strong>
+                      <span>{{ transition.trigger || t("system.workflow.flow.triggerPlaceholder") }}</span>
+                    </div>
+                    <div class="workflow-transition-grid">
+                      <label class="workflow-inline-field">
+                        <span>{{ t("system.workflow.field.toState") }}</span>
+                        <BaseSelect
+                          :model-value="transition.to_state"
+                          :options="stateOptions"
+                          @update:model-value="updateTransitionByUid(transition.uid, 'to_state', String($event), setValue)"
+                        />
+                      </label>
+                      <label class="workflow-inline-field">
+                        <span>{{ t("system.workflow.field.trigger") }}</span>
+                        <BaseInput
+                          :model-value="transition.trigger"
+                          :placeholder="t('system.workflow.placeholder.trigger')"
+                          @update:model-value="updateTransitionByUid(transition.uid, 'trigger', $event, setValue)"
+                        />
+                      </label>
+                      <label class="workflow-inline-field workflow-inline-field-wide">
+                        <span>{{ t("system.workflow.field.permissions") }}</span>
+                        <BaseInput
+                          :model-value="transition.permissionsText"
+                          :placeholder="t('system.workflow.placeholder.permissions')"
+                          @update:model-value="updateTransitionByUid(transition.uid, 'permissionsText', $event, setValue)"
+                        />
+                      </label>
+                    </div>
+                    <div class="workflow-transition-actions">
+                      <BaseButton variant="danger" @click="removeTransitionByUid(transition.uid, setValue)">
+                        {{ t("common.delete") }}
+                      </BaseButton>
+                    </div>
+                  </div>
+                </div>
+                <BaseEmptyState
+                  v-else
+                  tone="muted"
+                  :message="t('system.workflow.flow.emptyTransitions')"
+                />
+              </div>
+              <BaseEmptyState
+                v-else
+                class="workflow-flow-inspector-empty"
+                tone="muted"
+                :title="t('system.workflow.flow.emptyTitle')"
+                :message="t('system.workflow.flow.emptyDescription')"
+              />
+            </div>
+          </div>
+
+          <div class="workflow-flow-links">
+            <div v-for="transition in transitionList" :key="transition.uid" class="workflow-flow-link">
+              <strong>{{ transition.from_state || "?" }}</strong>
+              <span>→</span>
+              <strong>{{ transition.to_state || "?" }}</strong>
+              <span class="workflow-flow-link__meta">
+                {{ transition.trigger || t("system.workflow.flow.triggerPlaceholder") }}
+              </span>
+            </div>
           </div>
         </div>
       </template>
 
-      <template #field-transitions="{ setValue }">
+      <template #field-transitions>
         <div class="workflow-editor workflow-transition-editor">
-          <div class="workflow-editor-toolbar">
-            <BaseButton variant="secondary" @click="appendTransition(setValue)">
-              {{ t("system.workflow.action.addTransition") }}
-            </BaseButton>
-          </div>
-          <div v-if="transitionList.length" class="workflow-transition-list">
-            <div v-for="(transition, index) in transitionList" :key="transition.uid" class="workflow-transition-card">
-              <div class="workflow-transition-grid">
-                <label class="workflow-inline-field">
-                  <span>{{ t("system.workflow.field.fromState") }}</span>
-                  <BaseSelect
-                    :model-value="transition.from_state"
-                    :options="stateOptions"
-                    @update:model-value="updateTransition(index, 'from_state', String($event), setValue)"
-                  />
-                </label>
-                <label class="workflow-inline-field">
-                  <span>{{ t("system.workflow.field.toState") }}</span>
-                  <BaseSelect
-                    :model-value="transition.to_state"
-                    :options="stateOptions"
-                    @update:model-value="updateTransition(index, 'to_state', String($event), setValue)"
-                  />
-                </label>
-                <label class="workflow-inline-field">
-                  <span>{{ t("system.workflow.field.trigger") }}</span>
-                  <BaseInput
-                    :model-value="transition.trigger"
-                    :placeholder="t('system.workflow.placeholder.trigger')"
-                    @update:model-value="updateTransition(index, 'trigger', $event, setValue)"
-                  />
-                </label>
-                <label class="workflow-inline-field workflow-inline-field-wide">
-                  <span>{{ t("system.workflow.field.permissions") }}</span>
-                  <BaseInput
-                    :model-value="transition.permissionsText"
-                    :placeholder="t('system.workflow.placeholder.permissions')"
-                    @update:model-value="updateTransition(index, 'permissionsText', $event, setValue)"
-                  />
-                </label>
-              </div>
-              <div class="workflow-transition-actions">
-                <BaseButton variant="danger" @click="removeTransition(index, setValue)">
-                  {{ t("common.delete") }}
-                </BaseButton>
-              </div>
-            </div>
-          </div>
-          <BaseEmptyState
-            v-else
-            tone="muted"
-            :message="t('system.workflow.emptyTransitionEditor')"
+          <BaseBanner
+            tone="info"
+            compact
+            :title="t('system.workflow.flow.bannerTitle')"
+            :description="t('system.workflow.flow.bannerDescription')"
           />
         </div>
       </template>
@@ -330,7 +510,10 @@ interface WorkflowFilterState {
   entityType: string;
   keyword: string;
   enabled: string;
+  completed: string;
 }
+
+type WorkflowView = "definitions" | "instances";
 
 interface DefinitionFormState {
   name: string;
@@ -355,6 +538,23 @@ interface InstanceFormState {
   entity_id: string;
   initial_state: string;
   context_text: string;
+}
+
+interface WorkflowFlowNode {
+  state: string;
+  x: number;
+  y: number;
+  level: number;
+}
+
+interface WorkflowFlowEdge {
+  uid: string;
+  from: string;
+  to: string;
+  label: string;
+  path: string;
+  labelX: number;
+  labelY: number;
 }
 
 const { t } = useI18n();
@@ -382,9 +582,12 @@ const transitionModalOpen = ref(false);
 const detailOpen = ref(false);
 const editingDefinition = ref<WorkflowDefinition | null>(null);
 const stateDraft = ref("");
+const selectedFlowState = ref("");
+const selectedFlowEdgeUid = ref("");
 const page = ref(1);
 const pageSize = ref(10);
 const showSummaryCards = useSummaryCardVisibility("system.workflow");
+const activeView = ref<WorkflowView>("definitions");
 
 const definitionFieldErrors = ref<Record<string, string>>({});
 const instanceFieldErrors = ref<Record<string, string>>({});
@@ -393,6 +596,7 @@ const filters = reactive<WorkflowFilterState>({
   entityType: "",
   keyword: "",
   enabled: "",
+  completed: "",
 });
 
 const definitionForm = ref<DefinitionFormState>(createEmptyDefinitionForm());
@@ -409,6 +613,18 @@ const canTransition = computed(() => hasPermission("system:workflow:transition")
 
 const enabledDefinitionCount = computed(() => definitions.value.filter((item) => item.enabled).length);
 const activeInstanceCount = computed(() => instances.value.filter((item) => !item.completed_at).length);
+const workflowViewOptions = computed(() => [
+  {
+    value: "definitions" as const,
+    label: t("system.workflow.view.definitions"),
+    description: t("system.workflow.view.definitionsDescription"),
+  },
+  {
+    value: "instances" as const,
+    label: t("system.workflow.view.instances"),
+    description: t("system.workflow.view.instancesDescription"),
+  },
+]);
 
 const entityTypeOptions = computed(() => {
   const values = new Set<string>();
@@ -420,29 +636,55 @@ const entityTypeOptions = computed(() => {
   ];
 });
 
-const filterFields = computed<SchemaFilterField[]>(() => [
-  {
-    key: "entityType",
-    label: t("system.workflow.field.entityType"),
-    type: "select",
-    options: entityTypeOptions.value,
-  },
-  {
-    key: "enabled",
-    label: t("system.workflow.field.enabled"),
-    type: "select",
-    options: [
-      { label: t("common.all"), value: "" },
-      { label: t("common.enabled"), value: "true" },
-      { label: t("common.disabled"), value: "false" },
-    ],
-  },
-  {
-    key: "keyword",
-    label: t("common.search"),
-    placeholder: t("system.workflow.placeholder.keyword"),
-  },
-]);
+const filterFields = computed<SchemaFilterField[]>(() =>
+  activeView.value === "definitions"
+    ? [
+        {
+          key: "entityType",
+          label: t("system.workflow.field.entityType"),
+          type: "select",
+          options: entityTypeOptions.value,
+        },
+        {
+          key: "enabled",
+          label: t("system.workflow.field.enabled"),
+          type: "select",
+          options: [
+            { label: t("common.all"), value: "" },
+            { label: t("common.enabled"), value: "true" },
+            { label: t("common.disabled"), value: "false" },
+          ],
+        },
+        {
+          key: "keyword",
+          label: t("common.search"),
+          placeholder: t("system.workflow.placeholder.definitionKeyword"),
+        },
+      ]
+    : [
+        {
+          key: "entityType",
+          label: t("system.workflow.field.entityType"),
+          type: "select",
+          options: entityTypeOptions.value,
+        },
+        {
+          key: "keyword",
+          label: t("common.search"),
+          placeholder: t("system.workflow.placeholder.instanceKeyword"),
+        },
+        {
+          key: "completed",
+          label: t("system.workflow.field.completedAt"),
+          type: "select",
+          options: [
+            { label: t("common.all"), value: "" },
+            { label: t("system.workflow.status.active"), value: "active" },
+            { label: t("system.workflow.status.completed"), value: "completed" },
+          ],
+        },
+      ],
+);
 
 const stateList = computed(() => definitionForm.value.states);
 const stateOptions = computed(() =>
@@ -469,12 +711,127 @@ const filteredDefinitions = computed(() => {
 const filteredInstances = computed(() => {
   return instances.value.filter((item) => {
     if (filters.entityType && item.entity_type !== filters.entityType) return false;
+    if (filters.completed === "active" && item.completed_at) return false;
+    if (filters.completed === "completed" && !item.completed_at) return false;
     if (!filters.keyword) return true;
     const keyword = filters.keyword.toLowerCase();
     return [item.entity_type, item.entity_id, item.current_state].some((value) =>
       value.toLowerCase().includes(keyword),
     );
   });
+});
+
+const selectedStateTransitions = computed(() =>
+  transitionList.value.filter((item) => item.from_state === selectedFlowState.value),
+);
+
+const flowCanvasWidth = computed(() => {
+  if (!flowNodes.value.length) return 920;
+  return Math.max(920, ...flowNodes.value.map((node) => node.x + 220 + 48));
+});
+
+const flowCanvasHeight = computed(() => {
+  if (!flowNodes.value.length) return 520;
+  return Math.max(520, ...flowNodes.value.map((node) => node.y + 122 + 40));
+});
+
+const flowNodes = computed<WorkflowFlowNode[]>(() => {
+  const states = stateList.value;
+  const offsetX = 32;
+  const offsetY = 28;
+  const gapX = 264;
+  const gapY = 132;
+
+  if (!states.length) return [];
+
+  const adjacency = new Map<string, string[]>();
+  states.forEach((state) => adjacency.set(state, []));
+  transitionList.value.forEach((transition) => {
+    if (!transition.from_state || !transition.to_state) return;
+    if (!adjacency.has(transition.from_state)) return;
+    adjacency.get(transition.from_state)?.push(transition.to_state);
+  });
+
+  const levelMap = new Map<string, number>();
+  const queue: string[] = [];
+  const defaultState = definitionForm.value.default_state;
+
+  if (defaultState && adjacency.has(defaultState)) {
+    levelMap.set(defaultState, 0);
+    queue.push(defaultState);
+  }
+
+  while (queue.length) {
+    const current = queue.shift();
+    if (!current) continue;
+    const currentLevel = levelMap.get(current) ?? 0;
+    for (const next of adjacency.get(current) ?? []) {
+      if (!adjacency.has(next) || levelMap.has(next)) continue;
+      levelMap.set(next, currentLevel + 1);
+      queue.push(next);
+    }
+  }
+
+  let fallbackLevel = levelMap.size ? Math.max(...levelMap.values()) + 1 : 0;
+  for (const state of states) {
+    if (!levelMap.has(state)) {
+      levelMap.set(state, fallbackLevel);
+      fallbackLevel += 1;
+    }
+  }
+
+  const grouped = new Map<number, string[]>();
+  states.forEach((state) => {
+    const level = levelMap.get(state) ?? 0;
+    const list = grouped.get(level) ?? [];
+    list.push(state);
+    grouped.set(level, list);
+  });
+
+  return Array.from(grouped.entries())
+    .sort(([left], [right]) => left - right)
+    .flatMap(([level, bucket]) =>
+      bucket.map((state, index) => ({
+        state,
+        level,
+        x: offsetX + level * gapX,
+        y: offsetY + index * gapY,
+      })),
+    );
+});
+const flowEdges = computed<WorkflowFlowEdge[]>(() => {
+  const nodeMap = new Map(flowNodes.value.map((node) => [node.state, node]));
+  const nodeWidth = 220;
+  const nodeHeight = 84;
+
+  return transitionList.value
+    .filter((item) => item.from_state && item.to_state)
+    .map((item) => {
+      const fromNode = nodeMap.get(item.from_state);
+      const toNode = nodeMap.get(item.to_state);
+      if (!fromNode || !toNode) return null;
+
+      const startX = fromNode.x + nodeWidth / 2;
+      const startY = fromNode.y + nodeHeight / 2;
+      const endX = toNode.x + nodeWidth / 2;
+      const endY = toNode.y + nodeHeight / 2;
+      const horizontalDirection = endX >= startX ? 1 : -1;
+      const curve = Math.max(48, Math.abs(endX - startX) * 0.35);
+      const controlStartX = startX + curve * horizontalDirection;
+      const controlEndX = endX - curve * horizontalDirection;
+      const path = `M ${startX} ${startY} C ${controlStartX} ${startY}, ${controlEndX} ${endY}, ${endX} ${endY}`;
+
+      return {
+        uid: item.uid,
+        from: item.from_state,
+        to: item.to_state,
+        label: item.trigger || t("system.workflow.flow.triggerPlaceholder"),
+        path,
+        labelX: (startX + endX) / 2,
+        labelY: (startY + endY) / 2,
+      };
+    })
+    .filter((edge): edge is WorkflowFlowEdge => Boolean(edge));
 });
 
 const definitionColumns = computed<SchemaTableColumn<WorkflowDefinition>[]>(() => [
@@ -839,14 +1196,25 @@ function updateInstanceForm(value: Record<string, unknown>) {
 function applyFilterState(value: Record<string, unknown>) {
   filters.entityType = String(value.entityType ?? "");
   filters.keyword = String(value.keyword ?? "");
-  filters.enabled = String(value.enabled ?? "");
+  filters.enabled = activeView.value === "definitions" ? String(value.enabled ?? "") : "";
+  filters.completed = activeView.value === "instances" ? String(value.completed ?? "") : "";
 }
 
 function resetFilters() {
   filters.entityType = "";
   filters.keyword = "";
   filters.enabled = "";
+  filters.completed = "";
   void loadWorkspace();
+}
+
+function setActiveView(view: WorkflowView) {
+  if (activeView.value === view) return;
+  activeView.value = view;
+  filters.keyword = "";
+  filters.enabled = "";
+  filters.completed = "";
+  page.value = 1;
 }
 
 function handlePageSizeChange(size: number) {
@@ -859,6 +1227,8 @@ function resetDefinitionForm() {
   definitionFieldErrors.value = {};
   definitionSubmitError.value = "";
   stateDraft.value = "";
+  selectedFlowState.value = "";
+  selectedFlowEdgeUid.value = "";
 }
 
 function closeDefinitionModal() {
@@ -870,6 +1240,7 @@ function closeDefinitionModal() {
 function openCreateDefinition() {
   editingDefinition.value = null;
   resetDefinitionForm();
+  selectFlowState(definitionForm.value.states[0] ?? "");
   definitionModalOpen.value = true;
 }
 
@@ -884,6 +1255,7 @@ function openEditDefinition(item: WorkflowDefinition) {
     states: [...item.states],
     transitions: item.transitions.map((rule) => createTransitionEditorState(rule)),
   };
+  selectFlowState(item.states[0] ?? "");
   definitionFieldErrors.value = {};
   definitionSubmitError.value = "";
   definitionModalOpen.value = true;
@@ -897,6 +1269,7 @@ function appendState(setValue: (value: unknown) => void) {
   if (!definitionForm.value.default_state) {
     definitionForm.value.default_state = next;
   }
+  selectFlowState(next);
   setValue(nextStates);
   stateDraft.value = "";
 }
@@ -910,6 +1283,15 @@ function removeState(state: string, setValue: (value: unknown) => void) {
   definitionForm.value.transitions = definitionForm.value.transitions.filter(
     (item) => item.from_state !== state && item.to_state !== state,
   );
+  if (selectedFlowState.value === state) {
+    selectFlowState(nextStates[0] ?? "");
+  }
+  if (selectedFlowEdgeUid.value) {
+    const edgeStillExists = definitionForm.value.transitions.some((item) => item.uid === selectedFlowEdgeUid.value);
+    if (!edgeStillExists) {
+      selectedFlowEdgeUid.value = "";
+    }
+  }
   setValue(nextStates);
 }
 
@@ -925,6 +1307,24 @@ function removeTransition(index: number, setValue: (value: unknown) => void) {
   setValue(nextTransitions);
 }
 
+function appendTransitionForState(fromState: string, setValue: (value: unknown) => void) {
+  selectFlowState(fromState);
+  const created = createTransitionEditorState({
+    from_state: fromState,
+    to_state: "",
+    trigger: "",
+    permissions: [],
+    guard_expression: null,
+  });
+  const nextTransitions = [
+    ...transitionList.value,
+    created,
+  ];
+  definitionForm.value.transitions = nextTransitions;
+  selectedFlowEdgeUid.value = created.uid;
+  setValue(nextTransitions);
+}
+
 function updateTransition(
   index: number,
   key: keyof TransitionEditorState,
@@ -936,6 +1336,48 @@ function updateTransition(
   );
   definitionForm.value.transitions = nextTransitions;
   setValue(nextTransitions);
+}
+
+function updateTransitionByUid(
+  uid: string,
+  key: keyof TransitionEditorState,
+  value: string,
+  setValue: (value: unknown) => void,
+) {
+  const nextTransitions = transitionList.value.map((item) =>
+    item.uid === uid ? { ...item, [key]: value } : item,
+  );
+  definitionForm.value.transitions = nextTransitions;
+  setValue(nextTransitions);
+}
+
+function removeTransitionByUid(uid: string, setValue: (value: unknown) => void) {
+  const nextTransitions = transitionList.value.filter((item) => item.uid !== uid);
+  definitionForm.value.transitions = nextTransitions;
+  if (selectedFlowEdgeUid.value === uid) {
+    selectedFlowEdgeUid.value = "";
+  }
+  setValue(nextTransitions);
+}
+
+function setDefaultState(state: string) {
+  definitionForm.value.default_state = state;
+}
+
+function selectFlowState(state: string) {
+  selectedFlowState.value = state;
+  selectedFlowEdgeUid.value = "";
+}
+
+function selectFlowEdge(uid: string) {
+  const edge = transitionList.value.find((item) => item.uid === uid);
+  if (!edge) return;
+  selectedFlowState.value = edge.from_state;
+  selectedFlowEdgeUid.value = uid;
+}
+
+function getStateOutgoingTransitions(state: string) {
+  return transitionList.value.filter((item) => item.from_state === state);
 }
 
 function validateDefinitionForm(): boolean {
@@ -1209,6 +1651,287 @@ onMounted(() => {
   gap: 0.875rem;
 }
 
+.workflow-flow-shell {
+  display: grid;
+  gap: 1rem;
+  --workflow-accent: var(--color-action-primary);
+  --workflow-accent-strong: var(--color-action-primary-strong);
+  --workflow-accent-soft: var(--color-action-primary-soft);
+  --workflow-border: color-mix(in srgb, var(--workflow-accent) 16%, var(--color-border-default));
+  --workflow-border-strong: color-mix(in srgb, var(--workflow-accent) 28%, var(--color-border-default));
+  --workflow-surface: color-mix(in srgb, var(--color-bg-surface) 94%, white);
+  --workflow-surface-soft: color-mix(in srgb, var(--color-bg-page-muted, var(--color-bg-surface-alt)) 72%, white);
+  --workflow-accent-bg: color-mix(in srgb, var(--workflow-accent-soft) 72%, white);
+  --workflow-accent-bg-strong: color-mix(in srgb, var(--workflow-accent-soft) 90%, white);
+}
+
+.workflow-flow-topbar {
+  display: grid;
+  gap: 0.875rem;
+  padding: 1rem;
+  border: 1px solid var(--workflow-border);
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--workflow-accent-soft) 64%, white), transparent 38%),
+    color-mix(in srgb, var(--workflow-surface) 96%, white);
+}
+
+.workflow-flow-topbar strong,
+.workflow-flow-inspector__header strong,
+.workflow-transition-card__summary strong {
+  color: var(--monitor-text-primary, #1e293b);
+}
+
+.workflow-flow-topbar p,
+.workflow-flow-inspector__header p,
+.workflow-transition-card__summary span {
+  margin: 0.35rem 0 0;
+  color: var(--monitor-text-secondary, #475569);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.workflow-flow-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.8fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.workflow-flow-board,
+.workflow-flow-inspector,
+.workflow-flow-links {
+  padding: 1rem;
+  border: 1px solid var(--workflow-border);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--workflow-surface) 96%, white);
+}
+
+.workflow-flow-board {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.workflow-flow-canvas {
+  position: relative;
+  min-height: 520px;
+  overflow: auto;
+}
+
+.workflow-flow-empty-state {
+  min-height: 280px;
+  place-content: center;
+  align-items: center;
+  text-align: center;
+  border: 1px dashed var(--workflow-border-strong);
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at top, color-mix(in srgb, var(--workflow-accent-soft) 62%, white), transparent 52%),
+    color-mix(in srgb, var(--workflow-surface-soft) 88%, white);
+}
+
+.workflow-flow-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: color-mix(in srgb, var(--workflow-accent) 72%, transparent);
+}
+
+.workflow-flow-edge {
+  cursor: pointer;
+}
+
+.workflow-flow-edge__hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+}
+
+.workflow-flow-edge__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  opacity: 0.72;
+}
+
+.workflow-flow-edge-active .workflow-flow-edge__line {
+  opacity: 1;
+  stroke-width: 3;
+}
+
+.workflow-flow-edge-selected .workflow-flow-edge__line {
+  opacity: 1;
+  stroke-width: 3.4;
+  color: color-mix(in srgb, var(--workflow-accent-strong) 74%, white);
+}
+
+.workflow-flow-edge__label {
+  fill: color-mix(in srgb, var(--color-text-secondary) 92%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.workflow-flow-edge-selected .workflow-flow-edge__label {
+  fill: var(--workflow-accent-strong);
+}
+
+.workflow-flow-node-shell {
+  position: absolute;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.workflow-flow-node {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+  width: 220px;
+  min-height: 84px;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--workflow-border);
+  border-radius: 0.95rem;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--workflow-surface) 98%, white) 0%,
+      color-mix(in srgb, var(--workflow-surface-soft) 94%, white) 100%
+    );
+  color: var(--monitor-text-primary, #1e293b);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+
+.workflow-flow-node:hover {
+  border-color: color-mix(in srgb, var(--workflow-accent) 28%, transparent);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+  transform: translateY(-1px);
+}
+
+.workflow-flow-node-active {
+  border-color: color-mix(in srgb, var(--workflow-accent) 42%, transparent);
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--workflow-accent-soft) 76%, white), transparent 48%),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--workflow-surface) 98%, white) 0%,
+      color-mix(in srgb, var(--workflow-accent-bg) 88%, white) 100%
+    );
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--workflow-accent) 14%, transparent);
+}
+
+.workflow-flow-node__quick-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 0.8rem;
+  border: 1px dashed color-mix(in srgb, var(--workflow-accent) 32%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--workflow-accent-bg) 92%, white);
+  color: var(--workflow-accent-strong);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease, transform 120ms ease;
+}
+
+.workflow-flow-node__quick-action:hover {
+  border-color: color-mix(in srgb, var(--workflow-accent) 48%, transparent);
+  background: color-mix(in srgb, var(--workflow-accent-bg-strong) 94%, white);
+  transform: translateY(-1px);
+}
+
+.workflow-flow-node-default {
+  position: relative;
+}
+
+.workflow-flow-node-default::before {
+  content: "";
+  position: absolute;
+  left: 0.7rem;
+  top: 0.7rem;
+  bottom: 0.7rem;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--workflow-accent) 88%, white) 0%,
+    color-mix(in srgb, var(--workflow-accent-strong) 76%, white) 100%
+  );
+}
+
+.workflow-flow-node__title {
+  padding-left: 0.6rem;
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.workflow-flow-node__meta {
+  padding-left: 0.6rem;
+  color: var(--monitor-text-secondary, #64748b);
+  font-size: 0.78rem;
+}
+
+.workflow-flow-inspector {
+  display: grid;
+  gap: 1rem;
+}
+
+.workflow-flow-inspector-empty {
+  min-height: 180px;
+  align-items: center;
+}
+
+.workflow-flow-inspector__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.workflow-flow-inspector__actions,
+.workflow-flow-edges__toolbar {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.workflow-flow-edges {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.workflow-transition-card__summary {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.workflow-flow-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.workflow-flow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 36px;
+  padding: 0 0.85rem;
+  border: 1px dashed var(--workflow-border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--workflow-surface-soft) 88%, white);
+  color: var(--monitor-text-primary, #1e293b);
+  font-size: 0.85rem;
+}
+
+.workflow-flow-link__meta {
+  color: var(--monitor-text-secondary, #64748b);
+}
+
 .workflow-editor-toolbar {
   display: flex;
   gap: 0.75rem;
@@ -1225,10 +1948,10 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  border: 1px solid var(--monitor-border, rgba(61, 89, 140, 0.18));
+  border: 1px solid var(--workflow-border);
   border-radius: 999px;
   padding: 0.4rem 0.8rem;
-  background: var(--monitor-surface, rgba(248, 250, 252, 0.92));
+  background: color-mix(in srgb, var(--workflow-surface-soft) 92%, white);
   color: var(--monitor-text-primary, #1e293b);
   cursor: pointer;
 }
@@ -1242,9 +1965,15 @@ onMounted(() => {
   display: grid;
   gap: 0.875rem;
   padding: 1rem;
-  border: 1px solid var(--monitor-border, rgba(61, 89, 140, 0.18));
+  border: 1px solid var(--workflow-border);
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.88);
+  background: color-mix(in srgb, var(--workflow-surface) 94%, white);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.workflow-transition-card-selected {
+  border-color: color-mix(in srgb, var(--workflow-accent) 36%, transparent);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--workflow-accent) 12%, transparent);
 }
 
 .workflow-transition-grid {
@@ -1276,6 +2005,15 @@ onMounted(() => {
 }
 
 @media (max-width: 900px) {
+  .workflow-flow-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-flow-canvas {
+    min-height: 680px;
+  }
+
+  .workflow-flow-inspector__header,
   .workflow-editor-toolbar,
   .workflow-transition-actions {
     flex-direction: column;

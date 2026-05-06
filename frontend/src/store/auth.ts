@@ -55,17 +55,22 @@ export const useAuthStore = defineStore("auth", {
     },
 
     async login(payload: LoginPayload) {
-      const accessStore = useAccessStore();
       const result = await loginApi(payload);
-      this.token = result.access_token;
-      this.currentUser = result.user;
-      setAccessToken(result.access_token);
-      if (result.user.current_session_id) {
-        window.sessionStorage.setItem(LOGIN_SESSION_FLASH_KEY, result.user.current_session_id);
+      await this.completeLogin(result.access_token, result.user);
+      return result.user;
+    },
+
+    async completeLogin(token: string, user?: CurrentUser | null) {
+      const accessStore = useAccessStore();
+      this.token = token;
+      setAccessToken(token);
+      this.currentUser = user ?? (await fetchCurrentUser());
+      if (this.currentUser?.current_session_id) {
+        window.sessionStorage.setItem(LOGIN_SESSION_FLASH_KEY, this.currentUser.current_session_id);
       }
       await accessStore.refresh();
       this.initialized = true;
-      return result.user;
+      return this.currentUser;
     },
 
     async fetchCurrentUser() {

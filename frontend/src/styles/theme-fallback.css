@@ -77,12 +77,12 @@
   --button-radius: 10px;
   --button-padding-x: 14px;
   --button-padding-y: 8px;
-  --button-primary-bg: linear-gradient(180deg, #2f6cae 0%, #235684 100%);
+  --button-primary-bg: linear-gradient(180deg, var(--color-action-primary) 0%, var(--color-action-primary-strong) 100%);
   --button-primary-text: #ffffff;
-  --button-primary-shadow: 0 12px 24px rgba(35, 86, 132, 0.22);
-  --button-secondary-bg: rgba(47, 108, 174, 0.08);
-  --button-secondary-border: rgba(47, 108, 174, 0.18);
-  --button-secondary-text: #1d4f82;
+  --button-primary-shadow: 0 12px 24px color-mix(in srgb, var(--color-action-primary) 24%, transparent);
+  --button-secondary-bg: color-mix(in srgb, var(--color-action-primary-soft) 58%, white);
+  --button-secondary-border: color-mix(in srgb, var(--color-action-primary) 18%, transparent);
+  --button-secondary-text: var(--color-action-primary-strong);
   --button-danger-bg: linear-gradient(180deg, #cb5a41 0%, #a7402a 100%);
   --button-danger-text: #ffffff;
   --button-danger-shadow: 0 12px 24px rgba(167, 64, 42, 0.2);
@@ -90,8 +90,8 @@
 
   --input-bg: #fbfcfe;
   --input-border: rgba(22, 44, 66, 0.22);
-  --input-focus-border: rgba(47, 108, 174, 0.42);
-  --input-focus-ring: 0 0 0 4px rgba(47, 108, 174, 0.08);
+  --input-focus-border: color-mix(in srgb, var(--color-action-primary) 42%, transparent);
+  --input-focus-ring: 0 0 0 4px color-mix(in srgb, var(--color-action-primary) 8%, transparent);
 
   /* Legacy aliases kept only as startup fallback */
   --color-bg: var(--color-bg-page);
@@ -102,7 +102,7 @@
   --color-primary: var(--color-action-primary);
   --color-primary-strong: var(--color-action-primary-strong);
   --color-primary-soft: var(--color-action-primary-soft);
-  --color-primary-50: #eff6ff;
+  --color-primary-50: color-mix(in srgb, var(--color-action-primary-soft) 88%, white);
   --color-success: var(--color-status-success);
   --color-success-soft: var(--color-status-success-soft);
   --color-success-50: #e5f5ec;

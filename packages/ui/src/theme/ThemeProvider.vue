@@ -22,8 +22,6 @@ interface Props {
   initialMode?: "light" | "dark" | "auto";
   /** 初始预设（后端配置传入） */
   initialPreset?: string;
-  /** 初始密度 */
-  initialDensity?: "compact" | "default" | "comfortable";
   /** 初始品牌色相 */
   initialCustomHue?: number;
   /** 初始品牌饱和度 */
@@ -37,7 +35,6 @@ const props = defineProps<Props>();
 const theme = useTheme({
   initialMode: props.initialMode,
   initialPreset: props.initialPreset as any,
-  initialDensity: props.initialDensity,
   initialCustomHue: props.initialCustomHue,
   initialCustomSaturation: props.initialCustomSaturation,
   allowUserOverride: props.allowUserOverride,
@@ -53,7 +50,6 @@ watch(
   () => ({
     mode: props.initialMode,
     preset: props.initialPreset,
-    density: props.initialDensity,
     hue: props.initialCustomHue,
     saturation: props.initialCustomSaturation,
     allowUserOverride: props.allowUserOverride,
@@ -63,7 +59,6 @@ watch(
     theme.commitTheme({
       mode: next.mode,
       preset: next.preset as any,
-      density: next.density,
       customHue: next.hue,
       customSaturation: next.saturation,
     });

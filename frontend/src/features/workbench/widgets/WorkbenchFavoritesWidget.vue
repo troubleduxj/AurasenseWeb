@@ -1,7 +1,8 @@
 <template>
   <WorkbenchWidgetShell
-    title="收藏入口"
-    description="保留常用页面，作为稳定快捷入口。"
+    :eyebrow="t('home.workbench.favoritesEyebrow')"
+    :title="t('home.workbench.favoritesTitle')"
+    :description="t('home.workbench.favoritesDescription')"
   >
     <div v-if="favoriteItems.length > 0" class="favorite-grid">
       <RouterLink
@@ -18,10 +19,10 @@
           <button
             type="button"
             class="favorite-card__remove"
-            title="取消收藏"
+            :title="t('home.workbench.favoriteRemove')"
             @click.prevent.stop="removeFavorite(item.path)"
           >
-            取消
+            {{ t("common.delete") }}
           </button>
         </div>
         <span class="favorite-card__description">{{ item.description || item.path }}</span>
@@ -29,8 +30,8 @@
     </div>
     <div v-else class="base-banner base-banner-compact">
       <div class="base-banner-copy">
-        <strong>还没有收藏入口</strong>
-        <p>顶部标签页已经支持“收藏当前页”，收藏后这里会长期保留高频页面入口。</p>
+        <strong>{{ t("home.workbench.favoritesEmptyTitle") }}</strong>
+        <p>{{ t("home.workbench.favoritesEmptyDescription") }}</p>
       </div>
     </div>
   </WorkbenchWidgetShell>
@@ -40,6 +41,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { Icon } from "@iconify/vue";
+import { useI18n } from "vue-i18n";
 
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 import {
@@ -47,8 +49,10 @@ import {
   removeWorkbenchFavorite,
   WORKBENCH_FAVORITES_UPDATED,
 } from "@/features/workbench/favorites";
+import { resolveWorkbenchRouteLabels } from "@/features/workbench/routeLabels";
 import { useAuthStore } from "@/store/auth";
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const refreshToken = ref(0);
 
@@ -57,7 +61,12 @@ const favoriteItems = computed(() => {
   const userIdentity =
     authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
   void currentRefreshToken;
-  return loadWorkbenchFavorites(userIdentity).slice(0, 4);
+  return loadWorkbenchFavorites(userIdentity)
+    .slice(0, 4)
+    .map((item) => ({
+      ...item,
+      ...resolveWorkbenchRouteLabels(item.path, item.title, item.description),
+    }));
 });
 
 function handleFavoritesUpdated() {

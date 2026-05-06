@@ -1,11 +1,8 @@
 export type PageHeaderMode = "default" | "compact" | "hidden";
 export type ToolbarMode = "default" | "compact" | "hidden";
-export type TableDensity = "comfortable" | "compact";
 export type PaginationMode = "simple" | "full";
-export type ContentDensity = "comfortable" | "compact";
 export type SidebarMode = "grouped" | "flat";
 export type ThemeMode = "light" | "dark" | "auto";
-export type ThemeDensity = "compact" | "default" | "comfortable";
 
 export interface ThemeBrandSettings {
   hue?: number;
@@ -15,7 +12,6 @@ export interface ThemeBrandSettings {
 export interface ThemeSettings {
   mode?: ThemeMode;
   preset?: string;
-  density?: ThemeDensity;
   brand?: ThemeBrandSettings;
   primary_hue?: number;
   allow_user_override?: boolean;
@@ -31,7 +27,6 @@ export interface BrandingSettings {
 export interface LayoutSettings {
   sidebar_collapsed_default?: boolean;
   header_sticky?: boolean;
-  content_density?: ContentDensity;
   page_padding?: "normal" | "compact";
 }
 
@@ -57,7 +52,6 @@ export interface PageSettingsConfig {
 export interface TableSettingItem {
   page_size?: number;
   page_size_options?: number[];
-  density?: TableDensity;
   pagination_mode?: PaginationMode;
   show_total?: boolean;
   show_page_size_selector?: boolean;

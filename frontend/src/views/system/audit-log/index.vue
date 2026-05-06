@@ -14,7 +14,7 @@
     </MonitorPageHeader>
 
     <div v-if="showSummaryCards" class="summary-strip">
-      <MonitorStatCard :label="t('system.auditLog.stats.events')" :value="logs.length" :note="t('system.auditLog.stats.eventsNote')" tone="accent" />
+      <MonitorStatCard :label="t('system.auditLog.stats.events')" :value="totalLogs" :note="t('system.auditLog.stats.eventsNote')" tone="accent" />
       <MonitorStatCard :label="t('system.auditLog.stats.success')" :value="successCount" :note="t('system.auditLog.stats.successNote')" />
       <MonitorStatCard :label="t('system.auditLog.stats.failed')" :value="failedCount" :note="t('system.auditLog.stats.failedNote')" tone="warning" />
       <MonitorStatCard :label="t('system.auditLog.stats.authEvents')" :value="authEventCount" :note="t('system.auditLog.stats.authEventsNote')" />
@@ -128,6 +128,7 @@ const router = useRouter();
 const loading = ref(true);
 const errorMessage = ref("");
 const logs = ref<SystemAuditLog[]>([]);
+const totalLogs = ref(0);
 const detailLog = ref<SystemAuditLog | null>(null);
 const copySuccessMessage = ref("");
 const page = ref(1);
@@ -355,6 +356,7 @@ function applyFilterState(next: Record<string, string>) {
   filters.targetType = next.targetType ?? "";
   filters.targetId = next.targetId ?? "";
   filters.keyword = next.keyword ?? "";
+  page.value = 1;
 }
 
 function statusTone(status: string): string {
@@ -550,11 +552,10 @@ function jumpToCurrentFilter() {
 async function loadWorkspace() {
   loading.value = true;
   errorMessage.value = "";
-  page.value = 1;
   pushFilterQuery();
 
   try {
-    logs.value = await fetchSystemAuditLogs({
+    const result = await fetchSystemAuditLogs({
       module: filters.module || undefined,
       action: filters.action || undefined,
       status: filters.status || undefined,
@@ -562,8 +563,13 @@ async function loadWorkspace() {
       target_type: filters.targetType || undefined,
       target_id: filters.targetId.trim() || undefined,
       keyword: filters.keyword.trim() || undefined,
-      limit: 200,
+      page: page.value,
+      page_size: pageSize.value,
     });
+    logs.value = result.items;
+    totalLogs.value = result.total;
+    page.value = result.page;
+    pageSize.value = result.page_size;
     maybeOpenDetailFromQuery();
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : t("system.auditLog.loadError");
@@ -581,7 +587,15 @@ watch(
   () => route.query,
   () => {
     syncFiltersFromQuery();
+    page.value = 1;
   },
 );
+
+watch([page, pageSize], ([nextPage, nextPageSize], [prevPage, prevPageSize]) => {
+  if (nextPage === prevPage && nextPageSize === prevPageSize) {
+    return;
+  }
+  void loadWorkspace();
+});
 </script>
 

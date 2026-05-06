@@ -74,6 +74,38 @@ def test_delete_definition_is_blocked_when_instances_exist(client, auth_headers)
     assert delete_response.status_code == 409
 
 
+def test_list_workflow_instances_does_not_conflict_with_definition_detail_route(
+    client, auth_headers
+):
+    create_response = _create_definition(
+        client,
+        auth_headers,
+        entity_type="list_instances_workflow",
+    )
+    assert create_response.status_code == 201
+
+    instance_response = client.post(
+        "/api/v1/system/workflows/instances",
+        headers=auth_headers,
+        json={
+            "entity_type": "list_instances_workflow",
+            "entity_id": "RO-LIST-001",
+            "initial_state": "draft",
+            "context": {"source": "test"},
+        },
+    )
+    assert instance_response.status_code == 201
+
+    list_response = client.get(
+        "/api/v1/system/workflows/instances",
+        headers=auth_headers,
+    )
+    assert list_response.status_code == 200
+    payload = list_response.json()
+    assert isinstance(payload, list)
+    assert any(item["entity_id"] == "RO-LIST-001" for item in payload)
+
+
 def test_transition_workflow_instance_persists_history(client, auth_headers):
     create_response = _create_definition(
         client,

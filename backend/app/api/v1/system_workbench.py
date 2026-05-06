@@ -71,6 +71,19 @@ def _is_high_priority(priority: str | None) -> bool:
     return (priority or "").lower() in {"high", "critical", "urgent"}
 
 
+def _append_health_reason(
+    reasons: list[dict[str, object]],
+    code: str,
+    count: int,
+) -> None:
+    reasons.append(
+        {
+            "code": code,
+            "count": count,
+        }
+    )
+
+
 def _resolve_notification_event_from_values(
     *,
     category: str | None,
@@ -588,19 +601,19 @@ async def get_workbench_overview(
 
     base_url = str(request.base_url).rstrip("/")
     health_status = "healthy"
-    health_reasons: list[str] = []
+    health_reasons: list[dict[str, object]] = []
     if plugin_anomaly_count > 0:
-        health_reasons.append(f"存在 {plugin_anomaly_count} 个插件迁移异常")
+        _append_health_reason(health_reasons, "plugin_anomaly", plugin_anomaly_count)
     if task_failed_count > 0:
-        health_reasons.append(f"存在 {task_failed_count} 个失败任务")
+        _append_health_reason(health_reasons, "failed_task", task_failed_count)
     if scheduled_job_error_count > 0:
-        health_reasons.append(f"存在 {scheduled_job_error_count} 个调度失败任务")
+        _append_health_reason(health_reasons, "scheduled_job_error", scheduled_job_error_count)
     if expiring_api_key_count > 0:
-        health_reasons.append(f"{expiring_api_key_count} 个 API Key 将在 7 天内过期")
+        _append_health_reason(health_reasons, "expiring_api_key", expiring_api_key_count)
     if high_priority_unread_count > 0:
-        health_reasons.append(f"{high_priority_unread_count} 条高优先级通知待处理")
+        _append_health_reason(health_reasons, "high_priority_notification", high_priority_unread_count)
     if failed_login_count >= 3:
-        health_reasons.append(f"近期检测到 {failed_login_count} 次失败登录")
+        _append_health_reason(health_reasons, "failed_login", failed_login_count)
 
     if (
         plugin_anomaly_count >= 3

@@ -1,23 +1,23 @@
 <template>
   <WorkbenchWidgetShell
-    title="告警摘要"
-    description="聚焦当前告警压力和最近异常事件，作为运维角色的第一观察点。"
-    link-label="进入告警中心"
+    :title="t('dashboard.widgets.deviceAlarmSummary.title')"
+    :description="t('dashboard.widgets.deviceAlarmSummary.description')"
+    :link-label="t('dashboard.widgets.deviceAlarmSummary.linkLabel')"
     link-to="/monitor/alarm/monitoring"
-    :status-message="loading ? '正在加载告警数据...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.deviceAlarmSummary.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
       <div class="alarm-summary-layout">
       <div class="summary-strip">
         <article class="summary-card summary-card-accent">
-          <label>活动告警</label>
+          <label>{{ t("dashboard.widgets.deviceAlarmSummary.cards.active.label") }}</label>
           <strong>{{ activeCount }}</strong>
-          <p>当前仍处于活动中的告警记录。</p>
+          <p>{{ t("dashboard.widgets.deviceAlarmSummary.cards.active.note") }}</p>
         </article>
         <article class="summary-card base-card-warning">
-          <label>严重告警</label>
+          <label>{{ t("dashboard.widgets.deviceAlarmSummary.cards.critical.label") }}</label>
           <strong>{{ criticalCount }}</strong>
-          <p>需要优先处理的严重级事件。</p>
+          <p>{{ t("dashboard.widgets.deviceAlarmSummary.cards.critical.note") }}</p>
         </article>
       </div>
 
@@ -30,7 +30,7 @@
           <p>{{ alarm.device_name || alarm.device_id }} · {{ formatDateTime(alarm.first_triggered_at) }}</p>
         </article>
         <div v-if="recentAlarms.length === 0" class="empty-list-state">
-          <span>当前暂无可展示的告警记录。</span>
+          <span>{{ t("dashboard.widgets.deviceAlarmSummary.empty") }}</span>
         </div>
       </div>
       </div>
@@ -39,6 +39,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import {
   fetchWorkbenchOverview,
@@ -48,10 +49,11 @@ import { formatDateTime } from "@/features/monitor/formatters";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
+const { t } = useI18n();
 const alarmLevelMap: Record<string, string> = {
-  info: "提示",
-  warning: "预警",
-  critical: "严重",
+  info: t("dashboard.widgets.deviceAlarmSummary.levels.info"),
+  warning: t("dashboard.widgets.deviceAlarmSummary.levels.warning"),
+  critical: t("dashboard.widgets.deviceAlarmSummary.levels.critical"),
 };
 
 const loading = ref(true);
@@ -76,7 +78,7 @@ async function loadWidget() {
     );
     recentAlarms.value = overview.monitor?.recent_alarms ?? [];
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载告警摘要失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.deviceAlarmSummary.loadError");
   } finally {
     loading.value = false;
   }

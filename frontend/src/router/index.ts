@@ -17,6 +17,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import("@/views/system/login/index.vue"),
     meta: { public: true, requiresAuth: false },
   },
+  {
+    path: "/login/callback",
+    name: "LoginCallback",
+    component: () => import("@/views/system/login/callback.vue"),
+    meta: { public: true, requiresAuth: false },
+  },
   // 动态插件路由从注册表构建
   ...buildDynamicRoutes(),
 ];
@@ -38,7 +44,7 @@ router.beforeEach(async (to) => {
 
   await authStore.initialize();
 
-  if (to.name === "Login" && authStore.isAuthenticated) {
+  if ((to.name === "Login" || to.name === "LoginCallback") && authStore.isAuthenticated) {
     return { path: resolveFirstAccessiblePath(), replace: true };
   }
 

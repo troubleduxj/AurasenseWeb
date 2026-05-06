@@ -15,11 +15,19 @@
     </MonitorPageHeader>
 
     <div v-if="showSummaryCards" class="summary-strip">
-      <MonitorStatCard :label="t('system.role.stats.total')" :value="roles.length" :note="t('system.role.stats.totalNote')" tone="accent" />
-      <MonitorStatCard :label="t('system.role.stats.enabled')" :value="enabledCount" :note="t('system.role.stats.enabledNote')" />
-      <MonitorStatCard :label="t('system.role.stats.system')" :value="systemCount" :note="t('system.role.stats.systemNote')" tone="warning" />
+      <MonitorStatCard
+        v-for="item in summaryItems"
+        :key="item.key"
+        :label="item.label"
+        :value="item.value"
+        :note="item.note"
+        :tone="item.tone"
+      />
     </div>
 
+    <div v-if="resourceRegistryError" class="state-banner state-banner-warning">
+      {{ resourceRegistryError }}
+    </div>
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
     <SchemaFilterBar
@@ -141,6 +149,12 @@ import type { SchemaFilterField } from "@/components/common/filterSchema";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
 import { useCrudDialog } from "@/composables/useCrudDialog";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
+import {
+  buildResourceFilterFields,
+  buildResourceSummaryItems,
+} from "@/features/admin/resourceAdapters";
+import type { AdminResourceMeta } from "@/features/admin/resourceTypes";
+import { useAdminResourceMetadata } from "@/features/admin/useAdminResourceMetadata";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { hasPermission } from "@/features/system/access";
@@ -238,6 +252,11 @@ const roles = ref<SystemRole[]>([]);
 const menus = ref<SystemMenu[]>([]);
 const fieldErrors = ref<Record<string, string>>({});
 const showSummaryCards = useSummaryCardVisibility("system.role");
+const roleResource = ref<AdminResourceMeta | null>(null);
+const {
+  errorMessage: resourceRegistryError,
+  loadResources: loadAdminResources,
+} = useAdminResourceMetadata();
 
 const {
   loading,
@@ -269,39 +288,38 @@ const {
   },
 });
 
-const enabledCount = computed(() => roles.value.filter((item) => item.enabled).length);
-const systemCount = computed(() => roles.value.filter((item) => item.is_system).length);
 const canCreateRoles = computed(() => hasPermission("system:role:create"));
 const canUpdateRoles = computed(() => hasPermission("system:role:update"));
 const canDeleteRoles = computed(() => hasPermission("system:role:delete"));
 
-const filterFields = computed<SchemaFilterField[]>(() => [
-  {
-    key: "keyword",
-    label: t("system.role.field.keyword"),
-    placeholder: t("system.role.placeholder.keyword"),
-  },
-  {
-    key: "enabled",
-    label: t("system.role.field.status"),
-    type: "select",
-    options: [
-      { label: t("system.role.statusFilter.all"), value: "" },
-      { label: t("common.enabled"), value: "true" },
-      { label: t("common.disabled"), value: "false" },
-    ],
-  },
-  {
-    key: "is_system",
-    label: t("system.role.field.roleType"),
-    type: "select",
-    options: [
-      { label: t("system.role.typeFilter.all"), value: "" },
-      { label: t("system.role.typeFilter.system"), value: "true" },
-      { label: t("system.role.typeFilter.custom"), value: "false" },
-    ],
-  },
-]);
+const summaryItems = computed(() =>
+  buildResourceSummaryItems(roles.value, roles.value.length, [
+    {
+      kind: "total",
+      label: t("system.role.stats.total"),
+      note: t("system.role.stats.totalNote"),
+      tone: "accent",
+    },
+    {
+      kind: "truthy-count",
+      field: "enabled",
+      label: t("system.role.stats.enabled"),
+      note: t("system.role.stats.enabledNote"),
+    },
+    {
+      key: "system",
+      kind: "truthy-count",
+      field: "is_system",
+      label: t("system.role.stats.system"),
+      note: t("system.role.stats.systemNote"),
+      tone: "warning",
+    },
+  ]),
+);
+
+const filterFields = computed<SchemaFilterField[]>(() =>
+  roleResource.value ? buildRoleFilterFieldsFromResource(roleResource.value) : buildFallbackRoleFilterFields(),
+);
 
 const filteredRoles = computed(() => {
   let result = roles.value;
@@ -515,6 +533,75 @@ function createEmptyForm(): RoleFormState {
   };
 }
 
+function buildFallbackRoleFilterFields(): SchemaFilterField[] {
+  return [
+    {
+      key: "keyword",
+      label: t("system.role.field.keyword"),
+      placeholder: t("system.role.placeholder.keyword"),
+    },
+    {
+      key: "enabled",
+      label: t("system.role.field.status"),
+      type: "select",
+      options: [
+        { label: t("system.role.statusFilter.all"), value: "" },
+        { label: t("common.enabled"), value: "true" },
+        { label: t("common.disabled"), value: "false" },
+      ],
+    },
+    {
+      key: "is_system",
+      label: t("system.role.field.roleType"),
+      type: "select",
+      options: [
+        { label: t("system.role.typeFilter.all"), value: "" },
+        { label: t("system.role.typeFilter.system"), value: "true" },
+        { label: t("system.role.typeFilter.custom"), value: "false" },
+      ],
+    },
+  ];
+}
+
+function buildRoleFilterFieldsFromResource(resource: AdminResourceMeta): SchemaFilterField[] {
+  return buildResourceFilterFields(resource).map((field) => {
+    if (field.key === "q") {
+      return {
+        ...field,
+        key: "keyword",
+        label: t("system.role.field.keyword"),
+        placeholder: t("system.role.placeholder.keyword"),
+      };
+    }
+
+    if (field.key === "enabled") {
+      return {
+        ...field,
+        label: t("system.role.field.status"),
+        options: [
+          { label: t("system.role.statusFilter.all"), value: "" },
+          { label: t("common.enabled"), value: "true" },
+          { label: t("common.disabled"), value: "false" },
+        ],
+      };
+    }
+
+    if (field.key === "is_system") {
+      return {
+        ...field,
+        label: t("system.role.field.roleType"),
+        options: [
+          { label: t("system.role.typeFilter.all"), value: "" },
+          { label: t("system.role.typeFilter.system"), value: "true" },
+          { label: t("system.role.typeFilter.custom"), value: "false" },
+        ],
+      };
+    }
+
+    return field;
+  });
+}
+
 function formatFallbackLabel(value: string): string {
   return value
     .split(/[-_]/)
@@ -660,6 +747,16 @@ async function loadWorkspace() {
   }, t("system.role.loadError"));
 }
 
+async function loadRoleResource() {
+  await loadAdminResources(
+    [{ model: "SystemRole", target: roleResource }],
+    {
+      missing: "角色资源元数据未注册，页面已切换为兼容模式。",
+      loadError: "角色资源元数据加载失败，页面已切换为兼容模式。",
+    },
+  );
+}
+
 async function refreshAccessContext() {
   try {
     await accessStore.refresh();
@@ -718,7 +815,7 @@ async function submitRole() {
 }
 
 onMounted(() => {
-  void loadWorkspace();
+  void Promise.all([loadRoleResource(), loadWorkspace()]);
 });
 </script>
 

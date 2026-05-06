@@ -51,17 +51,7 @@ test.describe("Framework Shell Smoke", () => {
     const themeSaveButton = page.locator(".module-actions .base-button-primary");
     await expect(themeSaveButton).toBeDisabled();
 
-    const compactChip = page.locator(".density-chip").filter({ hasText: /Compact/i });
-    const defaultChip = page.locator(".density-chip").filter({ hasText: /Default/i });
-    const comfortableChip = page.locator(".density-chip").filter({ hasText: /Comfortable/i });
-
-    if (await compactChip.evaluate((node) => node.classList.contains("density-chip-active"))) {
-      await defaultChip.click();
-    } else if (await defaultChip.evaluate((node) => node.classList.contains("density-chip-active"))) {
-      await comfortableChip.click();
-    } else {
-      await compactChip.click();
-    }
+    await page.locator(".preset-card").last().click();
 
     await expect(themeSaveButton).toBeEnabled();
     await themeSaveButton.click();

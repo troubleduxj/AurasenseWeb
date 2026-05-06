@@ -182,79 +182,6 @@ async def create_workflow_definition(
     return WorkflowDefinitionRead.model_validate(item)
 
 
-@router.get("/{definition_id}", response_model=WorkflowDefinitionRead)
-async def get_workflow_definition(
-    definition_id: UUID,
-    session: AsyncSession = Depends(get_db_session),
-) -> WorkflowDefinitionRead:
-    item = await session.get(PlatformWorkflowDefinition, definition_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Workflow definition not found")
-    return WorkflowDefinitionRead.model_validate(item)
-
-
-@router.put("/{definition_id}", response_model=WorkflowDefinitionRead)
-async def update_workflow_definition(
-    definition_id: UUID,
-    payload: WorkflowDefinitionUpdate,
-    session: AsyncSession = Depends(get_db_session),
-) -> WorkflowDefinitionRead:
-    item = await session.get(PlatformWorkflowDefinition, definition_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Workflow definition not found")
-
-    updates: dict[str, Any] = payload.model_dump(exclude_unset=True)
-    if "transitions" in updates:
-        raw_transitions: list[Any] = updates["transitions"]
-        updates["transitions"] = _serialize_transition_payloads(raw_transitions)
-
-    merged = {
-        "name": updates.get("name", item.name),
-        "description": updates.get("description", item.description),
-        "entity_type": item.entity_type,
-        "default_state": updates.get("default_state", item.default_state),
-        "states": updates.get("states", list(item.states)),
-        "transitions": updates.get("transitions", list(item.transitions)),
-        "enabled": updates.get("enabled", item.enabled),
-    }
-    _validate_workflow_definition_payload(**merged)
-
-    for key, value in updates.items():
-        setattr(item, key, value)
-
-    await session.commit()
-    await session.refresh(item)
-    return WorkflowDefinitionRead.model_validate(item)
-
-
-@router.delete("/{definition_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_workflow_definition(
-    definition_id: UUID,
-    session: AsyncSession = Depends(get_db_session),
-) -> None:
-    item = await session.get(PlatformWorkflowDefinition, definition_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Workflow definition not found")
-
-    instance_count = await session.scalar(
-        select(func.count())
-        .select_from(PlatformWorkflowInstance)
-        .where(PlatformWorkflowInstance.definition_id == definition_id)
-    )
-    if instance_count:
-        raise ConflictError(
-            "Workflow definition has existing instances and cannot be deleted"
-        )
-
-    await session.delete(item)
-    await session.commit()
-
-
-# ------------------------------------------------------------------
-# Workflow Instances
-# ------------------------------------------------------------------
-
-
 @router.get("/instances", response_model=list[WorkflowInstanceRead])
 async def list_workflow_instances(
     entity_type: str | None = None,
@@ -425,6 +352,74 @@ async def list_available_transitions(
             context=ctx,
         )
     ]
+
+
+@router.get("/{definition_id}", response_model=WorkflowDefinitionRead)
+async def get_workflow_definition(
+    definition_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+) -> WorkflowDefinitionRead:
+    item = await session.get(PlatformWorkflowDefinition, definition_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Workflow definition not found")
+    return WorkflowDefinitionRead.model_validate(item)
+
+
+@router.put("/{definition_id}", response_model=WorkflowDefinitionRead)
+async def update_workflow_definition(
+    definition_id: UUID,
+    payload: WorkflowDefinitionUpdate,
+    session: AsyncSession = Depends(get_db_session),
+) -> WorkflowDefinitionRead:
+    item = await session.get(PlatformWorkflowDefinition, definition_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Workflow definition not found")
+
+    updates: dict[str, Any] = payload.model_dump(exclude_unset=True)
+    if "transitions" in updates:
+        raw_transitions: list[Any] = updates["transitions"]
+        updates["transitions"] = _serialize_transition_payloads(raw_transitions)
+
+    merged = {
+        "name": updates.get("name", item.name),
+        "description": updates.get("description", item.description),
+        "entity_type": item.entity_type,
+        "default_state": updates.get("default_state", item.default_state),
+        "states": updates.get("states", list(item.states)),
+        "transitions": updates.get("transitions", list(item.transitions)),
+        "enabled": updates.get("enabled", item.enabled),
+    }
+    _validate_workflow_definition_payload(**merged)
+
+    for key, value in updates.items():
+        setattr(item, key, value)
+
+    await session.commit()
+    await session.refresh(item)
+    return WorkflowDefinitionRead.model_validate(item)
+
+
+@router.delete("/{definition_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_workflow_definition(
+    definition_id: UUID,
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    item = await session.get(PlatformWorkflowDefinition, definition_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Workflow definition not found")
+
+    instance_count = await session.scalar(
+        select(func.count())
+        .select_from(PlatformWorkflowInstance)
+        .where(PlatformWorkflowInstance.definition_id == definition_id)
+    )
+    if instance_count:
+        raise ConflictError(
+            "Workflow definition has existing instances and cannot be deleted"
+        )
+
+    await session.delete(item)
+    await session.commit()
 
 
 @router.get(

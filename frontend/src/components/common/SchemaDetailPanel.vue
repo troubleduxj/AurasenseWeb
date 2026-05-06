@@ -1,48 +1,50 @@
 <template>
-  <slot name="toolbar" />
+  <div class="schema-detail-panel">
+    <slot name="toolbar" />
 
-  <div v-if="summaryItems.length > 0" class="detail-grid">
-    <BaseMetricCard
-      v-for="item in summaryItems"
-      :key="item.key"
-      :label="item.label"
-      :value="formatValue(item.value)"
-    />
-  </div>
-
-  <BaseCard v-if="timelines.length > 0" as="section" class="detail-section-embedded">
-    <BaseSectionHeader :title="timelineTitle" level="3" />
-    <div class="timeline-list">
-      <BaseTimelineCard
-        v-for="item in timelines"
+    <div v-if="summaryItems.length > 0" class="detail-grid schema-detail-summary">
+      <BaseMetricCard
+        v-for="item in summaryItems"
         :key="item.key"
-        :description="item.description ? formatValue(item.description) : ''"
         :label="item.label"
-        :meta="item.meta ? formatValue(item.meta) : ''"
-        :tone="resolveTimelineTone(item.tone)"
         :value="formatValue(item.value)"
-      >
-        <template v-if="item.actions?.length" #actions>
-          <BaseButton
-            v-for="action in item.actions"
-            :key="action.key"
-            :variant="action.buttonType ?? 'ghost'"
-            :disabled="action.disabled || action.loading"
-            :loading="action.loading"
-            @click="action.onClick()"
-          >
-            {{ action.loading ? action.loadingLabel ?? action.label : action.label }}
-          </BaseButton>
-        </template>
-      </BaseTimelineCard>
+      />
     </div>
-  </BaseCard>
 
-  <div class="detail-stack">
-    <BaseCard v-for="section in sections" :key="section.key" as="section">
-      <BaseSectionHeader :title="section.title" level="3" />
-      <BaseDetailList :items="section.fields" />
+    <BaseCard v-if="timelines.length > 0" as="section" class="detail-section-embedded schema-detail-section">
+      <BaseSectionHeader :title="timelineTitle" level="3" />
+      <div class="timeline-list">
+        <BaseTimelineCard
+          v-for="item in timelines"
+          :key="item.key"
+          :description="item.description ? formatValue(item.description) : ''"
+          :label="item.label"
+          :meta="item.meta ? formatValue(item.meta) : ''"
+          :tone="resolveTimelineTone(item.tone)"
+          :value="formatValue(item.value)"
+        >
+          <template v-if="item.actions?.length" #actions>
+            <BaseButton
+              v-for="action in item.actions"
+              :key="action.key"
+              :variant="action.buttonType ?? 'ghost'"
+              :disabled="action.disabled || action.loading"
+              :loading="action.loading"
+              @click="action.onClick()"
+            >
+              {{ action.loading ? action.loadingLabel ?? action.label : action.label }}
+            </BaseButton>
+          </template>
+        </BaseTimelineCard>
+      </div>
     </BaseCard>
+
+    <div class="detail-stack">
+      <BaseCard v-for="section in sections" :key="section.key" as="section" class="schema-detail-section">
+        <BaseSectionHeader :title="section.title" level="3" />
+        <BaseDetailList :items="section.fields" />
+      </BaseCard>
+    </div>
   </div>
 </template>
 

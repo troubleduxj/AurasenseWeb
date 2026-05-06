@@ -15,11 +15,19 @@
     </MonitorPageHeader>
 
     <div v-if="showSummaryCards" class="summary-strip">
-      <MonitorStatCard :label="t('system.user.stats.total')" :value="users.length" :note="t('system.user.stats.totalNote')" tone="accent" />
-      <MonitorStatCard :label="t('system.user.stats.active')" :value="activeCount" :note="t('system.user.stats.activeNote')" />
-      <MonitorStatCard :label="t('system.user.stats.superuser')" :value="superuserCount" :note="t('system.user.stats.superuserNote')" tone="warning" />
+      <MonitorStatCard
+        v-for="item in summaryItems"
+        :key="item.key"
+        :label="item.label"
+        :value="item.value"
+        :note="item.note"
+        :tone="item.tone"
+      />
     </div>
 
+    <div v-if="resourceRegistryError" class="state-banner state-banner-warning">
+      {{ resourceRegistryError }}
+    </div>
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
     <SchemaFilterBar
@@ -95,12 +103,19 @@ import type { SchemaFilterField } from "@/components/common/filterSchema";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
 import { useCrudDialog } from "@/composables/useCrudDialog";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
+import {
+  buildResourceFilterFields,
+  buildResourceSummaryItems,
+} from "@/features/admin/resourceAdapters";
+import type { AdminResourceMeta } from "@/features/admin/resourceTypes";
+import { useAdminResourceMetadata } from "@/features/admin/useAdminResourceMetadata";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { hasPermission } from "@/features/system/access";
 import { useAccessStore } from "@/store/access";
 import { useAuthStore } from "@/store/auth";
 import { toOptionalString } from "@/utils/monitorForms";
+import { setShellFlashMessage } from "@/utils/shellFlash";
 
 const { t } = useI18n();
 
@@ -133,8 +148,13 @@ const filters = reactive<UserFilterState>({
 const users = ref<SystemUser[]>([]);
 const roles = ref<SystemRole[]>([]);
 const fieldErrors = ref<Record<string, string>>({});
+const userResource = ref<AdminResourceMeta | null>(null);
 const page = ref(1);
 const pageSize = ref(10);
+const {
+  errorMessage: resourceRegistryError,
+  loadResources: loadAdminResources,
+} = useAdminResourceMetadata();
 
 const {
   loading,
@@ -167,8 +187,6 @@ const {
   },
 });
 
-const activeCount = computed(() => users.value.filter((item) => item.is_active).length);
-const superuserCount = computed(() => users.value.filter((item) => item.is_superuser).length);
 const canCreateUsers = computed(() => hasPermission("system:user:create"));
 const canUpdateUsers = computed(() => hasPermission("system:user:update"));
 const canDeleteUsers = computed(() => hasPermission("system:user:delete"));
@@ -179,33 +197,34 @@ const roleOptions = computed(() =>
   })),
 );
 
-const filterFields = computed<SchemaFilterField[]>(() => [
-  {
-    key: "keyword",
-    label: t("system.user.field.keyword"),
-    placeholder: t("system.user.placeholder.keyword"),
-  },
-  {
-    key: "is_active",
-    label: t("system.user.field.status"),
-    type: "select",
-    options: [
-      { label: t("system.user.status.all"), value: "" },
-      { label: t("common.enabled"), value: "true" },
-      { label: t("common.disabled"), value: "false" },
-    ],
-  },
-  {
-    key: "is_superuser",
-    label: t("system.user.field.scope"),
-    type: "select",
-    options: [
-      { label: t("system.user.scopeFilter.all"), value: "" },
-      { label: t("system.user.scopeFilter.superuser"), value: "true" },
-      { label: t("system.user.scopeFilter.standard"), value: "false" },
-    ],
-  },
-]);
+const summaryItems = computed(() =>
+  buildResourceSummaryItems(users.value, users.value.length, [
+    {
+      kind: "total",
+      label: t("system.user.stats.total"),
+      note: t("system.user.stats.totalNote"),
+      tone: "accent",
+    },
+    {
+      kind: "truthy-count",
+      field: "is_active",
+      label: t("system.user.stats.active"),
+      note: t("system.user.stats.activeNote"),
+    },
+    {
+      key: "superuser",
+      kind: "truthy-count",
+      field: "is_superuser",
+      label: t("system.user.stats.superuser"),
+      note: t("system.user.stats.superuserNote"),
+      tone: "warning",
+    },
+  ]),
+);
+
+const filterFields = computed<SchemaFilterField[]>(() =>
+  userResource.value ? buildUserFilterFieldsFromResource(userResource.value) : buildFallbackUserFilterFields(),
+);
 
 const filteredUsers = computed(() => {
   let result = users.value;
@@ -369,6 +388,75 @@ function createEmptyForm(): UserFormState {
   };
 }
 
+function buildFallbackUserFilterFields(): SchemaFilterField[] {
+  return [
+    {
+      key: "keyword",
+      label: t("system.user.field.keyword"),
+      placeholder: t("system.user.placeholder.keyword"),
+    },
+    {
+      key: "is_active",
+      label: t("system.user.field.status"),
+      type: "select",
+      options: [
+        { label: t("system.user.status.all"), value: "" },
+        { label: t("common.enabled"), value: "true" },
+        { label: t("common.disabled"), value: "false" },
+      ],
+    },
+    {
+      key: "is_superuser",
+      label: t("system.user.field.scope"),
+      type: "select",
+      options: [
+        { label: t("system.user.scopeFilter.all"), value: "" },
+        { label: t("system.user.scopeFilter.superuser"), value: "true" },
+        { label: t("system.user.scopeFilter.standard"), value: "false" },
+      ],
+    },
+  ];
+}
+
+function buildUserFilterFieldsFromResource(resource: AdminResourceMeta): SchemaFilterField[] {
+  return buildResourceFilterFields(resource).map((field) => {
+    if (field.key === "q") {
+      return {
+        ...field,
+        key: "keyword",
+        label: t("system.user.field.keyword"),
+        placeholder: t("system.user.placeholder.keyword"),
+      };
+    }
+
+    if (field.key === "is_active") {
+      return {
+        ...field,
+        label: t("system.user.field.status"),
+        options: [
+          { label: t("system.user.status.all"), value: "" },
+          { label: t("common.enabled"), value: "true" },
+          { label: t("common.disabled"), value: "false" },
+        ],
+      };
+    }
+
+    if (field.key === "is_superuser") {
+      return {
+        ...field,
+        label: t("system.user.field.scope"),
+        options: [
+          { label: t("system.user.scopeFilter.all"), value: "" },
+          { label: t("system.user.scopeFilter.superuser"), value: "true" },
+          { label: t("system.user.scopeFilter.standard"), value: "false" },
+        ],
+      };
+    }
+
+    return field;
+  });
+}
+
 function openCreateDialog() {
   fieldErrors.value = {};
   startCreate();
@@ -487,6 +575,16 @@ async function loadWorkspace() {
   }, t("system.user.loadError"));
 }
 
+async function loadUserResource() {
+  await loadAdminResources(
+    [{ model: "SystemUser", target: userResource }],
+    {
+      missing: "用户资源元数据未注册，页面已切换为兼容模式。",
+      loadError: "用户资源元数据加载失败，页面已切换为兼容模式。",
+    },
+  );
+}
+
 async function submitUser() {
   if (!validateForm()) {
     return;
@@ -515,16 +613,28 @@ async function submitUser() {
     onSuccess: async () => {
       fieldErrors.value = {};
       await loadWorkspace();
-      await refreshShellContext();
+      if (isEditing.value) {
+        await refreshShellContext();
+      }
     },
-    getSuccessMessage: (user, mode) =>
-      mode === "create" ? t("system.user.success.create", { name: user.display_name }) : t("system.user.success.update", { name: user.display_name }),
+    getSuccessMessage: (user, mode) => {
+      const message =
+        mode === "create"
+          ? t("system.user.success.create", { name: user.display_name })
+          : t("system.user.success.update", { name: user.display_name });
+
+      if (mode === "create") {
+        setShellFlashMessage(message);
+      }
+
+      return message;
+    },
     errorMessage: t("system.user.saveError"),
   });
 }
 
 onMounted(() => {
-  void loadWorkspace();
+  void Promise.all([loadUserResource(), loadWorkspace()]);
 });
 </script>
 

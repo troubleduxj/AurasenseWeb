@@ -108,7 +108,7 @@ describe("themeEngine", () => {
 
   it("applyTheme 在指定 target 上写入 style 属性", () => {
     const div = document.createElement("div");
-    applyTheme(mockPreset, false, undefined, div);
+    applyTheme(mockPreset, false, div);
     expect(div.getAttribute("style")).toContain("--color-primary");
   });
 
@@ -129,14 +129,14 @@ describe("themeEngine", () => {
   /* ── applyPreview / removePreview ── */
   it("applyPreview 在 target 上添加 style 属性", () => {
     const div = document.createElement("div");
-    applyPreview(mockPreset, false, undefined, div);
+    applyPreview(mockPreset, false, div);
     expect(div.getAttribute("style")).toContain("--color-primary");
   });
 
   it("removePreview 恢复原始值并清理 style", () => {
     const div = document.createElement("div");
     div.style.setProperty("--color-primary-500", "#original");
-    applyPreview(mockPreset, false, undefined, div);
+    applyPreview(mockPreset, false, div);
     expect(div.style.getPropertyValue("--color-primary-500")).not.toBe("#original");
     removePreview(div);
     expect(div.style.getPropertyValue("--color-primary-500")).toBe("#original");
@@ -217,7 +217,6 @@ describe("themeEngine", () => {
     const tokens = resolveThemeTokens({
       preset: "industrial-blue",
       mode: "dark",
-      density: "comfortable",
       customHue: 228,
       customSaturation: 0.9,
     });
@@ -231,7 +230,6 @@ describe("themeEngine", () => {
     const json = exportThemeDraft({
       preset: "fresh",
       mode: "dark",
-      density: "compact",
       customHue: 236,
       customSaturation: 0.91,
     });

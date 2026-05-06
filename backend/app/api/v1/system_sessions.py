@@ -25,8 +25,11 @@ router = APIRouter(prefix="/system/sessions", tags=["system-sessions"])
 async def list_system_sessions_endpoint(
     status: str | None = None,
     user_id: UUID | None = None,
+    session_id: UUID | None = None,
     keyword: str | None = None,
-    limit: int = 200,
+    current_only: bool = False,
+    page: int = 1,
+    page_size: int = 20,
     session: AsyncSession = Depends(get_db_session),
     current_session=Depends(get_current_session),
     current_user=Depends(require_permission("system:session:view")),
@@ -36,8 +39,11 @@ async def list_system_sessions_endpoint(
         current_session_id=current_session.id,
         status=status,
         user_id=user_id,
+        session_id=session_id,
         keyword=keyword,
-        limit=limit,
+        current_only=current_only,
+        page=page,
+        page_size=page_size,
     )
 
 

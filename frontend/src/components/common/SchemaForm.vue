@@ -4,6 +4,7 @@
       v-for="section in normalizedSections"
       :key="section.key"
       class="schema-form-section"
+      :data-section="section.key"
     >
       <header v-if="section.title || section.description" class="schema-form-section-header">
         <div>
@@ -39,17 +40,32 @@
             :invalid="Boolean(resolveError(field.key))"
             :label="field.label"
           >
-            <BaseSelect
+            <div
               v-if="field.type === 'select'"
-              :disabled="isFieldDisabled(field)"
-              :invalid="Boolean(resolveError(field.key))"
-              :model-value="field.multiple ? readStringArray(field.key) : readString(field.key)"
-              :multiple="Boolean(field.multiple)"
-              :options="field.options ?? []"
-              :required="isFieldRequired(field)"
-              :size="field.multiple ? field.size ?? 4 : undefined"
-              @update:model-value="updateSelectField(field, $event)"
-            />
+              class="schema-form-select-control"
+            >
+              <BaseInput
+                v-if="field.remoteOptions?.enabled"
+                :disabled="isFieldDisabled(field)"
+                :model-value="field.remoteOptions.searchValue ?? ''"
+                :placeholder="field.remoteOptions.searchPlaceholder ?? '搜索选项...'"
+                type="search"
+                @update:model-value="field.remoteOptions.onSearch?.($event)"
+              />
+              <BaseSelect
+                :disabled="isFieldDisabled(field)"
+                :invalid="Boolean(resolveError(field.key))"
+                :model-value="field.multiple ? readStringArray(field.key) : readString(field.key)"
+                :multiple="Boolean(field.multiple)"
+                :options="field.options ?? []"
+                :required="isFieldRequired(field)"
+                :size="field.multiple ? field.size ?? 4 : undefined"
+                @update:model-value="updateSelectField(field, $event)"
+              />
+              <p v-if="field.remoteOptions?.hint" class="schema-form-select-hint">
+                {{ field.remoteOptions.hint }}
+              </p>
+            </div>
 
             <slot
               v-else-if="field.type === 'custom'"

@@ -73,9 +73,10 @@ class TestChannels:
         assert ch.sent == [("user-1", content)]
 
     @pytest.mark.anyio
-    async def test_email_channel_is_noop(self) -> None:
-        ch = EmailChannel()
-        await ch.send("a@b.com", NotificationContent(body="x"))
+    async def test_email_channel_requires_configuration(self) -> None:
+        ch = EmailChannel({})
+        with pytest.raises(ValueError, match="fully configured"):
+            await ch.send("a@b.com", NotificationContent(body="x"))
 
     @pytest.mark.anyio
     async def test_sms_channel_is_noop(self) -> None:
@@ -83,9 +84,10 @@ class TestChannels:
         await ch.send("+123", NotificationContent(body="x"))
 
     @pytest.mark.anyio
-    async def test_webhook_channel_is_noop(self) -> None:
-        ch = WebhookChannel()
-        await ch.send("https://hook", NotificationContent(body="x"))
+    async def test_webhook_channel_requires_configuration(self) -> None:
+        ch = WebhookChannel({})
+        with pytest.raises(ValueError, match="fully configured"):
+            await ch.send("https://hook", NotificationContent(body="x"))
 
     @pytest.mark.anyio
     async def test_in_app_channel_with_mock_session(self) -> None:

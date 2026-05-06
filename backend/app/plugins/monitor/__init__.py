@@ -11,6 +11,7 @@ This plugin provides:
 from typing import Any
 
 from app.platform.admin import AdminConfig
+from app.platform.admin.registry import AdminFieldConfig
 from app.platform.plugin import Plugin
 from fastapi import APIRouter
 
@@ -220,15 +221,117 @@ class MonitorPlugin(Plugin):
         return [
             AdminConfig(
                 model=DeviceType,
+                label="设备类型",
+                icon="layers",
+                description="统一维护设备类型模板，用于支撑设备建模、字段定义和治理配置。",
                 list_fields=["id", "code", "name", "category", "enabled", "sort"],
+                detail_fields=[
+                    "id",
+                    "code",
+                    "name",
+                    "category",
+                    "description",
+                    "enabled",
+                    "sort",
+                    "metadata_config",
+                    "created_at",
+                    "updated_at",
+                ],
+                form_fields=[
+                    "code",
+                    "name",
+                    "category",
+                    "description",
+                    "enabled",
+                    "sort",
+                    "metadata_config",
+                ],
+                filter_fields=["category", "enabled"],
                 search_fields=["code", "name"],
-                sort_fields=["sort", "created_at"],
+                sort_fields=["sort", "created_at", "name"],
+                permissions=["view", "create", "update"],
+                permission_view="monitor:device:type:view",
+                permission_create="monitor:device:type:create",
+                permission_update="monitor:device:type:update",
+                importable=True,
+                exportable=True,
+                field_overrides={
+                    "code": AdminFieldConfig(
+                        name="code",
+                        label="类型编码",
+                        placeholder="例如 host_machine",
+                    ),
+                    "name": AdminFieldConfig(name="name", label="类型名称"),
+                    "category": AdminFieldConfig(name="category", label="业务分类"),
+                    "description": AdminFieldConfig(
+                        name="description",
+                        label="类型说明",
+                        kind="text",
+                    ),
+                    "enabled": AdminFieldConfig(name="enabled", label="启用"),
+                    "sort": AdminFieldConfig(name="sort", label="排序"),
+                    "metadata_config": AdminFieldConfig(
+                        name="metadata_config",
+                        label="元数据配置",
+                        kind="json",
+                        help_text="使用 JSON 维护类型级扩展配置。",
+                    ),
+                },
             ),
             AdminConfig(
                 model=Datasource,
+                label="数据源",
+                icon="database",
+                description="统一维护监测平台的数据接入节点，包括协议类型、连接参数和轮询策略。",
                 list_fields=["id", "code", "name", "type", "enabled"],
+                detail_fields=[
+                    "id",
+                    "code",
+                    "name",
+                    "type",
+                    "description",
+                    "enabled",
+                    "connection_config",
+                    "polling_config",
+                    "created_at",
+                    "updated_at",
+                ],
+                form_fields=[
+                    "code",
+                    "name",
+                    "type",
+                    "description",
+                    "enabled",
+                    "connection_config",
+                    "polling_config",
+                ],
+                filter_fields=["type", "enabled"],
                 search_fields=["code", "name"],
                 sort_fields=["created_at"],
+                permissions=["view", "create", "update"],
+                importable=True,
+                exportable=True,
+                field_overrides={
+                    "code": AdminFieldConfig(name="code", label="编码"),
+                    "name": AdminFieldConfig(name="name", label="名称"),
+                    "type": AdminFieldConfig(name="type", label="协议类型"),
+                    "description": AdminFieldConfig(
+                        name="description",
+                        label="说明",
+                        kind="text",
+                    ),
+                    "enabled": AdminFieldConfig(name="enabled", label="启用"),
+                    "connection_config": AdminFieldConfig(
+                        name="connection_config",
+                        label="连接配置",
+                        kind="json",
+                    ),
+                    "polling_config": AdminFieldConfig(
+                        name="polling_config",
+                        label="轮询配置",
+                        kind="json",
+                    ),
+                },
             ),
         ]
 

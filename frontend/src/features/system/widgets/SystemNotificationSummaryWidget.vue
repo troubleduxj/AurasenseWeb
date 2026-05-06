@@ -1,8 +1,9 @@
 <template>
   <WorkbenchWidgetShell
-    title="通知与待处理摘要"
-    description="保留与你当前工作最相关的消息与待处理事项。"
-    link-label="打开通知中心"
+    :eyebrow="t('home.workbench.notificationsEyebrow')"
+    :title="t('home.workbench.notificationsTitle')"
+    :description="t('home.workbench.notificationsDescription')"
+    :link-label="t('home.workbench.openNotificationCenter')"
     link-to="/system/notification"
     :status-message="errorMessage || ''"
     :status-tone="errorMessage ? 'error' : 'info'"
@@ -11,13 +12,13 @@
       <div class="notification-overview-copy">
         <strong>{{ focusStateLabel }}</strong>
         <span v-if="healthReasons.length">{{ healthReasons[0] }}</span>
-        <span v-else-if="isInitialLoading">正在同步最新通知与平台提醒...</span>
-        <span v-else>当前没有额外风险原因，最新消息会集中显示在下方。</span>
+        <span v-else-if="isInitialLoading">{{ t("home.workbench.notificationsLoading") }}</span>
+        <span v-else>{{ t("home.workbench.notificationsSteady") }}</span>
       </div>
       <div class="notification-overview-metrics">
-        <span>未读 {{ unreadCount }}</span>
-        <span>高优先级 {{ highPriorityUnreadCount }}</span>
-        <span>风险项 {{ issueCount }}</span>
+        <span>{{ t("home.workbench.notificationsUnread", { count: unreadCount }) }}</span>
+        <span>{{ t("home.workbench.notificationsHighPriority", { count: highPriorityUnreadCount }) }}</span>
+        <span>{{ t("home.workbench.notificationsIssues", { count: issueCount }) }}</span>
       </div>
     </div>
 
@@ -25,7 +26,7 @@
       <div class="widget-list">
         <article v-for="item in visibleNotifications" :key="item.id" class="widget-list-item">
           <div class="widget-list-topline">
-            <strong>{{ item.title || "系统通知" }}</strong>
+            <strong>{{ item.title || t("notifications.title") }}</strong>
             <span class="priority-badge" :data-priority="normalizePriority(item.priority)">
               {{ formatPriority(item.priority) }}
             </span>
@@ -36,18 +37,18 @@
               <span v-if="item.source_label" class="source-badge">{{ item.source_label }}</span>
               <span class="widget-meta">{{ formatDateTime(item.created_at) }}</span>
             </div>
-            <a v-if="item.action_url" class="widget-action-link" :href="item.action_url">处理</a>
+            <a v-if="item.action_url" class="widget-action-link" :href="item.action_url">{{ t("home.workbench.handleAction") }}</a>
           </div>
         </article>
         <div v-if="!isInitialLoading && visibleNotifications.length === 0" class="empty-list-state">
-          <span>当前暂无通知。</span>
+          <span>{{ t("notifications.empty") }}</span>
         </div>
       </div>
 
       <div v-if="notifications.length > visibleNotifications.length" class="notification-list-footer">
-        <span>还有 {{ notifications.length - visibleNotifications.length }} 条通知未在此处展开</span>
+        <span>{{ t("home.workbench.notificationsMore", { count: notifications.length - visibleNotifications.length }) }}</span>
         <RouterLink class="notification-list-footer__link" to="/system/notification">
-          查看全部
+          {{ t("home.workbench.viewAll") }}
         </RouterLink>
       </div>
     </div>
@@ -57,11 +58,13 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { RouterLink } from "vue-router";
+import { useI18n } from "vue-i18n";
 
 import { formatDateTime } from "@/features/monitor/formatters";
 import { usePlatformSignalOverview } from "@/features/system/composables/usePlatformSignalOverview";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
+const { t } = useI18n();
 const {
   loading,
   errorMessage,
@@ -88,10 +91,10 @@ function normalizePriority(priority: string | null | undefined) {
 
 function formatPriority(priority: string | null | undefined) {
   const value = normalizePriority(priority);
-  if (value === "high") return "高";
-  if (value === "medium") return "中";
-  if (value === "low") return "低";
-  return "普通";
+  if (value === "high") return t("home.workbench.priority.high");
+  if (value === "medium") return t("home.workbench.priority.medium");
+  if (value === "low") return t("home.workbench.priority.low");
+  return t("home.workbench.priority.normal");
 }
 
 onMounted(() => {

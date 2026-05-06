@@ -76,6 +76,17 @@ class Settings(BaseSettings):
     # Task queue / Event bus provider backends (P2-01)
     task_queue_provider: str = Field(default="memory", alias="TASK_QUEUE_PROVIDER")
     task_queue_redis_url: str | None = Field(default=None, alias="TASK_QUEUE_REDIS_URL")
+    admin_import_async_enabled: bool = Field(default=True, alias="ADMIN_IMPORT_ASYNC_ENABLED")
+    admin_import_async_threshold: int = Field(default=500, alias="ADMIN_IMPORT_ASYNC_THRESHOLD")
+    admin_import_chunk_size: int = Field(default=100, alias="ADMIN_IMPORT_CHUNK_SIZE")
+    admin_import_source_retention_days: int = Field(default=30, alias="ADMIN_IMPORT_SOURCE_RETENTION_DAYS")
+    admin_import_report_retention_days: int = Field(default=180, alias="ADMIN_IMPORT_REPORT_RETENTION_DAYS")
+    admin_import_max_file_size_mb: int = Field(default=20, alias="ADMIN_IMPORT_MAX_FILE_SIZE_MB")
+    admin_import_allowed_extensions: str = Field(default="json,csv,xlsx", alias="ADMIN_IMPORT_ALLOWED_EXTENSIONS")
+    admin_import_queued_timeout_minutes: int = Field(default=30, alias="ADMIN_IMPORT_QUEUED_TIMEOUT_MINUTES")
+    admin_import_heartbeat_timeout_minutes: int = Field(default=10, alias="ADMIN_IMPORT_HEARTBEAT_TIMEOUT_MINUTES")
+    admin_import_cancelling_timeout_minutes: int = Field(default=10, alias="ADMIN_IMPORT_CANCELLING_TIMEOUT_MINUTES")
+    admin_import_max_attempts: int = Field(default=1, alias="ADMIN_IMPORT_MAX_ATTEMPTS")
 
     event_bus_provider: str = Field(default="memory", alias="EVENT_BUS_PROVIDER")
     event_bus_redis_url: str | None = Field(default=None, alias="EVENT_BUS_REDIS_URL")
@@ -101,6 +112,35 @@ class Settings(BaseSettings):
         default=600_000,
         alias="AUTH_PASSWORD_ITERATIONS",
     )
+    sso_enabled: bool = Field(default=False, alias="SSO_ENABLED")
+    sso_provider: str = Field(default="oidc", alias="SSO_PROVIDER")
+    sso_display_name: str = Field(default="企业单点登录", alias="SSO_DISPLAY_NAME")
+    sso_authorization_endpoint: str = Field(
+        default="",
+        alias="SSO_AUTHORIZATION_ENDPOINT",
+    )
+    sso_token_endpoint: str = Field(default="", alias="SSO_TOKEN_ENDPOINT")
+    sso_userinfo_endpoint: str = Field(default="", alias="SSO_USERINFO_ENDPOINT")
+    sso_client_id: str = Field(default="", alias="SSO_CLIENT_ID")
+    sso_client_secret: str = Field(default="", alias="SSO_CLIENT_SECRET")
+    sso_scope: str = Field(default="openid profile email", alias="SSO_SCOPE")
+    sso_redirect_uri: str = Field(
+        default="http://localhost:3100/api/v1/auth/sso/callback",
+        alias="SSO_REDIRECT_URI",
+    )
+    sso_username_claim: str = Field(
+        default="preferred_username",
+        alias="SSO_USERNAME_CLAIM",
+    )
+    sso_email_claim: str = Field(default="email", alias="SSO_EMAIL_CLAIM")
+    sso_frontend_callback_path: str = Field(
+        default="/login/callback",
+        alias="SSO_FRONTEND_CALLBACK_PATH",
+    )
+    sso_state_ttl_seconds: int = Field(
+        default=600,
+        alias="SSO_STATE_TTL_SECONDS",
+    )
     bootstrap_admin_username: str = Field(
         default="admin", alias="BOOTSTRAP_ADMIN_USERNAME"
     )
@@ -122,7 +162,12 @@ class Settings(BaseSettings):
 
     @property
     def enabled_plugins(self) -> list[str]:
-        return [plugin.strip() for plugin in self.plugins.split(",") if plugin.strip()]
+        plugins = ["system"]
+        for plugin in self.plugins.split(","):
+            normalized = plugin.strip()
+            if normalized and normalized not in plugins:
+                plugins.append(normalized)
+        return plugins
 
 
 @lru_cache(maxsize=1)

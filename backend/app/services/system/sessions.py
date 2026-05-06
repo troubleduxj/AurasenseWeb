@@ -305,15 +305,25 @@ async def list_system_sessions(
     current_session_id: UUID | None = None,
     status: str | None = None,
     user_id: UUID | None = None,
+    session_id: UUID | None = None,
     keyword: str | None = None,
-    limit: int = 200,
+    current_only: bool = False,
+    page: int = 1,
+    page_size: int = 20,
 ) -> SystemSessionListResponse:
-    rows = await list_sessions(
+    normalized_page = max(1, page)
+    normalized_page_size = max(1, min(page_size, 100))
+
+    rows, total = await list_sessions(
         session,
         status=status,
         user_id=user_id,
+        session_id=session_id,
         keyword=keyword,
-        limit=max(1, min(limit, 500)),
+        current_session_id=current_session_id,
+        current_only=current_only,
+        page=normalized_page,
+        page_size=normalized_page_size,
     )
     items = [
         await build_session_read(session, row, current_session_id=current_session_id)
@@ -326,4 +336,10 @@ async def list_system_sessions(
         closed=sum(1 for item in items if item.status == "closed"),
         expired=sum(1 for item in items if item.is_expired),
     )
-    return SystemSessionListResponse(items=items, summary=summary)
+    return SystemSessionListResponse(
+        items=items,
+        total=total,
+        page=normalized_page,
+        page_size=normalized_page_size,
+        summary=summary,
+    )

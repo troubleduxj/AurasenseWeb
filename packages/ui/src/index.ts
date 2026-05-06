@@ -35,7 +35,6 @@ export {
 } from "./theme/tokens/colors";
 export {
   defaultSpacingTokens,
-  compactSpacingTokens,
   spacingTokensToCssVars,
 } from "./theme/tokens/spacing";
 export {
@@ -73,7 +72,6 @@ export type {
   ThemeEngineConfig,
   SemanticMapping,
   LayoutTokens,
-  DensityMode,
 } from "./theme/types";
 export type { ColorScale, Palette, PaletteOptions } from "./theme/tokens/colors";
 export type { SpacingTokens } from "./theme/tokens/spacing";

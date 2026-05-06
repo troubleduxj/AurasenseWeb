@@ -1,8 +1,8 @@
 <template>
   <WorkbenchWidgetShell
-    title="监测快捷入口"
-    description="沉淀高频监测操作，减少从菜单层层跳转的路径成本。"
-    note="按权限自动展示"
+    :title="t('dashboard.widgets.monitorQuickActions.title')"
+    :description="t('dashboard.widgets.monitorQuickActions.description')"
+    :note="t('dashboard.widgets.monitorQuickActions.note')"
   >
     <div class="shortcut-grid">
       <RouterLink v-for="item in visibleShortcuts" :key="item.to" class="shortcut-card" :to="item.to">
@@ -20,43 +20,45 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { Icon } from "@iconify/vue";
+import { useI18n } from "vue-i18n";
 
 import { hasPermission } from "@/features/system/access";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
-const shortcuts = [
+const { t } = useI18n();
+const shortcuts = computed(() => [
   {
     to: "/monitor/realtime",
-    title: "实时监测",
-    description: "快速查看设备在线状态和实时数值。",
+    title: t("dashboard.widgets.monitorQuickActions.items.realtime.title"),
+    description: t("dashboard.widgets.monitorQuickActions.items.realtime.description"),
     icon: "carbon:activity",
     permissionCode: "monitor:realtime:view",
   },
   {
     to: "/monitor/alarm/monitoring",
-    title: "告警中心",
-    description: "进入待处理告警列表并继续处置。",
+    title: t("dashboard.widgets.monitorQuickActions.items.alarm.title"),
+    description: t("dashboard.widgets.monitorQuickActions.items.alarm.description"),
     icon: "carbon:warning",
     permissionCode: "monitor:alarm:monitoring:view",
   },
   {
     to: "/monitor/device/list",
-    title: "设备台账",
-    description: "维护设备清单、位置和运行状态。",
+    title: t("dashboard.widgets.monitorQuickActions.items.device.title"),
+    description: t("dashboard.widgets.monitorQuickActions.items.device.description"),
     icon: "carbon:devices",
     permissionCode: "monitor:device:list:view",
   },
   {
     to: "/monitor/datasource",
-    title: "数据源管理",
-    description: "查看采集连接和接入配置。",
+    title: t("dashboard.widgets.monitorQuickActions.items.datasource.title"),
+    description: t("dashboard.widgets.monitorQuickActions.items.datasource.description"),
     icon: "carbon:data-base",
     permissionCode: "monitor:datasource:view",
   },
-];
+]);
 
 const visibleShortcuts = computed(() =>
-  shortcuts.filter(item => hasPermission(item.permissionCode)),
+  shortcuts.value.filter(item => hasPermission(item.permissionCode)),
 );
 </script>
 

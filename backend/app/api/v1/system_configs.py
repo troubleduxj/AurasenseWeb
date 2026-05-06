@@ -10,10 +10,16 @@ from app.schemas.system.operations import (
     SystemConfigRead,
     SystemConfigUpdate,
 )
-from app.schemas.system.public import PublicBrandingRead
+from app.schemas.system.public import (
+    PublicBrandingRead,
+    PublicSsoProviderRead,
+    PublicThemeRead,
+)
 from app.services.system.operations import (
     create_system_config,
     get_public_branding,
+    get_public_sso_provider,
+    get_public_theme,
     list_system_configs,
     update_system_config,
 )
@@ -26,6 +32,20 @@ async def get_public_branding_endpoint(
     session: AsyncSession = Depends(get_db_session),
 ) -> PublicBrandingRead:
     return await get_public_branding(session)
+
+
+@router.get("/public/theme", response_model=PublicThemeRead)
+async def get_public_theme_endpoint(
+    session: AsyncSession = Depends(get_db_session),
+) -> PublicThemeRead:
+    return await get_public_theme(session)
+
+
+@router.get("/public/sso", response_model=PublicSsoProviderRead)
+async def get_public_sso_endpoint(
+    session: AsyncSession = Depends(get_db_session),
+) -> PublicSsoProviderRead:
+    return await get_public_sso_provider(session)
 
 
 @router.get("", response_model=list[SystemConfigRead])

@@ -80,7 +80,7 @@
       <MonitorSectionHeader
         :title="t('system.session.listToolbar.title')"
         :description="t('system.session.listToolbar.description')"
-        :meta="t('system.dept.list.recordCount', { count: displayedSessions.length })"
+        :meta="t('system.dept.list.recordCount', { count: totalSessions })"
       />
 
       <div class="session-quick-actions">
@@ -155,7 +155,13 @@
         :empty-text="t('system.session.empty')"
         :on-row-click="openDetail"
         row-key="id"
+        paginated
+        :page="sessionPage"
+        :page-size="sessionPageSize"
+        :page-size-options="sessionPageSizeOptions"
         :rows="displayedSessions"
+        @update:page="sessionPage = $event"
+        @update:page-size="handleSessionPageSizeChange"
       >
         <template #cell-select="{ row }">
           <input
@@ -393,6 +399,7 @@ const submitError = ref("");
 const submitSuccess = ref("");
 const copySuccessMessage = ref("");
 const sessions = ref<SystemSession[]>([]);
+const totalSessions = ref(0);
 const users = ref<SystemUser[]>([]);
 const sessionConfigs = ref<SystemConfigEntry[]>([]);
 const detailSession = ref<SystemSession | null>(null);
@@ -406,6 +413,9 @@ const selectedSessionIds = ref<string[]>([]);
 const autoRefreshEnabled = ref(false);
 const autoRefreshSeconds = ref(30);
 const revokeReason = ref("");
+const sessionPage = ref(1);
+const sessionPageSize = ref(20);
+const sessionPageSizeOptions = [10, 20, 30, 50];
 const summary = ref<SystemSessionSummary>({
   total: 0,
   active: 0,
@@ -430,17 +440,11 @@ const filters = reactive<SessionFilterState>({
 
 const canRevokeSession = computed(() => hasPermission("system:session:update"));
 const userOptions = computed(() => users.value.filter((item) => item.is_active));
-const selectableSessionIds = computed(() => displayedSessions.value.filter((item) => item.status === "active").map((item) => item.id));
+const selectableSessionIds = computed(() => sessions.value.filter((item) => item.status === "active").map((item) => item.id));
 const allVisibleSelected = computed(
   () => selectableSessionIds.value.length > 0 && selectableSessionIds.value.every((item) => selectedSessionIds.value.includes(item)),
 );
-const displayedSessions = computed(() =>
-  sessions.value.filter((item) => {
-    const matchScope = filters.scope === "current" ? item.is_current : true;
-    const matchTarget = filters.targetId.trim() ? item.id === filters.targetId.trim() : true;
-    return matchScope && matchTarget;
-  }),
-);
+const displayedSessions = computed(() => sessions.value);
 const sessionPolicy = computed(() => ({
   timeoutHours: getConfigNumber("security.session_timeout_hours", 8),
   idleTimeoutMinutes: getConfigNumber("security.session_idle_timeout_minutes", 30),
@@ -628,7 +632,14 @@ function applyFilterState(next: Record<string, string>) {
   filters.userId = next.userId ?? "";
   filters.status = next.status ?? "";
   filters.keyword = next.keyword ?? "";
+  filters.scope = next.scope ?? filters.scope;
   filters.targetId = next.targetId ?? "";
+  sessionPage.value = 1;
+}
+
+function handleSessionPageSizeChange(nextSize: number) {
+  sessionPageSize.value = nextSize;
+  sessionPage.value = 1;
 }
 
 function compactUserAgent(value: string | null): string {
@@ -757,11 +768,13 @@ async function loadDetailAudit(sessionId: string) {
   detailAuditLogs.value = [];
 
   try {
-    detailAuditLogs.value = await fetchSystemAuditLogs({
+    const result = await fetchSystemAuditLogs({
       target_type: "session",
       target_id: sessionId,
-      limit: 10,
+      page: 1,
+      page_size: 10,
     });
+    detailAuditLogs.value = result.items;
   } catch (error) {
     detailAuditError.value = error instanceof Error ? error.message : t("system.session.detailPanel.loadAuditError");
     detailAuditLogs.value = [];
@@ -825,6 +838,7 @@ function applyQuickStatus(status: string) {
   filters.scope = "";
   filters.targetId = "";
   filters.status = status;
+  sessionPage.value = 1;
   void loadWorkspace();
 }
 
@@ -832,6 +846,7 @@ function applyCurrentScope() {
   filters.scope = "current";
   filters.targetId = "";
   filters.status = "active";
+  sessionPage.value = 1;
   void loadWorkspace();
 }
 
@@ -841,6 +856,7 @@ function resetFilters() {
   filters.keyword = "";
   filters.scope = "";
   filters.targetId = "";
+  sessionPage.value = 1;
   void loadWorkspace();
 }
 
@@ -927,24 +943,32 @@ async function loadWorkspace() {
   pushFilterQuery();
 
   try {
-    const [result, auditLogs] = await Promise.all([
+    const [result, auditLogResult] = await Promise.all([
       fetchSystemSessions({
         user_id: filters.userId || undefined,
         status: filters.status || undefined,
+        session_id: filters.targetId.trim() || undefined,
         keyword: filters.keyword.trim() || undefined,
-        limit: 200,
+        current_only: filters.scope === "current",
+        page: sessionPage.value,
+        page_size: sessionPageSize.value,
       }),
       fetchSystemAuditLogs({
         target_type: "session",
-        limit: 200,
+        page: 1,
+        page_size: 200,
       }),
     ]);
+    const auditLogs = auditLogResult.items;
 
     sessions.value = result.items;
+    totalSessions.value = result.total;
+    sessionPage.value = result.page;
+    sessionPageSize.value = result.page_size;
     selectedSessionIds.value = selectedSessionIds.value.filter((item) => result.items.some((session) => session.id === item));
     summary.value = result.summary;
     auditSummary.value = {
-      total: auditLogs.length,
+      total: auditLogResult.total,
       login: auditLogs.filter((item) => item.module === "auth" && item.action === "login" && item.status === "success").length,
       logout: auditLogs.filter((item) => item.module === "auth" && item.action === "logout").length,
       revoke: auditLogs.filter((item) => item.module === "system.session" && item.action === "revoke").length,
@@ -1061,11 +1085,19 @@ watch(
   () => route.query,
   () => {
     syncFiltersFromQuery();
+    sessionPage.value = 1;
   },
 );
 
 watch([autoRefreshEnabled, autoRefreshSeconds], () => {
   startAutoRefresh();
+});
+
+watch([sessionPage, sessionPageSize], ([page, pageSize], [prevPage, prevPageSize]) => {
+  if (page === prevPage && pageSize === prevPageSize) {
+    return;
+  }
+  void loadWorkspace();
 });
 
 watch(

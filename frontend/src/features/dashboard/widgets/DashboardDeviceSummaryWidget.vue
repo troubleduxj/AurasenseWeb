@@ -1,10 +1,10 @@
 <template>
   <WorkbenchWidgetShell
-    title="设备态势总览"
-    description="顶部卡片聚合设备规模、在线状态与告警压力，作为设备看板首屏摘要。"
-    link-label="查看实时监测"
+    :title="t('dashboard.widgets.deviceSummary.title')"
+    :description="t('dashboard.widgets.deviceSummary.description')"
+    :link-label="t('dashboard.widgets.deviceSummary.linkLabel')"
     link-to="/monitor/realtime"
-    :status-message="loading ? '正在加载设备态势...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.deviceSummary.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="device-summary-grid">
@@ -28,11 +28,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import { Icon } from "@iconify/vue";
+import { useI18n } from "vue-i18n";
 
 import { fetchWorkbenchOverview } from "@/api/system/workbench";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
+const { t, locale } = useI18n();
 const loading = ref(true);
 const errorMessage = ref("");
 const totalCount = ref(0);
@@ -43,33 +45,33 @@ const alarmCount = ref(0);
 const cards = computed(() => [
   {
     key: "total",
-    label: "设备总数",
-    value: totalCount.value.toLocaleString("zh-CN"),
-    note: "当前已纳入平台统一监测的设备规模。",
+    label: t("dashboard.widgets.deviceSummary.cards.total.label"),
+    value: totalCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.deviceSummary.cards.total.note"),
     icon: "carbon:application-web",
     tone: "primary",
   },
   {
     key: "online",
-    label: "在线设备",
-    value: onlineCount.value.toLocaleString("zh-CN"),
-    note: "当前状态为在线的设备数量。",
+    label: t("dashboard.widgets.deviceSummary.cards.online.label"),
+    value: onlineCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.deviceSummary.cards.online.note"),
     icon: "carbon:checkmark-filled",
     tone: "success",
   },
   {
     key: "offline",
-    label: "离线设备",
-    value: offlineCount.value.toLocaleString("zh-CN"),
-    note: "当前离线或失联设备数量。",
+    label: t("dashboard.widgets.deviceSummary.cards.offline.label"),
+    value: offlineCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.deviceSummary.cards.offline.note"),
     icon: "carbon:dot-mark",
     tone: "muted",
   },
   {
     key: "alarm",
-    label: "报警设备",
-    value: alarmCount.value.toLocaleString("zh-CN"),
-    note: "当前处于告警状态的设备数量。",
+    label: t("dashboard.widgets.deviceSummary.cards.alarm.label"),
+    value: alarmCount.value.toLocaleString(locale.value),
+    note: t("dashboard.widgets.deviceSummary.cards.alarm.note"),
     icon: "carbon:warning-alt-filled",
     tone: "warning",
   },
@@ -90,7 +92,7 @@ async function loadWidget() {
     offlineCount.value = Number(overview.monitor?.offline_count ?? 0);
     alarmCount.value = Number(overview.monitor?.alarm_count ?? 0);
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载设备态势失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.deviceSummary.loadError");
   } finally {
     loading.value = false;
   }

@@ -1,17 +1,17 @@
 <template>
   <WorkbenchWidgetShell
-    title="设备告警分类"
-    description="用饼形图观察当前告警级别构成，便于快速识别高风险设备告警占比。"
-    link-label="进入告警中心"
+    :title="t('dashboard.widgets.deviceAlarmDistribution.title')"
+    :description="t('dashboard.widgets.deviceAlarmDistribution.description')"
+    :link-label="t('dashboard.widgets.deviceAlarmDistribution.linkLabel')"
     link-to="/monitor/alarm/monitoring"
-    :status-message="loading ? '正在加载告警分类...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.deviceAlarmDistribution.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="alarm-distribution-layout">
       <template v-if="hasDistributionData">
         <v-chart class="alarm-distribution-chart" :option="pieOption" autoresize />
         <div class="alarm-distribution-meta">
-          <span>活动告警 {{ totalCount }}</span>
+          <span>{{ t("dashboard.widgets.deviceAlarmDistribution.activeCount", { count: totalCount }) }}</span>
           <span>{{ dominantLabel }}</span>
         </div>
       </template>
@@ -19,9 +19,9 @@
         v-else
         compact
         tone="muted"
-        title="暂无告警分类数据"
-        message="当前没有可统计的活动告警。"
-        description="当系统产生不同级别的设备告警后，这里会自动汇总为分类分布图。"
+        :title="t('dashboard.widgets.deviceAlarmDistribution.empty.title')"
+        :message="t('dashboard.widgets.deviceAlarmDistribution.empty.message')"
+        :description="t('dashboard.widgets.deviceAlarmDistribution.empty.description')"
       />
     </div>
   </WorkbenchWidgetShell>
@@ -34,6 +34,7 @@ import { PieChart } from "echarts/charts";
 import { LegendComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
+import { useI18n } from "vue-i18n";
 
 import {
   fetchWorkbenchOverview,
@@ -46,6 +47,7 @@ import { useMonitorChartTokens } from "./monitorChartTokens";
 
 use([CanvasRenderer, PieChart, TooltipComponent, LegendComponent]);
 
+const { t } = useI18n();
 const chartTokens = useMonitorChartTokens();
 
 const loading = ref(true);
@@ -53,9 +55,9 @@ const errorMessage = ref("");
 const distribution = ref<WorkbenchOverviewAlarmLevelBreakdownItem[]>([]);
 
 const levelLabelMap: Record<string, string> = {
-  critical: "严重告警",
-  warning: "预警告警",
-  info: "提示告警",
+  critical: t("dashboard.widgets.deviceAlarmDistribution.levels.critical"),
+  warning: t("dashboard.widgets.deviceAlarmDistribution.levels.warning"),
+  info: t("dashboard.widgets.deviceAlarmDistribution.levels.info"),
 };
 
 const distributionItems = computed(() =>
@@ -84,7 +86,9 @@ const dominantLabel = computed(() => {
     null,
   );
 
-  return dominant ? `主要类型 ${dominant.label}` : "暂无分类数据";
+  return dominant
+    ? t("dashboard.widgets.deviceAlarmDistribution.dominant", { label: dominant.label })
+    : t("dashboard.widgets.deviceAlarmDistribution.noData");
 });
 
 const pieOption = computed(() => ({
@@ -137,7 +141,7 @@ async function loadWidget() {
     );
     distribution.value = overview.monitor?.alarm_level_breakdown ?? [];
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载告警分类失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.deviceAlarmDistribution.loadError");
   } finally {
     loading.value = false;
   }

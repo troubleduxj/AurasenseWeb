@@ -23,7 +23,6 @@ import type {
   ThemeSettings,
   ThemeMode,
   ThemeBrandSettings,
-  ThemeDensity,
 } from "@/types/platformSettings";
 
 interface PlatformSettingsState {
@@ -48,7 +47,6 @@ const defaultPageItem: Required<PageSettingItem> = {
 const defaultTableItem: Required<TableSettingItem> = {
   page_size: 10,
   page_size_options: [10, 20, 50, 100],
-  density: "compact",
   pagination_mode: "full",
   show_total: true,
   show_page_size_selector: true,
@@ -66,7 +64,6 @@ const defaultFilterItem: Required<FilterSettingItem> = {
 const defaultLayoutSettings: Required<LayoutSettings> = {
   sidebar_collapsed_default: false,
   header_sticky: true,
-  content_density: "compact",
   page_padding: "normal",
 };
 
@@ -80,7 +77,6 @@ const defaultNavigationSettings: Required<NavigationSettings> = {
 const defaultThemeSettings: Required<ThemeSettings> = {
   mode: "auto",
   preset: "industrial-blue",
-  density: "default",
   brand: {
     hue: 215,
     saturation: 0.85,
@@ -190,7 +186,6 @@ function normalizeTableItem(value: unknown): TableSettingItem {
   const pageSize = normalizePositiveInteger(value.page_size);
   if (pageSize !== undefined) result.page_size = pageSize;
   if (pageSizeOptions?.length) result.page_size_options = Array.from(new Set(pageSizeOptions));
-  if (value.density === "comfortable" || value.density === "compact") result.density = value.density;
   const paginationMode = normalizePaginationMode(value.pagination_mode);
   if (paginationMode !== undefined) result.pagination_mode = paginationMode;
   const showTotal = normalizeBoolean(value.show_total);
@@ -231,10 +226,6 @@ function normalizeLayoutSettings(value: unknown): Required<LayoutSettings> {
   return {
     sidebar_collapsed_default: normalizeBoolean(value.sidebar_collapsed_default) ?? defaultLayoutSettings.sidebar_collapsed_default,
     header_sticky: normalizeBoolean(value.header_sticky) ?? defaultLayoutSettings.header_sticky,
-    content_density:
-      value.content_density === "comfortable" || value.content_density === "compact"
-        ? value.content_density
-        : defaultLayoutSettings.content_density,
     page_padding:
       value.page_padding === "normal" || value.page_padding === "compact"
         ? value.page_padding
@@ -272,10 +263,6 @@ function normalizeThemeSettings(value: unknown): Required<ThemeSettings> {
     ? normalizePresetName(value.preset.trim())
     : defaultThemeSettings.preset;
 
-  const density = value.density === "compact" || value.density === "default" || value.density === "comfortable"
-    ? value.density
-    : defaultThemeSettings.density;
-
   const legacyPrimaryHue = normalizePositiveInteger(value.primary_hue);
   const brandValue = isObjectRecord(value.brand) ? value.brand : null;
   const defaultHue = defaultThemeSettings.brand.hue ?? defaultThemeSettings.primary_hue;
@@ -290,7 +277,6 @@ function normalizeThemeSettings(value: unknown): Required<ThemeSettings> {
   return {
     mode,
     preset,
-    density,
     brand: {
       hue,
       saturation,
@@ -514,7 +500,6 @@ export const usePlatformSettingsStore = defineStore("platformSettings", {
     async saveThemeSettings(payload: {
       mode: ThemeMode;
       preset: string;
-      density: ThemeDensity;
       brand: ThemeBrandSettings;
       allow_user_override?: boolean;
     }) {

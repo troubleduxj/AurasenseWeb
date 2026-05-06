@@ -1,7 +1,8 @@
 <template>
   <WorkbenchWidgetShell
-    title="最近访问"
-    description="快速回到你刚刚处理过的页面。"
+    :eyebrow="t('home.workbench.recentVisitsEyebrow')"
+    :title="t('home.workbench.recentVisitsTitle')"
+    :description="t('home.workbench.recentVisitsDescription')"
   >
     <div v-if="recentVisits.length > 0" class="recent-visit-list">
       <RouterLink
@@ -22,8 +23,8 @@
     </div>
     <div v-else class="base-banner base-banner-compact">
       <div class="base-banner-copy">
-        <strong>最近访问尚未生成</strong>
-        <p>继续浏览几个功能页面后，这里会自动沉淀你的常用访问轨迹。</p>
+        <strong>{{ t("home.workbench.recentVisitsEmptyTitle") }}</strong>
+        <p>{{ t("home.workbench.recentVisitsEmptyDescription") }}</p>
       </div>
     </div>
   </WorkbenchWidgetShell>
@@ -33,14 +34,17 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { Icon } from "@iconify/vue";
+import { useI18n } from "vue-i18n";
 
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 import {
   loadWorkbenchRecentVisits,
   WORKBENCH_RECENT_VISITS_UPDATED,
 } from "@/features/workbench/recentVisits";
+import { resolveWorkbenchRouteLabels } from "@/features/workbench/routeLabels";
 import { useAuthStore } from "@/store/auth";
 
+const { t } = useI18n();
 const authStore = useAuthStore();
 const refreshToken = ref(0);
 
@@ -49,7 +53,12 @@ const recentVisits = computed(() => {
   const userIdentity =
     authStore.currentUser?.id || authStore.currentUser?.username || "anonymous";
   void _refreshToken;
-  return loadWorkbenchRecentVisits(userIdentity).slice(0, 4);
+  return loadWorkbenchRecentVisits(userIdentity)
+    .slice(0, 4)
+    .map((visit) => ({
+      ...visit,
+      ...resolveWorkbenchRouteLabels(visit.path, visit.title, visit.path),
+    }));
 });
 
 function handleRecentVisitsUpdated() {
@@ -67,26 +76,26 @@ onBeforeUnmount(() => {
 function formatVisitTime(value: string): string {
   const visitTime = Date.parse(value);
   if (Number.isNaN(visitTime)) {
-    return "刚刚";
+    return t("home.workbench.visitTime.justNow");
   }
 
   const diffMinutes = Math.max(0, Math.round((Date.now() - visitTime) / 60000));
 
   if (diffMinutes < 1) {
-    return "刚刚";
+    return t("home.workbench.visitTime.justNow");
   }
 
   if (diffMinutes < 60) {
-    return `${diffMinutes} 分钟前`;
+    return t("home.workbench.visitTime.minutesAgo", { count: diffMinutes });
   }
 
   const diffHours = Math.floor(diffMinutes / 60);
   if (diffHours < 24) {
-    return `${diffHours} 小时前`;
+    return t("home.workbench.visitTime.hoursAgo", { count: diffHours });
   }
 
   const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays} 天前`;
+  return t("home.workbench.visitTime.daysAgo", { count: diffDays, value: diffDays });
 }
 </script>
 

@@ -58,7 +58,137 @@
       v-model="createForm"
       @submit="handleCreate"
       @close="showCreateModal = false"
-    />
+    >
+      <template #field-scopes>
+        <div class="api-key-scope-picker">
+          <div class="api-key-scope-picker__toolbar">
+            <BaseInput
+              :model-value="scopeSearch"
+              :placeholder="t('system.apiKey.form.scopeSearchPlaceholder')"
+              @update:model-value="scopeSearch = $event"
+            />
+            <div class="api-key-scope-picker__actions">
+              <BaseButton
+                variant="ghost"
+                size="sm"
+                :disabled="visibleScopeCodes.length === 0"
+                @click="selectVisibleScopes"
+              >
+                {{ t("system.apiKey.form.scopeSelectVisible") }}
+              </BaseButton>
+              <BaseButton
+                variant="ghost"
+                size="sm"
+                :disabled="selectedScopes.length === 0 && manualScopes.length === 0"
+                @click="clearAllScopes"
+              >
+                {{ t("system.apiKey.form.scopeClearSelected") }}
+              </BaseButton>
+            </div>
+          </div>
+
+          <div class="api-key-scope-picker__summary">
+            <strong>{{ t("system.apiKey.form.scopeSelectedCount", { count: selectedScopes.length + manualScopes.length }) }}</strong>
+            <span>{{ t("system.apiKey.form.scopeAdvisory") }}</span>
+          </div>
+
+          <div class="api-key-scope-picker__presets">
+            <button
+              v-for="preset in scopePresets"
+              :key="preset.key"
+              class="api-key-scope-preset"
+              type="button"
+              @click="applyScopePreset(preset.codes)"
+            >
+              <strong>{{ preset.label }}</strong>
+              <span>{{ t("system.apiKey.form.scopeGroupCount", { count: preset.codes.length }) }}</span>
+            </button>
+          </div>
+
+          <div v-if="selectedScopes.length > 0" class="api-key-scope-picker__selected">
+            <button
+              v-for="scope in selectedScopeBadges"
+              :key="scope.code"
+              class="api-key-scope-pill api-key-scope-pill-selected"
+              type="button"
+              @click="toggleScope(scope.code)"
+            >
+              <strong>{{ scope.label }}</strong>
+              <span>{{ scope.code }}</span>
+            </button>
+          </div>
+
+          <div class="api-key-scope-picker__groups">
+            <section
+              v-for="group in filteredScopeGroups"
+              :key="group.key"
+              class="api-key-scope-group"
+            >
+              <header class="api-key-scope-group__header">
+                <div>
+                  <strong>{{ group.label }}</strong>
+                  <p>
+                    {{
+                      t("system.apiKey.form.scopeGroupSelected", {
+                        selected: countSelectedInGroup(group.items),
+                        count: group.items.length,
+                      })
+                    }}
+                  </p>
+                </div>
+                <div class="api-key-scope-group__actions">
+                  <BaseButton
+                    variant="ghost"
+                    size="sm"
+                    :disabled="group.items.length === 0"
+                    @click="selectGroupScopes(group.items)"
+                  >
+                    {{ t("system.apiKey.form.scopeSelectGroup") }}
+                  </BaseButton>
+                  <BaseButton
+                    variant="ghost"
+                    size="sm"
+                    :disabled="countSelectedInGroup(group.items) === 0"
+                    @click="clearGroupScopes(group.items)"
+                  >
+                    {{ t("system.apiKey.form.scopeClearGroup") }}
+                  </BaseButton>
+                </div>
+              </header>
+
+              <div class="api-key-scope-chip-list">
+                <button
+                  v-for="scope in group.items"
+                  :key="scope.code"
+                  class="api-key-scope-pill"
+                  :data-selected="selectedScopes.includes(scope.code)"
+                  type="button"
+                  @click="toggleScope(scope.code)"
+                >
+                  <strong>{{ scope.label }}</strong>
+                  <span>{{ scope.description }}</span>
+                </button>
+              </div>
+            </section>
+
+            <div v-if="filteredScopeGroups.length === 0" class="state-banner">
+              {{ t("system.apiKey.form.scopeEmpty") }}
+            </div>
+          </div>
+
+          <div class="api-key-scope-picker__manual">
+            <label class="form-label">{{ t("system.apiKey.form.scopeManualLabel") }}</label>
+            <BaseInput
+              variant="textarea"
+              :model-value="readStringValue(createForm.extra_scopes)"
+              :placeholder="t('system.apiKey.form.scopeManualPlaceholder')"
+              :rows="3"
+              @update:model-value="updateCreateFormValue('extra_scopes', $event)"
+            />
+          </div>
+        </div>
+      </template>
+    </SchemaCrudModal>
 
     <BaseModalShell
       :open="Boolean(newKeyRaw)"
@@ -116,7 +246,9 @@ import {
   revokeApiKey,
   type ApiKeyEntry,
 } from "@/api/system/api-keys";
+import { fetchSystemMenus, type SystemMenu } from "@/api/system/management";
 import BaseButton from "@/components/common/BaseButton.vue";
+import BaseInput from "@/components/common/BaseInput.vue";
 import BaseModalShell from "@/components/common/BaseModalShell.vue";
 import SchemaCrudModal from "@/components/common/SchemaCrudModal.vue";
 import SchemaDetailModal from "@/components/common/SchemaDetailModal.vue";
@@ -128,9 +260,24 @@ import type { SchemaFilterField } from "@/components/common/filterSchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
 import BaseModalHeader from "@/components/common/BaseModalHeader.vue";
+import { dashboardPageDefinitions } from "@/features/dashboard/navigation";
+import { homePageDefinitions } from "@/features/home/navigation";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { formatDateTime } from "@/features/monitor/formatters";
+import { monitorPageDefinitions } from "@/features/monitor/navigation";
+import { platformPageDefinitions } from "@/features/platform/navigation";
+import { hasPermission } from "@/features/system/access";
+import { formatPermissionFallbackLabel, labelPermissionModule } from "@/features/system/permissionLabels";
+import { systemPageDefinitions } from "@/features/system/navigation";
+
+interface RecommendedScopeOption {
+  code: string;
+  label: string;
+  description: string;
+  groupKey: string;
+  groupLabel: string;
+}
 
 const { t } = useI18n();
 
@@ -150,6 +297,8 @@ const newKeyRaw = ref("");
 const page = ref(1);
 const pageSize = ref(10);
 const showSummaryCards = useSummaryCardVisibility("system.api_key");
+const scopeSearch = ref("");
+const dynamicScopeOptions = ref<RecommendedScopeOption[]>([]);
 
 const filters = reactive<ApiKeyFilterState>({
   active: "",
@@ -162,6 +311,7 @@ const revokedCount = computed(() => keys.value.filter((k) => !k.active).length);
 const createForm = ref<Record<string, unknown>>({
   name: "",
   scopes: [],
+  extra_scopes: "",
   rate_limit: "",
   expires_at: "",
 });
@@ -201,8 +351,9 @@ const createFormSections = computed<SchemaFormSection[]>(() => [
       {
         key: "scopes",
         label: t("system.apiKey.field.scopes"),
-        type: "text",
-        placeholder: t("system.apiKey.form.scopesPlaceholder"),
+        type: "custom",
+        fullWidth: true,
+        hint: t("system.apiKey.form.scopesPlaceholder"),
       },
       {
         key: "rate_limit",
@@ -217,6 +368,114 @@ const createFormSections = computed<SchemaFormSection[]>(() => [
         placeholder: t("system.apiKey.form.expiresAtPlaceholder"),
       },
     ],
+  },
+]);
+
+const fallbackScopeOptions = computed<RecommendedScopeOption[]>(() =>
+  dedupeScopeOptions(
+    [
+      ...homePageDefinitions,
+      ...dashboardPageDefinitions,
+      ...monitorPageDefinitions,
+      ...systemPageDefinitions,
+      ...platformPageDefinitions,
+    ].map((item) => {
+      const groupKey = item.permissionCode.split(":")[0] || "system";
+      return {
+        code: item.permissionCode,
+        label: t(item.navTitleKey),
+        description: `${t("system.apiKey.form.scopeTypePage")} · ${item.permissionCode}`,
+        groupKey,
+        groupLabel: labelPermissionModule(groupKey),
+      };
+    }),
+  ),
+);
+
+const recommendedScopeOptions = computed<RecommendedScopeOption[]>(() =>
+  dedupeScopeOptions([...fallbackScopeOptions.value, ...dynamicScopeOptions.value]),
+);
+
+const selectedScopes = computed<string[]>(() => normalizeScopeList(createForm.value.scopes));
+const manualScopes = computed<string[]>(() => parseManualScopes(readStringValue(createForm.value.extra_scopes)));
+const visibleScopeCodes = computed<string[]>(() =>
+  filteredScopeGroups.value.flatMap((group) => group.items.map((item) => item.code)),
+);
+const selectedScopeBadges = computed<RecommendedScopeOption[]>(() => {
+  const optionMap = new Map(recommendedScopeOptions.value.map((item) => [item.code, item]));
+  return selectedScopes.value.map((code) => {
+    const matched = optionMap.get(code);
+    return (
+      matched ?? {
+        code,
+        label: formatPermissionFallbackLabel(code),
+        description: code,
+        groupKey: code.split(":")[0] || "custom",
+        groupLabel: labelPermissionModule(code.split(":")[0] || "custom"),
+      }
+    );
+  });
+});
+const filteredScopeGroups = computed(() => {
+  const keyword = scopeSearch.value.trim().toLowerCase();
+  const filtered = recommendedScopeOptions.value.filter((item) => {
+    if (!keyword) {
+      return true;
+    }
+
+    return [item.label, item.description, item.code, item.groupLabel].some((value) =>
+      value.toLowerCase().includes(keyword),
+    );
+  });
+
+  const groups = new Map<string, { key: string; label: string; items: RecommendedScopeOption[] }>();
+  filtered.forEach((item) => {
+    const existing = groups.get(item.groupKey);
+    if (existing) {
+      existing.items.push(item);
+      return;
+    }
+
+    groups.set(item.groupKey, {
+      key: item.groupKey,
+      label: item.groupLabel,
+      items: [item],
+    });
+  });
+
+  return Array.from(groups.values())
+    .map((group) => ({
+      ...group,
+      items: group.items.sort((left, right) => left.code.localeCompare(right.code)),
+    }))
+    .sort((left, right) => left.label.localeCompare(right.label));
+});
+const scopePresets = computed(() => [
+  {
+    key: "read-only",
+    label: t("system.apiKey.form.scopePresetReadOnly"),
+    codes: recommendedScopeOptions.value
+      .filter((item) => item.code.endsWith(":view"))
+      .map((item) => item.code),
+  },
+  {
+    key: "monitor",
+    label: t("system.apiKey.form.scopePresetMonitor"),
+    codes: recommendedScopeOptions.value
+      .filter((item) => item.code.startsWith("monitor:"))
+      .map((item) => item.code),
+  },
+  {
+    key: "system",
+    label: t("system.apiKey.form.scopePresetSystem"),
+    codes: recommendedScopeOptions.value
+      .filter((item) => item.code.startsWith("system:"))
+      .map((item) => item.code),
+  },
+  {
+    key: "all",
+    label: t("system.apiKey.form.scopePresetAll"),
+    codes: recommendedScopeOptions.value.map((item) => item.code),
   },
 ]);
 
@@ -351,18 +610,17 @@ function resetCreateForm() {
   createForm.value = {
     name: "",
     scopes: [],
+    extra_scopes: "",
     rate_limit: "",
     expires_at: "",
   };
+  scopeSearch.value = "";
 }
 
 async function handleCreate() {
   submitError.value = "";
   try {
-    const scopes = String(createForm.value.scopes || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const scopes = Array.from(new Set([...selectedScopes.value, ...manualScopes.value]));
     const res = await createApiKey({
       name: String(createForm.value.name || ""),
       scopes: scopes.length ? scopes : undefined,
@@ -374,6 +632,126 @@ async function handleCreate() {
     await loadWorkspace();
   } catch (err) {
     submitError.value = err instanceof Error ? err.message : t("system.apiKey.createFailed");
+  }
+}
+
+function normalizeScopeList(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.map((item) => String(item).trim()).filter(Boolean);
+}
+
+function readStringValue(value: unknown): string {
+  return value == null ? "" : String(value);
+}
+
+function updateCreateFormValue(key: string, value: unknown) {
+  createForm.value = {
+    ...createForm.value,
+    [key]: value,
+  };
+}
+
+function parseManualScopes(value: string): string[] {
+  return value
+    .split(/[\n,;]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+function toggleScope(code: string) {
+  const next = new Set(selectedScopes.value);
+  if (next.has(code)) {
+    next.delete(code);
+  } else {
+    next.add(code);
+  }
+
+  updateCreateFormValue("scopes", Array.from(next));
+}
+
+function selectVisibleScopes() {
+  updateCreateFormValue("scopes", Array.from(new Set([...selectedScopes.value, ...visibleScopeCodes.value])));
+}
+
+function applyScopePreset(codes: string[]) {
+  updateCreateFormValue("scopes", Array.from(new Set(codes)));
+}
+
+function selectGroupScopes(items: RecommendedScopeOption[]) {
+  updateCreateFormValue(
+    "scopes",
+    Array.from(new Set([...selectedScopes.value, ...items.map((item) => item.code)])),
+  );
+}
+
+function clearGroupScopes(items: RecommendedScopeOption[]) {
+  const groupCodes = new Set(items.map((item) => item.code));
+  updateCreateFormValue(
+    "scopes",
+    selectedScopes.value.filter((code) => !groupCodes.has(code)),
+  );
+}
+
+function countSelectedInGroup(items: RecommendedScopeOption[]): number {
+  const selected = new Set(selectedScopes.value);
+  return items.filter((item) => selected.has(item.code)).length;
+}
+
+function clearAllScopes() {
+  updateCreateFormValue("scopes", []);
+  updateCreateFormValue("extra_scopes", "");
+}
+
+function dedupeScopeOptions(items: RecommendedScopeOption[]): RecommendedScopeOption[] {
+  const map = new Map<string, RecommendedScopeOption>();
+  items.forEach((item) => {
+    if (!item.code) {
+      return;
+    }
+    map.set(item.code, item);
+  });
+  return Array.from(map.values());
+}
+
+function buildScopeOptionsFromMenus(menus: SystemMenu[]): RecommendedScopeOption[] {
+  return menus
+    .map((menu) => {
+      const code = menu.permission_code?.trim();
+      if (!code) {
+        return null;
+      }
+
+      const groupKey = code.split(":")[0] || "system";
+      const itemType =
+        menu.menu_type === "button"
+          ? t("system.apiKey.form.scopeTypeAction")
+          : t("system.apiKey.form.scopeTypePage");
+
+      return {
+        code,
+        label: menu.title || formatPermissionFallbackLabel(code),
+        description: `${itemType} · ${code}`,
+        groupKey,
+        groupLabel: labelPermissionModule(groupKey),
+      } satisfies RecommendedScopeOption;
+    })
+    .filter((item): item is RecommendedScopeOption => item !== null);
+}
+
+async function loadScopeOptions() {
+  dynamicScopeOptions.value = [];
+  if (!hasPermission("system:menu:view")) {
+    return;
+  }
+
+  try {
+    const menus = await fetchSystemMenus();
+    dynamicScopeOptions.value = buildScopeOptionsFromMenus(menus);
+  } catch {
+    dynamicScopeOptions.value = [];
   }
 }
 
@@ -415,7 +793,8 @@ function copyNewKey() {
 }
 
 onMounted(() => {
-  loadWorkspace();
+  void loadWorkspace();
+  void loadScopeOptions();
 });
 </script>
 

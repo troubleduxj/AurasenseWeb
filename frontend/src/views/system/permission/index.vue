@@ -19,6 +19,10 @@
       <MonitorStatCard :label="t('system.permission.stats.grantedRoles')" :value="rolesWithGrantsCount" :note="t('system.permission.stats.grantedRolesNote')" tone="warning" />
     </div>
 
+    <div v-if="resourceRegistryError" class="state-banner state-banner-warning">
+      {{ resourceRegistryError }}
+    </div>
+
     <SchemaFilterBar
       class="page-card"
       :fields="filterFields"
@@ -191,29 +195,6 @@
       </div>
     </section>
 
-    <section class="page-card">
-      <SchemaListSection
-        :columns="permissionTableColumns"
-        :rows="filteredRows"
-        :loading="loading"
-        :error-message="errorMessage"
-        :loading-text="t('system.permission.loading')"
-        :empty-text="t('system.permission.matrix.noPermissions')"
-        :row-key="(item) => item.permission_code"
-        headerless
-        :toolbar-title="t('system.permission.matrix.title')"
-        :toolbar-description="t('system.permission.matrix.description')"
-        :toolbar-selection-count="selectedRole ? selectedRoleSummary.total : null"
-        :toolbar-selection-unit="t('common.itemsUnit')"
-      >
-        <template #toolbarLeading>
-          <span class="session-toolbar-leading">
-            {{ t('system.permission.matrix.moduleCount', { count: permissionGroups.length }) }}
-          </span>
-        </template>
-      </SchemaListSection>
-    </section>
-
     <SchemaDetailModal
       :open="Boolean(detailRow)"
       :title="t('system.permission.detailModal.title')"
@@ -232,11 +213,11 @@ import { useI18n } from "vue-i18n";
 import { fetchSystemMenus, fetchSystemRoles, type SystemMenu, type SystemRole } from "@/api/system/management";
 import SchemaDetailModal from "@/components/common/SchemaDetailModal.vue";
 import SchemaFilterBar from "@/components/common/SchemaFilterBar.vue";
-import SchemaListSection from "@/components/common/SchemaListSection.vue";
 import type { SchemaDetailSection, SchemaDetailSummaryItem } from "@/components/common/detailSchema";
-import type { SchemaTableColumn } from "@/components/common/displaySchema";
 import type { SchemaFilterField } from "@/components/common/filterSchema";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
+import type { AdminResourceMeta } from "@/features/admin/resourceTypes";
+import { useAdminResourceMetadata } from "@/features/admin/useAdminResourceMetadata";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorSectionHeader from "@/features/monitor/components/MonitorSectionHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
@@ -314,11 +295,26 @@ const PermissionCell = defineComponent({
   setup(props, { emit }) {
     return () =>
       props.row
-        ? h("button", { class: "permission-cell", type: "button", onClick: () => emit("detail", props.row) }, [
-            h("strong", props.row.actionLabel),
-            h("span", props.row.current_user_has_permission ? t("system.permission.cell.currentUserHas") : t("system.permission.cell.currentUserLacks")),
-            h("small", props.row.role_names.join("、") || t("system.permission.cell.noGrants")),
-          ])
+        ? h(
+            "button",
+            {
+              class: "permission-cell",
+              type: "button",
+              "data-granted": props.row.current_user_has_permission ? "true" : "false",
+              onClick: () => emit("detail", props.row),
+            },
+            [
+              h("strong", { class: "permission-cell__title" }, props.row.actionLabel),
+              h(
+                "span",
+                { class: "permission-cell__status" },
+                props.row.current_user_has_permission
+                  ? t("system.permission.cell.currentUserHas")
+                  : t("system.permission.cell.currentUserLacks"),
+              ),
+              h("small", { class: "permission-cell__roles" }, props.row.role_names.join("、") || t("system.permission.cell.noGrants")),
+            ],
+          )
         : h("span", { class: "table-action-placeholder" }, "-");
   },
 });
@@ -331,6 +327,12 @@ const permissionRows = ref<PermissionRow[]>([]);
 const roles = ref<SystemRole[]>([]);
 const detailRow = ref<PermissionRow | null>(null);
 const showSummaryCards = useSummaryCardVisibility("system.permission");
+const menuResource = ref<AdminResourceMeta | null>(null);
+const roleResource = ref<AdminResourceMeta | null>(null);
+const {
+  errorMessage: resourceRegistryError,
+  loadResources: loadAdminResources,
+} = useAdminResourceMetadata();
 
 const filters = reactive<PermissionFilterState>({
   keyword: "",
@@ -456,55 +458,6 @@ const filterFields = computed<SchemaFilterField[]>(() => [
   },
 ]);
 
-const permissionTableColumns = computed<SchemaTableColumn<PermissionRow>[]>(() => [
-  {
-    key: "permission_code",
-    label: t("system.permission.detailModal.permissionCode"),
-    kind: "meta",
-    value: (row) => row.permission_code,
-    meta: (row) => row.menu_title,
-    width: "25%",
-  },
-  {
-    key: "module",
-    label: t("system.permission.detailModal.module"),
-    value: (row) => row.moduleLabel,
-    width: "12%",
-  },
-  {
-    key: "resource",
-    label: t("system.permission.detailModal.resource"),
-    value: (row) => row.resourceLabel,
-    width: "16%",
-  },
-  {
-    key: "action",
-    label: t("system.permission.detailModal.actionType"),
-    kind: "tag",
-    value: (row) => row.actionLabel,
-    width: "12%",
-  },
-  {
-    key: "coverage",
-    label: t("system.permission.detailModal.grantedRoles"),
-    value: (row) => row.role_names.join("、") || "-",
-    width: "20%",
-  },
-  {
-    key: "actions",
-    label: t("common.action"),
-    kind: "actions",
-    width: "120px",
-    actions: [
-      {
-        key: "detail",
-        label: t("common.detail"),
-        onClick: (row) => openDetail(row),
-      },
-    ],
-  },
-]);
-
 const detailSummaryItems = computed<SchemaDetailSummaryItem[]>(() => {
   if (!detailRow.value) {
     return [];
@@ -529,11 +482,11 @@ const detailSections = computed<SchemaDetailSection[]>(() => {
       title: t("system.permission.detailModal.menuSource"),
       fields: [
         { key: "menuTitle", label: t("system.permission.detailModal.menuTitle"), value: detailRow.value.menu_title },
-        { key: "menuCode", label: t("system.permission.detailModal.menuCode"), value: detailRow.value.menu_code },
+        { key: "menuCode", label: t("system.permission.detailModal.menuCode"), value: detailRow.value.menu_code, preformatted: true },
         { key: "menuType", label: t("system.permission.detailModal.menuType"), value: labelPermissionMenuType(detailRow.value.menu_type) },
-        { key: "routePath", label: t("system.permission.detailModal.routePath"), value: detailRow.value.path || "-" },
-        { key: "routeName", label: t("system.permission.detailModal.routeName"), value: detailRow.value.route_name || "-" },
-        { key: "componentPath", label: t("system.permission.detailModal.componentPath"), value: detailRow.value.component || "-" },
+        { key: "routePath", label: t("system.permission.detailModal.routePath"), value: detailRow.value.path || "-", preformatted: true },
+        { key: "routeName", label: t("system.permission.detailModal.routeName"), value: detailRow.value.route_name || "-", preformatted: true },
+        { key: "componentPath", label: t("system.permission.detailModal.componentPath"), value: detailRow.value.component || "-", preformatted: true },
       ],
     },
     {
@@ -546,7 +499,7 @@ const detailSections = computed<SchemaDetailSection[]>(() => {
           label: t("system.permission.detailModal.currentUser"),
           value: detailRow.value.current_user_has_permission ? t("system.permission.detailModal.currentUserHas") : t("system.permission.detailModal.currentUserLacks"),
         },
-        { key: "descriptionLabel", label: t("system.permission.detailModal.descriptionLabel"), value: detailRow.value.description || "-" },
+        { key: "descriptionLabel", label: t("system.permission.detailModal.descriptionLabel"), value: detailRow.value.description || "-", preformatted: true },
       ],
     },
   ];
@@ -693,8 +646,21 @@ async function loadWorkspace() {
   }
 }
 
+async function loadPermissionResources() {
+  await loadAdminResources(
+    [
+      { model: "SystemMenu", target: menuResource },
+      { model: "SystemRole", target: roleResource },
+    ],
+    {
+      missing: "权限矩阵依赖的菜单或角色资源元数据未注册，页面已切换为兼容模式。",
+      loadError: "权限矩阵资源元数据加载失败，页面已切换为兼容模式。",
+    },
+  );
+}
+
 onMounted(() => {
-  void loadWorkspace();
+  void Promise.all([loadPermissionResources(), loadWorkspace()]);
 });
 </script>
 

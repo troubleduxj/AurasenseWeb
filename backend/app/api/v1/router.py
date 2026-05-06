@@ -8,8 +8,10 @@ from app.api.v1.system_audit_logs import router as system_audit_logs_router
 from app.api.v1.system_configs import router as system_configs_router
 from app.api.v1.system_dictionaries import router as system_dictionaries_router
 from app.api.v1.system_departments import router as system_departments_router
+from app.api.v1.system_import_batches import router as system_import_batches_router
 from app.api.v1.system_menus import router as system_menus_router
 from app.api.v1.system_notifications import router as system_notifications_router
+from app.api.v1.system_notification_channels import router as system_notification_channels_router
 from app.api.v1.system_plugins import router as system_plugins_router
 from app.api.v1.system_roles import router as system_roles_router
 from app.api.v1.system_scheduled_jobs import router as system_scheduled_jobs_router
@@ -51,6 +53,9 @@ def build_v1_router() -> APIRouter:
         system_audit_logs_router, dependencies=[Depends(get_current_user)]
     )
     router.include_router(
+        system_import_batches_router, dependencies=[Depends(get_current_user)]
+    )
+    router.include_router(
         system_plugins_router, dependencies=[Depends(get_current_user)]
     )
     router.include_router(
@@ -65,6 +70,9 @@ def build_v1_router() -> APIRouter:
     )
     router.include_router(
         system_notifications_router, dependencies=[Depends(get_current_user)]
+    )
+    router.include_router(
+        system_notification_channels_router, dependencies=[Depends(get_current_user)]
     )
     router.include_router(
         system_workbench_router, dependencies=[Depends(get_current_user)]

@@ -3,6 +3,15 @@ export interface SchemaFormOption {
   value: string;
 }
 
+export interface SchemaFormRemoteOptions {
+  enabled: boolean;
+  searchValue?: string;
+  searchPlaceholder?: string;
+  loading?: boolean;
+  hint?: string;
+  onSearch?: (keyword: string) => void;
+}
+
 export type SchemaFormModelValue = string | number | boolean | null | undefined;
 
 export interface SchemaFormConditionRule {
@@ -38,6 +47,7 @@ export interface SchemaFormField {
   type?: SchemaFormFieldType;
   placeholder?: string;
   options?: SchemaFormOption[];
+  remoteOptions?: SchemaFormRemoteOptions;
   multiple?: boolean;
   size?: number;
   fullWidth?: boolean;

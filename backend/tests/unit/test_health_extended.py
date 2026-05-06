@@ -36,6 +36,24 @@ def test_health_check_liveness() -> None:
     assert data["status"] == "alive"
 
 
+def test_admin_resource_health_check() -> None:
+    app = create_app()
+    with TestClient(app) as client:
+        response = client.get("/api/v1/health/admin-resources")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "healthy"
+    assert data["plugins"]["count"] >= 2
+    assert "system" in data["plugins"]["names"]
+    assert "monitor" in data["plugins"]["names"]
+    assert data["admin_resources"]["count"] >= 9
+    assert data["admin_resources"]["missing_required_models"] == []
+    assert "SystemUser" in data["admin_resources"]["models"]
+    assert "DeviceType" in data["admin_resources"]["models"]
+    assert data["openapi"]["ok"] is True
+    assert data["openapi"]["path_count"] > 0
+
+
 def test_metrics_endpoint() -> None:
     app = create_app()
     with TestClient(app) as client:

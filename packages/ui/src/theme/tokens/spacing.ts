@@ -1,7 +1,7 @@
 /**
  * 间距、圆角、动效、字体等物理 Token
  *
- * 这些 Token 不随主题颜色变化，但可随「紧凑/舒适」密度模式变化。
+ * 这些 Token 不随主题颜色变化，用作全局固定的基础间距体系。
  */
 
 export interface SpacingTokens {
@@ -52,38 +52,6 @@ export const defaultSpacingTokens: SpacingTokens = {
   "motion-medium": "180ms ease",
   "shadow-soft": "0 10px 30px rgba(10, 32, 52, 0.05)",
   "shadow-panel": "0 18px 50px rgba(10, 32, 52, 0.08)",
-};
-
-/** 紧凑模式间距 Token */
-export const compactSpacingTokens: SpacingTokens = {
-  ...defaultSpacingTokens,
-  "space-2xs": "4px",
-  "space-xs": "6px",
-  "space-sm": "8px",
-  "space-md": "10px",
-  "space-lg": "12px",
-  "space-xl": "14px",
-  "space-2xl": "18px",
-  "radius-sm": "8px",
-  "radius-md": "10px",
-  "radius-lg": "14px",
-  "radius-xl": "18px",
-};
-
-/** 舒适模式间距 Token（更宽松的间距） */
-export const comfortableSpacingTokens: SpacingTokens = {
-  ...defaultSpacingTokens,
-  "space-2xs": "12px",
-  "space-xs": "14px",
-  "space-sm": "16px",
-  "space-md": "18px",
-  "space-lg": "22px",
-  "space-xl": "26px",
-  "space-2xl": "32px",
-  "radius-sm": "14px",
-  "radius-md": "18px",
-  "radius-lg": "24px",
-  "radius-xl": "30px",
 };
 
 /**

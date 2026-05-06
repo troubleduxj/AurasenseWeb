@@ -11,9 +11,9 @@
         let pref;
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          pref = raw ? JSON.parse(raw) : { mode: 'auto', preset: 'industrial-blue', density: 'default' };
+          pref = raw ? JSON.parse(raw) : { mode: 'auto', preset: 'industrial-blue' };
         } catch {
-          pref = { mode: 'auto', preset: 'industrial-blue', density: 'default' };
+          pref = { mode: 'auto', preset: 'industrial-blue' };
         }
 
         const isDark =

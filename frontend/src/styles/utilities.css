@@ -212,6 +212,104 @@
   background: color-mix(in srgb, var(--panel-soft-bg) 86%, transparent);
 }
 
+.schema-form-select-control {
+  display: grid;
+  gap: 8px;
+}
+
+.schema-form-select-hint {
+  margin: -2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.admin-import-result {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-import-result-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.admin-import-result-stat {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-border-default) 90%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--panel-soft-bg) 88%, transparent);
+}
+
+.admin-import-result-stat span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.admin-import-result-stat strong {
+  color: var(--color-text-primary);
+  font-size: 20px;
+}
+
+.admin-import-result-section {
+  display: grid;
+  gap: 12px;
+}
+
+.admin-import-result-section-header h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 15px;
+}
+
+.admin-import-result-section-header p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+
+.admin-import-result-table th:first-child,
+.admin-import-result-table td:first-child {
+  width: 112px;
+}
+
+.admin-import-field-errors {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-import-field-errors li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel-soft-bg) 82%, transparent);
+}
+
+.admin-import-field-errors span {
+  color: var(--color-text-secondary);
+}
+
+.admin-import-field-errors small {
+  color: var(--color-text-muted);
+}
+
+.admin-import-source-item {
+  display: block;
+  max-width: 280px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 /* ── Distribution ── */
 .distribution-fill-success { background: linear-gradient(90deg, var(--state-gradient-success-start) 0%, var(--state-gradient-success-end) 100%); }
 .distribution-fill-info    { background: linear-gradient(90deg, var(--state-gradient-info-start) 0%, var(--state-gradient-info-end) 100%); }
@@ -246,6 +344,48 @@
 
 .detail-section-embedded {
   margin-bottom: 18px;
+}
+
+.schema-detail-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.schema-detail-summary {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin-bottom: 0;
+}
+
+.schema-detail-summary .base-metric-card {
+  min-height: 104px;
+  align-content: start;
+  padding: 16px 18px;
+  border-radius: calc(var(--card-radius) + 2px);
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--workbench-highlight-bg) 52%, transparent), transparent 34%),
+    linear-gradient(180deg, color-mix(in srgb, var(--panel-bg) 99%, transparent) 0%, color-mix(in srgb, var(--panel-soft-bg) 96%, transparent) 100%);
+  box-shadow: var(--panel-soft-shadow);
+}
+
+.schema-detail-summary .base-metric-card-label {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.schema-detail-summary .base-metric-card-value {
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.12;
+  word-break: break-word;
+}
+
+.schema-detail-section {
+  padding: 18px 18px 16px;
+  border-radius: calc(var(--panel-radius) + 2px);
+}
+
+.schema-detail-section .base-section-header {
+  margin-bottom: 16px;
 }
 
 .detail-stack {
@@ -588,38 +728,55 @@
 /* ── Base detail list ── */
 .base-detail-list {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
   margin: 0;
 }
 
 .base-detail-list-item {
   display: grid;
-  grid-template-columns: 140px 1fr;
-  gap: 12px;
-  align-items: flex-start;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border-default) 92%, transparent);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--color-bg-surface) 98%, transparent) 0%, color-mix(in srgb, var(--panel-soft-bg) 92%, transparent) 100%);
+  box-shadow: var(--panel-soft-shadow);
 }
 
 .base-detail-list-item dt {
   color: var(--color-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .base-detail-list-item dd {
   margin: 0;
   color: var(--color-text-primary);
   font-size: 13px;
+  line-height: 1.55;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.base-detail-list-item__value {
+  font-weight: 600;
 }
 
 .detail-pre {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--color-border-default);
-  border-radius: 10px;
-  background: var(--color-bg-surface-alt);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-bg-surface-alt) 96%, transparent);
   color: var(--color-text-primary);
   font-size: 12px;
   line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
   overflow: auto;
 }
 
@@ -1382,11 +1539,11 @@
 :root[data-theme="enterprise-pro"] .catalog-meta dd,
 :root[data-theme="enterprise-pro"] .config-workbench-card-meta dd,
 :root[data-theme="enterprise-pro"] .config-workbench-tab strong {
-  color: #163250;
+  color: var(--color-action-primary-strong);
 }
 
 :root[data-theme="enterprise-pro"] .config-workbench-kicker {
-  color: #2f6fb8;
+  color: var(--color-action-primary);
 }
 
 :root[data-theme="enterprise-pro"] .config-workbench-count {
@@ -1410,10 +1567,14 @@
 
 :root[data-theme="enterprise-pro"] .config-workbench-tab:hover,
 :root[data-theme="enterprise-pro"] .config-workbench-tab-active {
-  border-color: rgba(47, 111, 184, 0.32);
+  border-color: color-mix(in srgb, var(--color-action-primary) 28%, transparent);
   background:
-    linear-gradient(180deg, rgba(238, 245, 252, 0.98) 0%, rgba(249, 252, 255, 0.98) 100%);
-  box-shadow: 0 12px 24px rgba(21, 74, 126, 0.1);
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--color-action-primary-soft) 68%, white) 0%,
+      color-mix(in srgb, var(--color-bg-surface) 98%, white) 100%
+    );
+  box-shadow: 0 12px 24px color-mix(in srgb, var(--color-action-primary) 12%, transparent);
 }
 
 :root[data-theme="enterprise-pro"] .config-workbench-card,

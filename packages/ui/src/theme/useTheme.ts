@@ -12,7 +12,7 @@
  */
 
 import { computed, ref, watch, type Ref, type ComputedRef } from "vue";
-import type { ThemePresetName, ThemeMode, UserThemePreference, DensityMode } from "./types";
+import type { ThemePresetName, ThemeMode, UserThemePreference } from "./types";
 import { applyPreview, applyTheme, createCustomPreset, removePreview } from "./themeEngine";
 import { getPreset, normalizePresetName } from "./presets/index";
 
@@ -21,7 +21,6 @@ const STORAGE_KEY = "monitor-platform-theme-preference";
 export interface UseThemeOptions {
   initialMode?: ThemeMode;
   initialPreset?: ThemePresetName;
-  initialDensity?: DensityMode;
   initialCustomHue?: number;
   initialCustomSaturation?: number;
   allowUserOverride?: boolean;
@@ -34,8 +33,6 @@ export interface UseThemeReturn {
   mode: Ref<ThemeMode>;
   /** 当前预设名 */
   preset: Ref<ThemePresetName>;
-  /** 密度模式 */
-  density: Ref<DensityMode>;
   /** 自定义主色色相 */
   customHue: Ref<number | null>;
   /** 自定义主色饱和度 */
@@ -48,13 +45,11 @@ export interface UseThemeReturn {
   setMode: (mode: ThemeMode) => void;
   /** 设置预设 */
   setPreset: (name: ThemePresetName) => void;
-  /** 设置密度 */
-  setDensity: (density: DensityMode) => void;
   /** 设置品牌参数 */
   setBrand: (brand: { hue?: number | null; saturation?: number | null }) => void;
   /** 设置用户覆盖权限 */
   setAllowUserOverride: (allowed: boolean) => void;
-  /** 同时设置模式、预设和密度 */
+  /** 同时设置模式与预设 */
   setPreference: (pref: Partial<UserThemePreference>) => void;
   /** 从 localStorage 恢复 */
   restorePreference: () => void;
@@ -114,9 +109,6 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
   const preset = ref<ThemePresetName>(
     normalizePresetName(String(initialPreset)),
   );
-  const density = ref<DensityMode>(
-    options?.initialDensity ?? stored?.density ?? "default",
-  );
   const customHue = ref<number | null>(
     options?.initialCustomHue ?? stored?.customHue ?? null,
   );
@@ -158,7 +150,6 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
     return {
       mode: mode.value,
       preset: preset.value,
-      density: density.value,
       customHue: customHue.value ?? undefined,
       customSaturation: customSaturation.value ?? undefined,
     };
@@ -167,8 +158,7 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
   /** 应用主题 */
   function applyCurrentTheme() {
     if (activePreset.value) {
-      // 双变体 + 密度：同一预设根据 isDark 和 density 传入不同覆盖
-      applyTheme(activePreset.value, isDark.value, density.value);
+      applyTheme(activePreset.value, isDark.value);
     }
   }
 
@@ -187,10 +177,6 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
     preset.value = normalizePresetName(String(next));
   }
 
-  function setDensity(next: DensityMode) {
-    density.value = next;
-  }
-
   function setBrand(brand: { hue?: number | null; saturation?: number | null }) {
     if (brand.hue !== undefined) {
       customHue.value = brand.hue;
@@ -207,7 +193,6 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
   function setPreference(pref: Partial<UserThemePreference>) {
     if (pref.mode !== undefined) mode.value = pref.mode;
     if (pref.preset !== undefined) preset.value = normalizePresetName(String(pref.preset));
-    if (pref.density !== undefined) density.value = pref.density;
     if (pref.customHue !== undefined) customHue.value = pref.customHue ?? null;
     if (pref.customSaturation !== undefined) customSaturation.value = pref.customSaturation ?? null;
   }
@@ -221,7 +206,6 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
     if (stored) {
       mode.value = stored.mode;
       preset.value = normalizePresetName(String(stored.preset));
-      if (stored.density) density.value = stored.density;
       if (stored.customHue !== undefined) customHue.value = stored.customHue ?? null;
       if (stored.customSaturation !== undefined) customSaturation.value = stored.customSaturation ?? null;
     }
@@ -244,11 +228,10 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
       name: basePreset.name,
     });
     const previewMode = previewPreference.value?.mode ?? mode.value;
-    const previewDensity = previewPreference.value?.density ?? density.value;
     const previewIsDark =
       previewMode === "dark" || (previewMode === "auto" && getSystemDark());
 
-    applyPreview(previewPreset, previewIsDark, previewDensity);
+    applyPreview(previewPreset, previewIsDark);
     previewActive.value = true;
   }
 
@@ -274,7 +257,7 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
 
   // 监听变化，自动应用 + 持久化（去掉 immediate，由外部显式控制首次应用）
   watch(
-    [mode, preset, density, customHue, customSaturation],
+    [mode, preset, customHue, customSaturation],
     () => {
       applyCurrentTheme();
       if (!previewActive.value && allowUserOverride.value) {
@@ -297,14 +280,12 @@ export function useTheme(options?: UseThemeOptions): UseThemeReturn {
   return {
     mode,
     preset,
-    density,
     customHue,
     customSaturation,
     allowUserOverride,
     isDark,
     setMode,
     setPreset,
-    setDensity,
     setBrand,
     setAllowUserOverride,
     setPreference,

@@ -25,7 +25,6 @@ describe("useTheme", () => {
       JSON.stringify({
         mode: "dark",
         preset: "fresh",
-        density: "comfortable",
         customHue: 240,
         customSaturation: 0.9,
       }),
@@ -35,7 +34,6 @@ describe("useTheme", () => {
 
     expect(theme.mode.value).toBe("dark");
     expect(theme.preset.value).toBe("fresh");
-    expect(theme.density.value).toBe("comfortable");
     expect(theme.customHue.value).toBe(240);
     expect(theme.customSaturation.value).toBe(0.9);
   });
@@ -46,7 +44,6 @@ describe("useTheme", () => {
       JSON.stringify({
         mode: "dark",
         preset: "fresh",
-        density: "comfortable",
         customHue: 240,
         customSaturation: 0.9,
       }),
@@ -55,7 +52,6 @@ describe("useTheme", () => {
     const theme = useTheme({
       initialMode: "light",
       initialPreset: "industrial-blue",
-      initialDensity: "compact",
       initialCustomHue: 215,
       initialCustomSaturation: 0.85,
       allowUserOverride: false,
@@ -66,7 +62,6 @@ describe("useTheme", () => {
 
     expect(theme.mode.value).toBe("light");
     expect(theme.preset.value).toBe("industrial-blue");
-    expect(theme.density.value).toBe("compact");
     expect(theme.customHue.value).toBe(215);
     expect(theme.customSaturation.value).toBe(0.85);
   });
@@ -75,7 +70,6 @@ describe("useTheme", () => {
     const theme = useTheme({
       initialMode: "light",
       initialPreset: "industrial-blue",
-      initialDensity: "default",
       allowUserOverride: true,
       deferApply: true,
     });
@@ -83,7 +77,6 @@ describe("useTheme", () => {
     theme.commitTheme({
       mode: "dark",
       preset: "fresh",
-      density: "comfortable",
       customHue: 238,
       customSaturation: 0.92,
     });
@@ -95,7 +88,6 @@ describe("useTheme", () => {
     expect(parsed).toMatchObject({
       mode: "dark",
       preset: "fresh",
-      density: "comfortable",
       customHue: 238,
       customSaturation: 0.92,
     });

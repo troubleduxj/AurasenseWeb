@@ -1,17 +1,17 @@
 <template>
   <WorkbenchWidgetShell
-    title="设备在线率曲线"
-    description="按近 7 天活跃设备与总设备比例绘制在线率曲线，用于观察整体运行稳定性。"
-    link-label="查看实时监测"
+    :title="t('dashboard.widgets.deviceAlarmTrend.title')"
+    :description="t('dashboard.widgets.deviceAlarmTrend.description')"
+    :link-label="t('dashboard.widgets.deviceAlarmTrend.linkLabel')"
     link-to="/monitor/realtime"
-    :status-message="loading ? '正在加载在线率趋势...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.deviceAlarmTrend.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
     <div class="trend-widget">
       <template v-if="hasTrendData">
         <div class="trend-widget__meta">
-          <span>当前在线率 {{ currentRateLabel }}</span>
-          <span>{{ peakLabel ? `峰值 ${peakValueLabel} · ${peakLabel}` : `峰值 ${peakValueLabel}` }}</span>
+          <span>{{ t("dashboard.widgets.deviceAlarmTrend.currentRate", { rate: currentRateLabel }) }}</span>
+          <span>{{ peakLabel ? t("dashboard.widgets.deviceAlarmTrend.peakWithLabel", { value: peakValueLabel, label: peakLabel }) : t("dashboard.widgets.deviceAlarmTrend.peak", { value: peakValueLabel }) }}</span>
         </div>
         <v-chart class="trend-widget__chart" :option="trendOption" autoresize />
       </template>
@@ -19,9 +19,9 @@
         v-else
         compact
         tone="muted"
-        title="暂无在线率数据"
-        message="当前还没有可绘制的设备活跃趋势。"
-        description="接入设备在线记录后，这里会展示近 7 天在线率曲线。"
+        :title="t('dashboard.widgets.deviceAlarmTrend.empty.title')"
+        :message="t('dashboard.widgets.deviceAlarmTrend.empty.message')"
+        :description="t('dashboard.widgets.deviceAlarmTrend.empty.description')"
       />
     </div>
   </WorkbenchWidgetShell>
@@ -34,6 +34,7 @@ import { LineChart } from "echarts/charts";
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import VChart from "vue-echarts";
+import { useI18n } from "vue-i18n";
 
 import { fetchWorkbenchOverview, type WorkbenchOverviewMetricPoint } from "@/api/system/workbench";
 import BaseEmptyState from "@/components/common/BaseEmptyState.vue";
@@ -43,6 +44,7 @@ import { useMonitorChartTokens } from "./monitorChartTokens";
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent]);
 
+const { t } = useI18n();
 const chartTokens = useMonitorChartTokens();
 
 const loading = ref(true);
@@ -86,7 +88,7 @@ const trendOption = computed(() => ({
     top: 0,
     right: 0,
     textStyle: { color: chartTokens.value.legendText },
-    data: ["在线率"],
+    data: [t("dashboard.widgets.deviceAlarmTrend.legend")],
   },
   grid: { top: 44, right: 10, bottom: 18, left: 36 },
   xAxis: {
@@ -109,7 +111,7 @@ const trendOption = computed(() => ({
   },
   series: [
     {
-      name: "在线率",
+      name: t("dashboard.widgets.deviceAlarmTrend.legend"),
       type: "line",
       smooth: true,
       symbol: "circle",
@@ -147,7 +149,7 @@ async function loadWidget() {
     totalCount.value = Number(overview.monitor?.device_total ?? 0);
     trend.value = overview.monitor?.device_activity_trend ?? [];
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载在线率趋势失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.deviceAlarmTrend.loadError");
   } finally {
     loading.value = false;
   }

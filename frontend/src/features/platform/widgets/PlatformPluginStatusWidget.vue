@@ -1,22 +1,22 @@
 <template>
   <WorkbenchWidgetShell
-    title="插件状态摘要"
-    description="面向平台管理员的插件启用、迁移和基础依赖概览。"
-    link-label="进入插件管理"
+    :title="t('dashboard.widgets.pluginStatus.title')"
+    :description="t('dashboard.widgets.pluginStatus.description')"
+    :link-label="t('dashboard.widgets.pluginStatus.linkLabel')"
     link-to="/platform/plugin"
-    :status-message="loading ? '正在加载插件状态...' : errorMessage"
+    :status-message="loading ? t('dashboard.widgets.pluginStatus.loading') : errorMessage"
     :status-tone="errorMessage ? 'error' : 'info'"
   >
       <div class="summary-strip plugin-summary-strip">
         <article class="summary-card summary-card-accent">
-          <label>启用插件</label>
+          <label>{{ t("dashboard.widgets.pluginStatus.cards.enabled.label") }}</label>
           <strong>{{ enabledCount }}</strong>
-          <p>当前处于启用状态的插件数量。</p>
+          <p>{{ t("dashboard.widgets.pluginStatus.cards.enabled.note") }}</p>
         </article>
         <article class="summary-card">
-          <label>迁移分支</label>
+          <label>{{ t("dashboard.widgets.pluginStatus.cards.migrated.label") }}</label>
           <strong>{{ migratedCount }}</strong>
-          <p>已声明迁移分支的插件数量。</p>
+          <p>{{ t("dashboard.widgets.pluginStatus.cards.migrated.note") }}</p>
         </article>
       </div>
 
@@ -26,17 +26,17 @@
             <div class="widget-list-topline">
               <strong>{{ plugin.name }}</strong>
               <span class="status-pill" :class="plugin.enabled ? 'status-pill-online' : 'status-pill-offline'">
-                {{ plugin.enabled ? "Active" : "Inactive" }}
+                {{ plugin.enabled ? t("dashboard.widgets.pluginStatus.status.active") : t("dashboard.widgets.pluginStatus.status.inactive") }}
               </span>
             </div>
-            <p>{{ plugin.description || "暂无插件说明" }}</p>
-            <span class="widget-meta">v{{ plugin.version }} · {{ plugin.dependency_count }} 项依赖</span>
+            <p>{{ plugin.description || t("dashboard.widgets.pluginStatus.noDescription") }}</p>
+            <span class="widget-meta">{{ t("dashboard.widgets.pluginStatus.dependencies", { version: plugin.version, count: plugin.dependency_count.toLocaleString(locale.value) }) }}</span>
           </article>
         </div>
 
         <div class="plugin-highlight">
-          <strong>插件治理提示</strong>
-          <p>建议后续接入插件依赖关系、禁用原因和迁移状态详情，避免这里只剩静态数字。</p>
+          <strong>{{ t("dashboard.widgets.pluginStatus.tipTitle") }}</strong>
+          <p>{{ t("dashboard.widgets.pluginStatus.tipDescription") }}</p>
         </div>
       </div>
   </WorkbenchWidgetShell>
@@ -44,11 +44,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 
 import { fetchWorkbenchOverview, type WorkbenchPluginDigestItem } from "@/api/system/workbench";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import WorkbenchWidgetShell from "@/features/workbench/components/WorkbenchWidgetShell.vue";
 
+const { t, locale } = useI18n();
 const loading = ref(true);
 const errorMessage = ref("");
 const plugins = ref<WorkbenchPluginDigestItem[]>([]);
@@ -71,7 +73,7 @@ async function loadWidget() {
     enabledCount.value = overview.plugins?.enabled_count ?? 0;
     migratedCount.value = overview.plugins?.migrated_count ?? 0;
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : "加载插件状态失败。";
+    errorMessage.value = error instanceof Error ? error.message : t("dashboard.widgets.pluginStatus.loadError");
   } finally {
     loading.value = false;
   }

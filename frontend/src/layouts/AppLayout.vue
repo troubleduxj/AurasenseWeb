@@ -567,6 +567,7 @@ import { useAccessStore } from "@/store/access";
 import { useAuthStore } from "@/store/auth";
 import { usePlatformSettingsStore } from "@/store/system/platformSettings";
 import { recordWorkbenchRecentVisit } from "@/features/workbench/recentVisits";
+import { consumeShellFlashMessage } from "@/utils/shellFlash";
 import { useThemeContext } from "@monitor-platform/ui";
 
 interface ShellNavItem {
@@ -1315,6 +1316,11 @@ onMounted(() => {
   if (loginSessionId) {
     showSessionFlash(t("shell.sessionCreated", { id: loginSessionId.slice(0, 8) }));
     window.sessionStorage.removeItem(LOGIN_SESSION_FLASH_KEY);
+  }
+
+  const shellFlashMessage = consumeShellFlashMessage();
+  if (shellFlashMessage) {
+    showSessionFlash(shellFlashMessage);
   }
 
   window.addEventListener(AUTH_INVALID_EVENT, handleAuthInvalid as EventListener);

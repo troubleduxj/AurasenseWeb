@@ -69,6 +69,13 @@ export interface SystemAuditLog {
   updated_at: string;
 }
 
+export interface SystemAuditLogListResponse {
+  items: SystemAuditLog[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
 export interface SystemAuditLogQuery {
   module?: string;
   action?: string;
@@ -77,7 +84,8 @@ export interface SystemAuditLogQuery {
   target_type?: string;
   target_id?: string;
   keyword?: string;
-  limit?: number;
+  page?: number;
+  page_size?: number;
 }
 
 function buildQuery(params: Record<string, string>): string {
@@ -111,8 +119,30 @@ export function updateSystemConfig(configId: string, payload: SystemConfigUpdate
   return putJson<SystemConfigEntry, SystemConfigUpdatePayload>(`/api/v1/system/configs/${configId}`, payload);
 }
 
-export function fetchSystemAuditLogs(query: SystemAuditLogQuery = {}): Promise<SystemAuditLog[]> {
-  return getJson<SystemAuditLog[]>(
+function normalizeAuditLogListResponse(
+  payload: SystemAuditLog[] | SystemAuditLogListResponse,
+  fallbackPage: number,
+  fallbackPageSize: number,
+): SystemAuditLogListResponse {
+  if (Array.isArray(payload)) {
+    return {
+      items: payload,
+      total: payload.length,
+      page: fallbackPage,
+      page_size: fallbackPageSize,
+    };
+  }
+
+  return {
+    items: Array.isArray(payload.items) ? payload.items : [],
+    total: typeof payload.total === "number" ? payload.total : Array.isArray(payload.items) ? payload.items.length : 0,
+    page: typeof payload.page === "number" ? payload.page : fallbackPage,
+    page_size: typeof payload.page_size === "number" ? payload.page_size : fallbackPageSize,
+  };
+}
+
+export async function fetchSystemAuditLogs(query: SystemAuditLogQuery = {}): Promise<SystemAuditLogListResponse> {
+  const response = await getJson<SystemAuditLog[] | SystemAuditLogListResponse>(
     `/api/v1/system/audit-logs${buildQuery({
       module: query.module ?? "",
       action: query.action ?? "",
@@ -121,7 +151,10 @@ export function fetchSystemAuditLogs(query: SystemAuditLogQuery = {}): Promise<S
       target_type: query.target_type ?? "",
       target_id: query.target_id ?? "",
       keyword: query.keyword ?? "",
-      limit: query.limit == null ? "" : String(query.limit),
+      page: query.page == null ? "" : String(query.page),
+      page_size: query.page_size == null ? "" : String(query.page_size),
     })}`,
   );
+
+  return normalizeAuditLogListResponse(response, query.page ?? 1, query.page_size ?? 20);
 }

@@ -5,7 +5,7 @@
       <dd v-if="item.preformatted">
         <pre class="detail-pre">{{ formatValue(item.value) }}</pre>
       </dd>
-      <dd v-else>{{ formatValue(item.value) }}</dd>
+      <dd v-else class="base-detail-list-item__value">{{ formatValue(item.value) }}</dd>
     </div>
   </dl>
 </template>

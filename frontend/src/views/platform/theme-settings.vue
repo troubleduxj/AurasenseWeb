@@ -20,7 +20,6 @@ import {
   importThemeDraft,
   normalizePresetName,
   type ThemePreset,
-  type DensityMode,
 } from "@monitor-platform/ui";
 import { usePlatformSettingsStore } from "@/store/system/platformSettings";
 
@@ -32,7 +31,6 @@ const platformSettingsStore = usePlatformSettingsStore();
 const savedState = ref({
   mode: "auto" as "light" | "dark" | "auto",
   preset: "industrial-blue" as string,
-  density: "default" as DensityMode,
   hue: 215,
   saturation: 0.85,
   allowUserOverride: true,
@@ -43,7 +41,6 @@ const editingHue = ref(savedState.value.hue);
 const editingSaturation = ref(savedState.value.saturation);
 const editingMode = ref(savedState.value.mode);
 const editingPreset = ref(savedState.value.preset);
-const editingDensity = ref(savedState.value.density);
 const editingAllowUserOverride = ref(savedState.value.allowUserOverride);
 const previewContainerRef = ref<HTMLDivElement | null>(null);
 
@@ -54,7 +51,6 @@ const hasChanges = computed(() => {
     editingSaturation.value !== savedState.value.saturation ||
     editingMode.value !== savedState.value.mode ||
     editingPreset.value !== savedState.value.preset ||
-    editingDensity.value !== savedState.value.density ||
     editingAllowUserOverride.value !== savedState.value.allowUserOverride
   );
 });
@@ -65,7 +61,6 @@ function syncEditingFromSaved() {
   editingSaturation.value = s.saturation;
   editingMode.value = s.mode;
   editingPreset.value = s.preset;
-  editingDensity.value = s.density;
   editingAllowUserOverride.value = s.allowUserOverride;
 }
 
@@ -74,7 +69,6 @@ function syncSavedFromStore() {
   savedState.value = {
     mode: s.mode,
     preset: normalizePresetName(s.preset),
-    density: s.density,
     hue: s.brand.hue ?? 215,
     saturation: s.brand.saturation ?? 0.85,
     allowUserOverride: s.allow_user_override ?? true,
@@ -104,7 +98,6 @@ function resolvePreviewPreset(
 function resolvePreviewTokens(options: {
   presetName: string;
   mode: "light" | "dark" | "auto";
-  density: DensityMode;
   hue: number;
   saturation: number;
 }) {
@@ -112,7 +105,6 @@ function resolvePreviewTokens(options: {
     {
       preset: options.presetName,
       mode: options.mode,
-      density: options.density,
       customHue: options.hue,
       customSaturation: options.saturation,
     },
@@ -125,7 +117,6 @@ function updatePreview() {
   const tokens = resolvePreviewTokens({
     presetName: editingPreset.value,
     mode: editingMode.value,
-    density: editingDensity.value,
     hue: editingHue.value,
     saturation: editingSaturation.value,
   });
@@ -135,7 +126,7 @@ function updatePreview() {
   }
 }
 
-watch([editingHue, editingSaturation, editingPreset, editingMode, editingDensity], updatePreview, {
+watch([editingHue, editingSaturation, editingPreset, editingMode], updatePreview, {
   immediate: true,
 });
 
@@ -147,7 +138,6 @@ function startGlobalPreview() {
   theme.previewTheme({
     mode: editingMode.value,
     preset: editingPreset.value,
-    density: editingDensity.value,
     customHue: editingHue.value,
     customSaturation: editingSaturation.value,
   });
@@ -179,7 +169,6 @@ async function handleSave() {
     theme.commitTheme({
       mode: editingMode.value,
       preset: editingPreset.value,
-      density: editingDensity.value,
       customHue: editingHue.value,
       customSaturation: editingSaturation.value,
     });
@@ -187,7 +176,6 @@ async function handleSave() {
     await platformSettingsStore.saveThemeSettings({
       mode: editingMode.value,
       preset: editingPreset.value,
-      density: editingDensity.value,
       brand: {
         hue: editingHue.value,
         saturation: editingSaturation.value,
@@ -199,7 +187,6 @@ async function handleSave() {
     savedState.value = {
       mode: editingMode.value,
       preset: editingPreset.value,
-      density: editingDensity.value,
       hue: editingHue.value,
       saturation: editingSaturation.value,
       allowUserOverride: editingAllowUserOverride.value,
@@ -230,7 +217,6 @@ function handleExport() {
   const json = exportThemeDraft({
     preset: editingPreset.value,
     mode: editingMode.value,
-    density: editingDensity.value,
     customHue: editingHue.value,
     customSaturation: editingSaturation.value,
   });
@@ -279,7 +265,6 @@ function handleFileChange(event: Event) {
     const tokens = resolvePreviewTokens({
       presetName: editingPreset.value,
       mode: editingMode.value,
-      density: editingDensity.value,
       hue: editingHue.value,
       saturation: editingSaturation.value,
     });
@@ -338,7 +323,6 @@ function createPresetPreviewTone(presetName: string, mode: "light" | "dark"): Pr
   const tokens = resolveThemeTokens({
     preset: presetName,
     mode,
-    density: editingDensity.value,
   });
 
   return {
@@ -361,6 +345,12 @@ const presetPreviews = computed<PresetPreviewInfo[]>(() =>
     dark: createPresetPreviewTone(name, "dark"),
   })),
 );
+
+const activePresetLabel = computed(() =>
+  presetPreviews.value.find((item) => item.name === editingPreset.value)?.label ?? editingPreset.value,
+);
+
+const activeModeLabel = computed(() => t(`platform.theme.mode.${editingMode.value}`));
 
 function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   editingPreset.value = normalizePresetName(presetName);
@@ -430,7 +420,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
       <span>{{ saveError }}</span>
     </div>
 
-    <div class="form-grid" style="gap: 24px;">
+    <div class="form-grid theme-settings-grid" style="gap: 24px;">
       <!-- 左侧：配置面板 -->
       <div class="editor-shell" style="gap: 20px;">
         <!-- 主题预设卡片（含明暗模式切换） -->
@@ -567,40 +557,6 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
           </div>
         </section>
 
-        <!-- 密度选择 -->
-        <section class="schema-form-section" style="padding: 0; border: none;">
-          <div class="schema-form-section-header">
-            <h3>{{ t("platform.theme.densityLabel", { defaultValue: "Density" }) }}</h3>
-            <p>{{ t("platform.theme.densityHint", { defaultValue: "Control spacing and component compactness." }) }}</p>
-          </div>
-          <div class="density-chip-group">
-            <button
-              class="density-chip"
-              :class="{ 'density-chip-active': editingDensity === 'compact' }"
-              type="button"
-              @click="editingDensity = 'compact'"
-            >
-              {{ t("platform.theme.density.compact", { defaultValue: "Compact" }) }}
-            </button>
-            <button
-              class="density-chip"
-              :class="{ 'density-chip-active': editingDensity === 'default' }"
-              type="button"
-              @click="editingDensity = 'default'"
-            >
-              {{ t("platform.theme.density.default", { defaultValue: "Default" }) }}
-            </button>
-            <button
-              class="density-chip"
-              :class="{ 'density-chip-active': editingDensity === 'comfortable' }"
-              type="button"
-              @click="editingDensity = 'comfortable'"
-            >
-              {{ t("platform.theme.density.comfortable", { defaultValue: "Comfortable" }) }}
-            </button>
-          </div>
-        </section>
-
         <!-- 允许用户覆盖 -->
         <section class="schema-form-section" style="padding: 0; border: none;">
           <div class="form-checkbox">
@@ -638,114 +594,178 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
       </div>
 
       <!-- 右侧：实时预览 -->
-      <div>
+      <div class="theme-preview-panel">
         <div class="schema-form-section-header" style="margin-bottom: 16px;">
           <h3>{{ t("platform.theme.previewLabel") }}</h3>
           <p>{{ t("platform.theme.previewHint") }}</p>
         </div>
         <div ref="previewContainerRef" class="theme-preview-box">
-          <div class="theme-preview-inner">
-            <!-- 1. 品牌区 -->
-            <div class="theme-preview-brand">
-              <div class="theme-preview-mark">ASW</div>
-              <div>
-                <div class="theme-preview-title">AurasenseWeb</div>
-                <div class="theme-preview-subtitle">Preview</div>
+          <div class="theme-preview-shell">
+            <aside class="theme-preview-sidebar">
+              <div class="theme-preview-brand-panel">
+                <div class="theme-preview-mark">ASW</div>
+                <div>
+                  <div class="theme-preview-title">AurasenseWeb</div>
+                  <div class="theme-preview-subtitle">{{ activePresetLabel }}</div>
+                </div>
               </div>
-            </div>
 
-            <!-- 2. 状态 Banner -->
-            <div class="theme-preview-banner">
-              <div class="theme-preview-banner-copy">
-                <strong>System Notice</strong>
-                <span>This banner demonstrates status color tokens.</span>
+              <div class="theme-preview-nav-group">
+                <div class="theme-preview-nav-group-label">Dashboard</div>
+                <div class="theme-preview-nav-link theme-preview-nav-link-active">
+                  <span class="theme-preview-nav-icon"></span>
+                  <span>Home</span>
+                  <span class="theme-preview-nav-count">3</span>
+                </div>
+                <div class="theme-preview-nav-link">
+                  <span class="theme-preview-nav-icon"></span>
+                  <span>Analytics</span>
+                </div>
               </div>
-              <div class="theme-preview-banner-actions">
-                <span class="theme-preview-pill">Info</span>
-              </div>
-            </div>
 
-            <!-- 3. 卡片 -->
-            <div class="theme-preview-card">
-              <div class="theme-preview-card-title">Card Title</div>
-              <div class="theme-preview-card-text">
-                This is a preview of how cards will look with the selected theme.
+              <div class="theme-preview-nav-group">
+                <div class="theme-preview-nav-group-label">System</div>
+                <div class="theme-preview-nav-link">
+                  <span class="theme-preview-nav-icon"></span>
+                  <span>Users</span>
+                </div>
+                <div class="theme-preview-nav-link">
+                  <span class="theme-preview-nav-icon"></span>
+                  <span>Menus</span>
+                </div>
               </div>
-              <div class="theme-preview-actions">
-                <span class="theme-preview-pill">Primary</span>
-                <span class="theme-preview-pill theme-preview-pill-success">Success</span>
-                <span class="theme-preview-pill theme-preview-pill-warning">Warning</span>
-                <span class="theme-preview-pill theme-preview-pill-danger">Danger</span>
-              </div>
-            </div>
+            </aside>
 
-            <!-- 4. 表单 -->
-            <div class="theme-preview-form">
-              <div class="theme-preview-input">Input field preview</div>
-              <div class="theme-preview-button-bar">
-                <div class="theme-preview-button theme-preview-button-secondary">Cancel</div>
-                <div class="theme-preview-button">Button Preview</div>
+            <div class="theme-preview-main">
+              <div class="theme-preview-topbar">
+                <div class="theme-preview-breadcrumb">
+                  <span>Platform</span>
+                  <span>/</span>
+                  <strong>{{ activeModeLabel }}</strong>
+                </div>
+                <div class="theme-preview-topbar-actions">
+                  <span class="theme-preview-topbar-pill">Realtime</span>
+                  <span class="theme-preview-topbar-pill theme-preview-topbar-pill-muted">4 Alerts</span>
+                </div>
               </div>
-            </div>
 
-            <!-- 5. 数据表格 -->
-            <div class="theme-preview-table-wrap">
-              <table class="theme-preview-table">
-                <thead>
-                  <tr>
-                    <th>Device</th>
-                    <th>Status</th>
-                    <th>Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>Sensor-A1</td>
-                    <td><span class="theme-preview-pill theme-preview-pill-success">Online</span></td>
-                    <td>42.0</td>
-                  </tr>
-                  <tr>
-                    <td>Sensor-B2</td>
-                    <td><span class="theme-preview-pill theme-preview-pill-warning">Warning</span></td>
-                    <td>38.5</td>
-                  </tr>
-                  <tr>
-                    <td>Sensor-C3</td>
-                    <td><span class="theme-preview-pill theme-preview-pill-danger">Offline</span></td>
-                    <td>—</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+              <div class="theme-preview-tabbar">
+                <span class="theme-preview-tab theme-preview-tab-active">Theme</span>
+                <span class="theme-preview-tab">Workbench</span>
+                <span class="theme-preview-tab">Monitor</span>
+              </div>
 
-            <!-- 6. 模态框 -->
-            <div class="theme-preview-modal">
-              <div class="theme-preview-modal-header">
-                <strong>Modal Title</strong>
-                <span class="theme-preview-modal-close">×</span>
-              </div>
-              <div class="theme-preview-modal-body">
-                This modal demonstrates surface, border and shadow tokens.
-              </div>
-              <div class="theme-preview-modal-footer">
-                <div class="theme-preview-button theme-preview-button-sm theme-preview-button-secondary">Cancel</div>
-                <div class="theme-preview-button theme-preview-button-sm">Confirm</div>
-              </div>
-            </div>
+              <div class="theme-preview-workbench">
+                <div class="theme-preview-banner">
+                  <div class="theme-preview-banner-copy">
+                    <strong>System Notice</strong>
+                    <span>This banner demonstrates status color tokens.</span>
+                  </div>
+                  <div class="theme-preview-banner-actions">
+                    <span class="theme-preview-pill">Info</span>
+                  </div>
+                </div>
 
-            <!-- 7. Toast 通知 -->
-            <div class="theme-preview-toast-group">
-              <div class="theme-preview-toast theme-preview-toast-success">
-                <span class="theme-preview-toast-dot"></span>
-                <span>Operation completed successfully</span>
-              </div>
-              <div class="theme-preview-toast theme-preview-toast-warning">
-                <span class="theme-preview-toast-dot"></span>
-                <span>Please check device connectivity</span>
-              </div>
-              <div class="theme-preview-toast theme-preview-toast-danger">
-                <span class="theme-preview-toast-dot"></span>
-                <span>Connection timeout</span>
+                <div class="theme-preview-stat-grid">
+                  <div class="theme-preview-stat-card theme-preview-stat-card-accent">
+                    <span class="theme-preview-stat-label">Active Sessions</span>
+                    <strong>1,248</strong>
+                    <span class="theme-preview-stat-note">Realtime workspace signal</span>
+                  </div>
+                  <div class="theme-preview-stat-card theme-preview-stat-card-success">
+                    <span class="theme-preview-stat-label">Online Devices</span>
+                    <strong>326</strong>
+                    <span class="theme-preview-stat-note">Stable telemetry stream</span>
+                  </div>
+                  <div class="theme-preview-stat-card theme-preview-stat-card-warning">
+                    <span class="theme-preview-stat-label">Pending Alerts</span>
+                    <strong>12</strong>
+                    <span class="theme-preview-stat-note">Need operator attention</span>
+                  </div>
+                </div>
+
+                <div class="theme-preview-content-grid">
+                  <div class="theme-preview-card">
+                    <div class="theme-preview-card-title">Workbench Signals</div>
+                    <div class="theme-preview-card-text">
+                      This area reveals how cards, buttons, tags and surface hierarchy respond to the active theme.
+                    </div>
+                    <div class="theme-preview-actions">
+                      <span class="theme-preview-pill">Primary</span>
+                      <span class="theme-preview-pill theme-preview-pill-success">Success</span>
+                      <span class="theme-preview-pill theme-preview-pill-warning">Warning</span>
+                      <span class="theme-preview-pill theme-preview-pill-danger">Danger</span>
+                    </div>
+
+                    <div class="theme-preview-form">
+                      <div class="theme-preview-input">Input field preview</div>
+                      <div class="theme-preview-button-bar">
+                        <div class="theme-preview-button theme-preview-button-secondary">Cancel</div>
+                        <div class="theme-preview-button">Button Preview</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="theme-preview-side-stack">
+                    <div class="theme-preview-table-wrap">
+                      <table class="theme-preview-table">
+                        <thead>
+                          <tr>
+                            <th>Device</th>
+                            <th>Status</th>
+                            <th>Value</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr>
+                            <td>Sensor-A1</td>
+                            <td><span class="theme-preview-pill theme-preview-pill-success">Online</span></td>
+                            <td>42.0</td>
+                          </tr>
+                          <tr>
+                            <td>Sensor-B2</td>
+                            <td><span class="theme-preview-pill theme-preview-pill-warning">Warning</span></td>
+                            <td>38.5</td>
+                          </tr>
+                          <tr>
+                            <td>Sensor-C3</td>
+                            <td><span class="theme-preview-pill theme-preview-pill-danger">Offline</span></td>
+                            <td>—</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div class="theme-preview-toast-group">
+                      <div class="theme-preview-toast theme-preview-toast-success">
+                        <span class="theme-preview-toast-dot"></span>
+                        <span>Operation completed successfully</span>
+                      </div>
+                      <div class="theme-preview-toast theme-preview-toast-warning">
+                        <span class="theme-preview-toast-dot"></span>
+                        <span>Please check device connectivity</span>
+                      </div>
+                      <div class="theme-preview-toast theme-preview-toast-danger">
+                        <span class="theme-preview-toast-dot"></span>
+                        <span>Connection timeout</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="theme-preview-modal">
+                  <div class="theme-preview-modal-header">
+                    <strong>Modal Title</strong>
+                    <span class="theme-preview-modal-close">×</span>
+                  </div>
+                  <div class="theme-preview-modal-body">
+                    This modal demonstrates surface, border and shadow tokens across different visual systems.
+                  </div>
+                  <div class="theme-preview-modal-footer">
+                    <div class="theme-preview-button theme-preview-button-sm theme-preview-button-secondary">Cancel</div>
+                    <div class="theme-preview-button theme-preview-button-sm">Confirm</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -804,50 +824,285 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-box {
+  min-width: 0;
   min-height: 400px;
-  padding: 24px;
+  max-height: min(700px, calc(100vh - 252px));
+  padding: 14px;
   border: 1px solid var(--panel-border);
   border-radius: 20px;
-  background: var(--panel-soft-bg);
+  background: var(--color-bg-page, var(--panel-soft-bg));
   box-shadow: var(--panel-shadow);
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
 }
 
-.theme-preview-inner {
+.theme-preview-shell {
   display: grid;
-  gap: 16px;
+  width: 100%;
+  grid-template-columns: 164px minmax(0, 1fr);
+  min-height: 0;
+  border: 1px solid var(--color-border-default);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--color-bg-page);
 }
 
-.theme-preview-brand {
-  display: flex;
+.theme-preview-sidebar {
+  display: grid;
+  align-content: start;
   gap: 12px;
+  padding: 12px 10px;
+  background: var(--sidebar-bg, var(--layout-sidebar-bg, #0f2234));
+  color: var(--sidebar-foreground, var(--color-text-inverse));
+  border-right: 1px solid var(--sidebar-border, rgba(255, 255, 255, 0.08));
+  box-shadow: var(--sidebar-box-shadow, none);
+}
+
+.theme-preview-brand-panel {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 8px;
   align-items: center;
+  padding: 8px;
+  border-radius: var(--brand-panel-radius, 14px);
+  background: var(--brand-panel-bg, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--brand-panel-border, transparent);
+  box-shadow: var(--brand-panel-shadow, none);
 }
 
 .theme-preview-mark {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--color-action-primary);
-  color: white;
-  font-size: 14px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: var(--brand-mark-bg, var(--color-action-primary));
+  color: var(--color-on-brand, white);
+  font-size: 13px;
   font-weight: 800;
+  border: 1px solid var(--brand-mark-border, transparent);
+  box-shadow: var(--brand-mark-shadow, none);
 }
 
 .theme-preview-title {
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-  color: var(--color-text-primary);
+  color: var(--brand-title-color, var(--color-text-primary));
 }
 
 .theme-preview-subtitle {
+  font-size: 10px;
+  color: var(--brand-subtitle-color, var(--color-text-secondary));
+}
+
+.theme-preview-nav-group {
+  display: grid;
+  gap: 6px;
+}
+
+.theme-preview-nav-group-label {
+  padding: 0 6px;
+  color: var(--nav-group-text-muted, var(--color-text-muted));
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theme-preview-nav-link {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 7px;
+  border-radius: var(--nav-link-radius, 10px);
+  border: 1px solid var(--nav-link-border, transparent);
+  background: transparent;
+  color: var(--nav-link-color, currentColor);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.theme-preview-nav-link-active {
+  background: var(--nav-link-active-bg, var(--color-action-primary-soft));
+  border-color: var(--nav-link-active-border, transparent);
+  color: var(--nav-link-active-color, var(--nav-link-color, currentColor));
+  box-shadow: var(--nav-link-active-shadow, none);
+}
+
+.theme-preview-nav-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--nav-link-icon-radius, 6px);
+  background: var(--nav-link-icon-bg, rgba(255, 255, 255, 0.08));
+  box-shadow: var(--nav-link-icon-shadow, none);
+}
+
+.theme-preview-nav-link-active .theme-preview-nav-icon {
+  background: var(--nav-link-active-icon-bg, var(--nav-link-icon-bg, rgba(255, 255, 255, 0.08)));
+  box-shadow: var(--nav-link-active-icon-shadow, none);
+}
+
+.theme-preview-nav-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--nav-count-bg, rgba(255, 255, 255, 0.08));
+  color: var(--nav-count-color, currentColor);
+  font-size: 10px;
+}
+
+.theme-preview-main {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-width: 0;
+  background: var(--color-bg-page);
+}
+
+.theme-preview-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  background: var(--layout-topbar-bg, var(--color-bg-surface));
+  border-bottom: 1px solid var(--layout-topbar-border, var(--color-border-default));
+  box-shadow: var(--layout-topbar-shadow, none);
+}
+
+.theme-preview-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--breadcrumb-color, var(--color-text-secondary));
   font-size: 12px;
+}
+
+.theme-preview-breadcrumb strong {
+  color: var(--breadcrumb-current-color, var(--color-text-primary));
+}
+
+.theme-preview-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.theme-preview-topbar-pill {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: var(--topbar-pill-bg, var(--color-bg-surface));
+  border: 1px solid var(--topbar-pill-border, var(--color-border-default));
+  box-shadow: var(--topbar-pill-shadow, none);
+  color: var(--color-text-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.theme-preview-topbar-pill-muted {
   color: var(--color-text-secondary);
 }
 
+.theme-preview-tabbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  min-height: 34px;
+  background: var(--tab-bar-bg, var(--color-bg-surface-alt));
+  border-bottom: 1px solid var(--color-border-default);
+  overflow-x: auto;
+}
+
+.theme-preview-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: var(--tab-item-radius, 9px);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.theme-preview-tab-active {
+  background: var(--tab-item-active-bg, var(--color-bg-surface));
+  color: var(--color-text-primary);
+  box-shadow: var(--tab-item-active-shadow, none);
+}
+
+.theme-preview-workbench {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 12px;
+}
+
+.theme-preview-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.theme-preview-stat-card {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border-radius: var(--workbench-widget-radius, var(--card-radius));
+  border: 1px solid var(--workbench-widget-border, var(--card-border));
+  background: var(--workbench-widget-bg, var(--card-bg));
+  box-shadow: var(--workbench-widget-shadow, var(--card-shadow));
+}
+
+.theme-preview-stat-card strong {
+  color: var(--color-text-primary);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.theme-preview-stat-label {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.theme-preview-stat-note {
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.theme-preview-stat-card-accent {
+  background: var(--surface-accent-bg, var(--workbench-widget-bg, var(--card-bg)));
+}
+
+.theme-preview-stat-card-success {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-status-success-soft) 88%, var(--color-bg-surface)) 0%, var(--workbench-widget-bg, var(--card-bg)) 100%);
+}
+
+.theme-preview-stat-card-warning {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-status-warning-soft) 88%, var(--color-bg-surface)) 0%, var(--workbench-widget-bg, var(--card-bg)) 100%);
+}
+
+.theme-preview-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.theme-preview-side-stack {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
 .theme-preview-card {
-  padding: 16px;
+  padding: 12px;
   border-radius: var(--card-radius);
   background: var(--card-bg);
   border: 1px solid var(--card-border);
@@ -855,29 +1110,29 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-card-title {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--color-text-primary);
   margin-bottom: 8px;
 }
 
 .theme-preview-card-text {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--color-text-secondary);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .theme-preview-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .theme-preview-pill {
   display: inline-flex;
-  padding: 4px 10px;
+  padding: 3px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   background: var(--color-action-primary-soft);
@@ -901,30 +1156,32 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 
 .theme-preview-form {
   display: grid;
-  gap: 10px;
+  gap: 7px;
+  margin-top: 10px;
 }
 
 .theme-preview-input {
-  padding: 10px 12px;
+  padding: 9px 11px;
   border: 1px solid var(--input-border, var(--color-border-emphasis));
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--input-bg);
   color: var(--color-text-primary);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .theme-preview-button-bar {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .theme-preview-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 14px;
-  border-radius: 10px;
-  font-size: 13px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 12px;
   font-weight: 700;
   background: var(--button-primary-bg);
   color: var(--button-primary-text);
@@ -940,8 +1197,8 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 }
 
 .theme-preview-button-sm {
-  padding: 6px 12px;
-  font-size: 12px;
+  padding: 5px 10px;
+  font-size: 11px;
 }
 
 /* ── Banner ── */
@@ -960,14 +1217,14 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .theme-preview-banner-copy strong {
   display: block;
   color: var(--color-text-primary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   margin-bottom: 2px;
 }
 
 .theme-preview-banner-copy span {
   color: var(--banner-info-text);
-  font-size: 13px;
+  font-size: 12px;
   opacity: 0.86;
 }
 
@@ -990,7 +1247,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .theme-preview-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .theme-preview-table thead th {
@@ -998,7 +1255,7 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
   border-bottom: 1px solid var(--table-header-border);
   background: var(--table-header-bg);
   color: var(--table-header-text);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1022,12 +1279,62 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 /* ── Modal ── */
 .theme-preview-modal {
   display: grid;
-  gap: 14px;
-  padding: var(--modal-padding);
+  gap: 10px;
+  padding: 12px;
   border: 1px solid var(--modal-border);
   border-radius: var(--modal-radius);
   background: var(--modal-bg);
   box-shadow: var(--modal-shadow);
+}
+
+.theme-settings-grid {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+}
+
+.theme-preview-panel {
+  min-width: 0;
+}
+
+.theme-preview-box::-webkit-scrollbar,
+.theme-preview-tabbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.theme-preview-box::-webkit-scrollbar-thumb,
+.theme-preview-tabbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-action-primary) 28%, transparent);
+}
+
+.theme-preview-box::-webkit-scrollbar-track,
+.theme-preview-tabbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (max-width: 1280px) {
+  .theme-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .theme-preview-box {
+    max-height: none;
+  }
+
+  .theme-preview-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .theme-preview-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--sidebar-border, rgba(255, 255, 255, 0.08));
+  }
+
+  .theme-preview-stat-grid,
+  .theme-preview-content-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .theme-preview-modal-header {
@@ -1271,32 +1578,6 @@ function selectPresetAndMode(presetName: string, mode: "light" | "dark") {
 .preset-mode-active {
   border-color: var(--color-action-primary);
   box-shadow: 0 0 0 2px var(--tag-active-ring);
-}
-
-.density-chip-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.density-chip {
-  min-width: 110px;
-  padding: 8px 14px;
-  border: 1px solid var(--color-border-default);
-  border-radius: 999px;
-  background: var(--color-bg-surface);
-  color: var(--color-text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-}
-
-.density-chip-active {
-  border-color: var(--color-action-primary);
-  background: var(--color-action-primary-soft);
-  color: var(--color-action-primary);
-  box-shadow: 0 0 0 3px var(--tag-active-ring);
 }
 
 .theme-inline-alert {

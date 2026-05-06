@@ -38,6 +38,9 @@ class SystemSessionSummary(SchemaBase):
 
 class SystemSessionListResponse(SchemaBase):
     items: list[SystemSessionRead]
+    total: int
+    page: int
+    page_size: int
     summary: SystemSessionSummary
 
 

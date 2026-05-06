@@ -25,7 +25,7 @@ import { useThemeContext } from "@monitor-platform/ui";
 import { fetchWorkbenchOverview } from "@/api/system/workbench";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { preset, isDark } = useThemeContext();
 
 const isIndustrialTheme = computed(() => preset.value === "industrial-blue");
@@ -72,34 +72,34 @@ const metricGradients = computed(() => {
 const metricCards = computed(() => [
   {
     key: "device-total",
-    title: "设备总数",
-    value: totalCount.value.toLocaleString("zh-CN"),
+    title: t("home.deviceMetrics.total"),
+    value: totalCount.value.toLocaleString(locale.value),
     icon: "carbon:application-web",
-    hint: "当前已纳入平台统一监测的设备规模。",
+    hint: t("home.deviceMetrics.totalHint"),
     gradient: metricGradients.value[0],
   },
   {
     key: "device-online",
-    title: "在线设备",
-    value: onlineCount.value.toLocaleString("zh-CN"),
+    title: t("home.deviceMetrics.online"),
+    value: onlineCount.value.toLocaleString(locale.value),
     icon: "carbon:checkmark-filled",
-    hint: "当前状态为在线的设备数量。",
+    hint: t("home.deviceMetrics.onlineHint"),
     gradient: metricGradients.value[1],
   },
   {
     key: "device-offline",
-    title: "离线设备",
-    value: offlineCount.value.toLocaleString("zh-CN"),
+    title: t("home.deviceMetrics.offline"),
+    value: offlineCount.value.toLocaleString(locale.value),
     icon: "carbon:dot-mark",
-    hint: "当前处于离线状态的设备数量。",
+    hint: t("home.deviceMetrics.offlineHint"),
     gradient: metricGradients.value[2],
   },
   {
     key: "device-alarm",
-    title: "报警设备",
-    value: alarmCount.value.toLocaleString("zh-CN"),
+    title: t("home.deviceMetrics.alarm"),
+    value: alarmCount.value.toLocaleString(locale.value),
     icon: "carbon:warning-alt-filled",
-    hint: "当前处于告警状态的设备数量。",
+    hint: t("home.deviceMetrics.alarmHint"),
     gradient: metricGradients.value[3],
   },
 ]);

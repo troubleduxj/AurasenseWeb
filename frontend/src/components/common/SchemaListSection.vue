@@ -41,6 +41,9 @@
         :page="page"
         :page-size="pageSize"
         :page-size-options="pageSizeOptions"
+        :total="total"
+        :remote-pagination="remotePagination"
+        :table-class="tableClass"
         @update:page="emit('update:page', $event)"
         @update:page-size="emit('update:pageSize', $event)"
       >
@@ -88,6 +91,9 @@ const props = withDefaults(
     page?: number;
     pageSize?: number;
     pageSizeOptions?: number[];
+    total?: number;
+    remotePagination?: boolean;
+    tableClass?: string;
   }>(),
   {
     loading: false,
@@ -103,6 +109,7 @@ const props = withDefaults(
     rowClassName: undefined,
     onRowClick: undefined,
     paginated: false,
+    tableClass: "",
   },
 );
 

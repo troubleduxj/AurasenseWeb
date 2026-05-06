@@ -3,7 +3,7 @@
   <BaseEmptyState v-else-if="loading" tone="info" :message="resolvedLoadingText" />
 
   <BaseTableShell>
-    <table class="data-table">
+    <table :class="['data-table', tableClass]">
       <thead>
         <tr>
           <th
@@ -89,7 +89,7 @@
     v-if="showPagination"
     :page="resolvedPage"
     :page-size="resolvedPageSize"
-    :total="rows.length"
+    :total="totalItems"
     :total-pages="totalPages"
     :start="visibleRangeStart"
     :end="visibleRangeEnd"
@@ -131,6 +131,9 @@ const props = withDefaults(
     page?: number;
     pageSize?: number;
     pageSizeOptions?: number[];
+    total?: number;
+    remotePagination?: boolean;
+    tableClass?: string;
   }>(),
   {
     loading: false,
@@ -138,6 +141,7 @@ const props = withDefaults(
     loadingText: "",
     emptyText: "",
     paginated: false,
+    tableClass: "",
   },
 );
 
@@ -155,8 +159,9 @@ const resolvedTableSettings = computed(() => tableSettings.value);
 const resolvedPageSize = computed(() =>
   Math.max(1, Math.floor(props.pageSize ?? resolvedTableSettings.value.page_size)),
 );
+const totalItems = computed(() => Math.max(0, Math.floor(props.total ?? props.rows.length)));
 const totalPages = computed(() =>
-  props.rows.length > 0 ? Math.max(1, Math.ceil(props.rows.length / resolvedPageSize.value)) : 1,
+  totalItems.value > 0 ? Math.max(1, Math.ceil(totalItems.value / resolvedPageSize.value)) : 1,
 );
 const resolvedPage = computed(() => Math.min(Math.max(1, Math.floor(props.page ?? 1)), totalPages.value));
 const resolvedPageSizeOptions = computed(
@@ -167,16 +172,28 @@ const visibleRows = computed(() => {
     return props.rows;
   }
 
+  if (props.remotePagination) {
+    return props.rows;
+  }
+
   const start = (resolvedPage.value - 1) * resolvedPageSize.value;
   return props.rows.slice(start, start + resolvedPageSize.value);
 });
 const visibleRangeStart = computed(() =>
-  props.rows.length === 0 ? 0 : (resolvedPage.value - 1) * resolvedPageSize.value + 1,
+  totalItems.value === 0 ? 0 : (resolvedPage.value - 1) * resolvedPageSize.value + 1,
 );
-const visibleRangeEnd = computed(() =>
-  props.rows.length === 0 ? 0 : Math.min(resolvedPage.value * resolvedPageSize.value, props.rows.length),
-);
-const showPagination = computed(() => props.paginated && props.rows.length > 0);
+const visibleRangeEnd = computed(() => {
+  if (totalItems.value === 0) {
+    return 0;
+  }
+
+  if (props.remotePagination) {
+    return Math.min(visibleRangeStart.value + props.rows.length - 1, totalItems.value);
+  }
+
+  return Math.min(resolvedPage.value * resolvedPageSize.value, totalItems.value);
+});
+const showPagination = computed(() => props.paginated && totalItems.value > 0);
 
 watch(
   () => [props.paginated, resolvedPage.value, totalPages.value] as const,

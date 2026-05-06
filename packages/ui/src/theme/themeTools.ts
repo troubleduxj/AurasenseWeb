@@ -1,11 +1,10 @@
-import type { DensityMode, ThemeMode, ThemePreset, ThemePresetName, ThemeTokens } from "./types";
+import type { ThemeMode, ThemePreset, ThemePresetName, ThemeTokens } from "./types";
 import { createCustomPreset, exportThemeConfig, generateTokens, importThemeConfig } from "./themeEngine";
 import { getPreset, normalizePresetName } from "./presets";
 
 export interface ThemeDraft {
   preset: ThemePresetName;
   mode: ThemeMode;
-  density?: DensityMode;
   customHue?: number | null;
   customSaturation?: number | null;
 }
@@ -18,7 +17,6 @@ export interface ImportedThemeDraft {
 }
 
 const DEFAULT_PRESET_NAME = "industrial-blue";
-const DEFAULT_DENSITY: DensityMode = "default";
 
 export function resolveThemePreset(
   presetName: ThemePresetName,
@@ -56,7 +54,7 @@ export function resolveThemeTokens(
   });
   const isDark = draft.mode === "dark" || (draft.mode === "auto" && (options?.systemIsDark ?? false));
 
-  return generateTokens(preset, isDark, draft.density ?? DEFAULT_DENSITY);
+  return generateTokens(preset, isDark);
 }
 
 export function exportThemeDraft(draft: ThemeDraft): string {

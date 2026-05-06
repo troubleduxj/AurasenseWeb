@@ -1,117 +1,113 @@
 <template>
   <DashboardPanel
-    title="平台运行监测"
-    description="围绕健康检查、就绪状态、指标出口与插件运行构建的系统底座监测面板。"
+    :title="t('dashboard.widgets.systemOperations.title')"
+    :description="t('dashboard.widgets.systemOperations.description')"
   >
     <template #actions>
       <button type="button" class="base-button base-button-ghost" :disabled="loading" @click="loadPanel">
-        {{ loading ? "刷新中..." : "刷新监测" }}
+        {{ loading ? t("dashboard.widgets.systemOperations.refreshing") : t("dashboard.widgets.systemOperations.refresh") }}
       </button>
     </template>
 
     <div class="ops-health-grid">
-      <article class="ops-health-card">
-        <div class="ops-health-card__topline">
-          <strong>服务健康</strong>
+      <section class="ops-health-strip">
+        <article class="ops-health-inline-card">
+          <strong>{{ t("dashboard.widgets.systemOperations.healthCards.health.title") }}</strong>
           <BaseStatusPill :label="healthLabel" :tone="healthTone" />
-        </div>
-        <p>基础健康检查用于确认后端服务当前是否可正常响应。</p>
-      </article>
+          <p>{{ t("dashboard.widgets.systemOperations.healthCards.health.description") }}</p>
+        </article>
 
-      <article class="ops-health-card">
-        <div class="ops-health-card__topline">
-          <strong>服务就绪</strong>
+        <article class="ops-health-inline-card">
+          <strong>{{ t("dashboard.widgets.systemOperations.healthCards.ready.title") }}</strong>
           <BaseStatusPill :label="readyLabel" :tone="readyTone" />
-        </div>
-        <p>就绪探针包含数据库连通性检查，可反映当前是否适合继续承接请求。</p>
-      </article>
+          <p>{{ t("dashboard.widgets.systemOperations.healthCards.ready.description") }}</p>
+        </article>
 
-      <article class="ops-health-card">
-        <div class="ops-health-card__topline">
-          <strong>存活状态</strong>
+        <article class="ops-health-inline-card">
+          <strong>{{ t("dashboard.widgets.systemOperations.healthCards.live.title") }}</strong>
           <BaseStatusPill :label="liveLabel" :tone="liveTone" />
-        </div>
-        <p>存活探针用于确认应用进程当前仍处于正常运行中。</p>
-      </article>
+          <p>{{ t("dashboard.widgets.systemOperations.healthCards.live.description") }}</p>
+        </article>
 
-      <article class="ops-health-card">
-        <div class="ops-health-card__topline">
-          <strong>指标出口</strong>
-          <BaseStatusPill label="Open" tone="online" />
-        </div>
-        <p class="ops-link-line">{{ metricsUrl }}</p>
-      </article>
+        <article class="ops-health-inline-card ops-health-inline-card-metrics">
+          <strong>{{ t("dashboard.widgets.systemOperations.healthCards.metrics.title") }}</strong>
+          <BaseStatusPill :label="t('dashboard.widgets.systemOperations.open')" tone="online" />
+          <a class="ops-link-line" :href="metricsUrl" target="_blank" rel="noreferrer noopener">
+            {{ metricsUrl }}
+          </a>
+        </article>
+      </section>
     </div>
 
     <div class="ops-main-grid">
       <section class="ops-list-card">
         <header class="ops-list-card__header">
-          <strong>运行状态摘要</strong>
-          <span>聚合当前底座运行关键面</span>
+          <strong>{{ t("dashboard.widgets.systemOperations.summaryTitle") }}</strong>
+          <span>{{ t("dashboard.widgets.systemOperations.summaryDescription") }}</span>
         </header>
 
         <div class="ops-row-list">
           <div class="ops-row">
-            <label>健康状态</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.health") }}</label>
             <span>{{ healthLabel }}</span>
           </div>
           <div class="ops-row">
-            <label>数据库就绪</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.database") }}</label>
             <span>{{ databaseLabel }}</span>
           </div>
           <div class="ops-row">
-            <label>启用插件</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.pluginsEnabled") }}</label>
             <span>{{ enabledPluginCount }} / {{ pluginTotalCount }}</span>
           </div>
           <div class="ops-row">
-            <label>插件异常</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.pluginAnomaly") }}</label>
             <span>{{ pluginAnomalyCount }}</span>
           </div>
           <div class="ops-row">
-            <label>任务执行</label>
-            <span>{{ taskTotalCount }} / 失败 {{ taskFailedCount }}</span>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.tasks") }}</label>
+            <span>{{ t("dashboard.widgets.systemOperations.values.tasks", { total: taskTotalCount, failed: taskFailedCount }) }}</span>
           </div>
           <div class="ops-row">
-            <label>API Key</label>
-            <span>{{ apiKeyActiveCount }} / {{ apiKeyTotalCount }} · 临期 {{ expiringApiKeyCount }}</span>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.apiKey") }}</label>
+            <span>{{ t("dashboard.widgets.systemOperations.values.apiKey", { active: apiKeyActiveCount, total: apiKeyTotalCount, expiring: expiringApiKeyCount }) }}</span>
           </div>
           <div class="ops-row">
-            <label>调度任务</label>
-            <span>{{ scheduledJobEnabledCount }} / {{ scheduledJobTotalCount }} · 异常 {{ scheduledJobErrorCount }}</span>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.scheduledJobs") }}</label>
+            <span>{{ t("dashboard.widgets.systemOperations.values.scheduledJobs", { enabled: scheduledJobEnabledCount, total: scheduledJobTotalCount, error: scheduledJobErrorCount }) }}</span>
           </div>
           <div class="ops-row">
-            <label>工作流实例</label>
-            <span>{{ workflowInstanceCount }} / 完成 {{ workflowCompletedCount }}</span>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.workflowInstances") }}</label>
+            <span>{{ t("dashboard.widgets.systemOperations.values.workflowInstances", { total: workflowInstanceCount, completed: workflowCompletedCount }) }}</span>
           </div>
           <div class="ops-row">
-            <label>未读通知</label>
-            <span>{{ unreadCount }} / 高优先级 {{ highPriorityUnreadCount }}</span>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.notifications") }}</label>
+            <span>{{ t("dashboard.widgets.systemOperations.values.notifications", { unread: unreadCount, highPriority: highPriorityUnreadCount }) }}</span>
           </div>
           <div class="ops-row">
-            <label>活动会话</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.activeSessions") }}</label>
             <span>{{ activeSessionCount }}</span>
           </div>
           <div class="ops-row">
-            <label>失败登录</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.failedLogins") }}</label>
             <span>{{ failedLoginCount }}</span>
           </div>
           <div class="ops-row">
-            <label>风险项</label>
+            <label>{{ t("dashboard.widgets.systemOperations.rows.issues") }}</label>
             <span>{{ healthIssueCount }}</span>
           </div>
         </div>
       </section>
 
       <section class="ops-highlight-card">
-        <strong>系统看板定位</strong>
-        <p>当前页面聚焦平台底座自身的运行状态，而不是设备业务数据。设备运行态势、告警分类和在线率趋势已统一归到“设备看板”。</p>
+        <strong>{{ t("dashboard.widgets.systemOperations.highlightTitle") }}</strong>
+        <p>{{ t("dashboard.widgets.systemOperations.highlightDescription") }}</p>
         <ul v-if="healthReasons.length" class="ops-health-reasons">
           <li v-for="reason in healthReasons" :key="reason">{{ reason }}</li>
         </ul>
         <div class="ops-highlight-actions">
-          <RouterLink class="ops-link" to="/platform/monitor">系统监控页</RouterLink>
-          <RouterLink class="ops-link" to="/platform/plugin">插件管理</RouterLink>
-          <RouterLink class="ops-link" to="/system/session">会话管理</RouterLink>
+          <RouterLink class="ops-link" to="/platform/monitor">{{ t("dashboard.widgets.systemOperations.links.systemMonitor") }}</RouterLink>
+          <RouterLink class="ops-link" to="/platform/plugin">{{ t("dashboard.widgets.systemOperations.links.pluginManagement") }}</RouterLink>
+          <RouterLink class="ops-link" to="/system/session">{{ t("dashboard.widgets.systemOperations.links.sessionManagement") }}</RouterLink>
         </div>
       </section>
     </div>
@@ -120,14 +116,19 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { RouterLink } from "vue-router";
 
 import { fetchHealthLive, fetchHealthReady } from "@/api/system/health";
-import { fetchWorkbenchOverview } from "@/api/system/workbench";
+import {
+  fetchWorkbenchOverview,
+  type WorkbenchOverviewHealth,
+} from "@/api/system/workbench";
 import BaseStatusPill from "@/components/common/BaseStatusPill.vue";
 import { getWorkbenchCachedData } from "@/features/workbench/cache";
 import DashboardPanel from "./DashboardPanel.vue";
 
+const { t } = useI18n();
 const loading = ref(true);
 const healthStatus = ref<"healthy" | "degraded" | "unhealthy">("healthy");
 const readyStatus = ref<"ready" | "not_ready">("ready");
@@ -155,9 +156,9 @@ const healthIssueCount = ref(0);
 const healthReasons = ref<string[]>([]);
 
 const healthLabel = computed(() => {
-  if (healthStatus.value === "unhealthy") return "异常";
-  if (healthStatus.value === "degraded") return "降级";
-  return "健康";
+  if (healthStatus.value === "unhealthy") return t("platform.diagnostic.status.unhealthy");
+  if (healthStatus.value === "degraded") return t("platform.diagnostic.status.degraded");
+  return t("platform.diagnostic.status.healthy");
 });
 const healthTone = computed(() => {
   if (healthStatus.value === "unhealthy") return "alarm";
@@ -165,13 +166,45 @@ const healthTone = computed(() => {
   return "online";
 });
 
-const readyLabel = computed(() => readyStatus.value === "ready" ? "已就绪" : "未就绪");
+const readyLabel = computed(() =>
+  readyStatus.value === "ready"
+    ? t("dashboard.widgets.systemOperations.status.ready")
+    : t("dashboard.widgets.systemOperations.status.notReady"),
+);
 const readyTone = computed(() => readyStatus.value === "ready" ? "online" : "alarm");
 
-const liveLabel = computed(() => liveStatus.value === "alive" ? "运行中" : "未知");
+const liveLabel = computed(() =>
+  liveStatus.value === "alive"
+    ? t("dashboard.widgets.systemOperations.status.alive")
+    : t("dashboard.widgets.systemOperations.status.unknown"),
+);
 const liveTone = computed(() => liveStatus.value === "alive" ? "online" : "warning");
 
-const databaseLabel = computed(() => databaseReady.value ? "连接正常" : "连接异常");
+const databaseLabel = computed(() =>
+  databaseReady.value
+    ? t("dashboard.widgets.systemOperations.status.databaseReady")
+    : t("dashboard.widgets.systemOperations.status.databaseError"),
+);
+
+function formatHealthReason(reason: WorkbenchOverviewHealth["reasons"][number]) {
+  const count = Number(reason?.count ?? 0);
+  switch (reason?.code) {
+    case "plugin_anomaly":
+      return t("home.workbench.healthReason.pluginAnomaly", { count });
+    case "failed_task":
+      return t("home.workbench.healthReason.failedTask", { count });
+    case "scheduled_job_error":
+      return t("home.workbench.healthReason.scheduledJobError", { count });
+    case "expiring_api_key":
+      return t("home.workbench.healthReason.expiringApiKey", { count });
+    case "high_priority_notification":
+      return t("home.workbench.healthReason.highPriorityNotification", { count });
+    case "failed_login":
+      return t("home.workbench.healthReason.failedLogin", { count });
+    default:
+      return "";
+  }
+}
 
 async function loadPanel() {
   loading.value = true;
@@ -203,7 +236,7 @@ async function loadPanel() {
     activeSessionCount.value = Number(overview.sessions?.active_count ?? 0);
     failedLoginCount.value = Number(overview.audit?.failed_login_count ?? 0);
     healthIssueCount.value = Number(overview.health.issue_count ?? 0);
-    healthReasons.value = overview.health.reasons ?? [];
+    healthReasons.value = (overview.health.reasons ?? []).map(formatHealthReason).filter(Boolean);
 
     readyStatus.value = ready.status;
     databaseReady.value = ready.database;
@@ -244,11 +277,15 @@ onMounted(() => {
 
 <style scoped>
 .ops-health-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  display: block;
 }
 
+.ops-health-strip {
+  display: grid;
+  gap: 12px;
+}
+
+.ops-health-inline-card,
 .ops-health-card,
 .ops-list-card,
 .ops-highlight-card {
@@ -258,6 +295,17 @@ onMounted(() => {
   border: 1px solid var(--color-border-default);
   border-radius: 16px;
   background: color-mix(in srgb, var(--panel-soft-bg) 82%, transparent);
+}
+
+.ops-health-inline-card {
+  grid-template-columns: minmax(96px, 132px) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.ops-health-inline-card-metrics {
+  grid-template-columns: minmax(96px, 132px) auto minmax(0, 1.4fr);
 }
 
 .ops-health-card__topline,
@@ -270,6 +318,7 @@ onMounted(() => {
 }
 
 .ops-health-card__topline strong,
+.ops-health-inline-card strong,
 .ops-list-card__header strong,
 .ops-highlight-card strong {
   color: var(--color-text-primary);
@@ -278,12 +327,35 @@ onMounted(() => {
 
 .ops-health-card p,
 .ops-list-card__header span,
-.ops-highlight-card p,
-.ops-link-line {
+.ops-highlight-card p {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.6;
+}
+
+.ops-health-inline-card p {
+  margin: 0;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ops-link-line {
+  display: block;
+  margin: 0;
+  color: var(--color-action-primary);
+  font-size: 12px;
+  line-height: 1.5;
+  font-family: "Consolas", "SFMono-Regular", "Liberation Mono", monospace;
+  text-decoration: none;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.ops-link-line:hover {
+  text-decoration: underline;
 }
 
 .ops-main-grid {
@@ -350,18 +422,15 @@ onMounted(() => {
 }
 
 @media (max-width: 1200px) {
-  .ops-health-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .ops-main-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 720px) {
-  .ops-health-grid {
+  .ops-health-inline-card {
     grid-template-columns: 1fr;
+    align-items: start;
   }
 }
 </style>

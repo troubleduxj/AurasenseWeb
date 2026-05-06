@@ -30,6 +30,17 @@ class _FakeModel2(UUIDPrimaryKeyMixin, Base):
     name: Mapped[str] = mapped_column(String(50), nullable=True)
 
 
+class _SensitiveModel(UUIDPrimaryKeyMixin, Base):
+    """A fake model with sensitive fields for safety defaults."""
+
+    __tablename__ = "sensitive_model_test"
+    __table_args__ = {"extend_existing": True}
+
+    name: Mapped[str] = mapped_column(String(50), nullable=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=True)
+    api_token: Mapped[str] = mapped_column(String(255), nullable=True)
+
+
 def setup_function() -> None:
     """Clear registry before each test."""
     registry = AdminRegistry()
@@ -74,6 +85,48 @@ def test_admin_config_to_dict() -> None:
     assert data["list_fields"] == ["id", "name"]
     assert data["permissions"] == ["view"]
     assert "permission_codes" in data
+
+
+def test_admin_config_excludes_sensitive_fields_by_default() -> None:
+    """Sensitive-looking fields should not leak through resource metadata."""
+    config = AdminConfig(
+        model=_SensitiveModel,
+        list_fields=["id", "name", "password_hash", "api_token"],
+        detail_fields=["id", "name", "password_hash", "api_token"],
+        form_fields=["name", "password_hash", "api_token"],
+        filter_fields=["password_hash"],
+        search_fields=["api_token"],
+        sort_fields=["password_hash"],
+    )
+    payload = config.to_dict()
+
+    assert config.get_all_field_names() == ["id", "name"]
+    assert payload["list_fields"] == ["id", "name"]
+    assert payload["detail_fields"] == ["id", "name"]
+    assert payload["form_fields"] == ["name"]
+    assert payload["filter_fields"] == []
+    assert payload["search_fields"] == []
+    assert payload["sort_fields"] == []
+    assert {field["name"] for field in payload["fields"]} == {"id", "name"}
+
+
+def test_registered_admin_resources_do_not_expose_sensitive_fields() -> None:
+    """Runtime registered admin resources should not expose sensitive fields."""
+    from app.api.v1.auto_crud import build_auto_crud_router
+    from app.platform.plugin_registry import registry as plugin_registry
+
+    AdminRegistry().clear()
+    plugin_registry.load(["monitor", "system"])
+    plugin_registry.collect_admin_configs()
+    build_auto_crud_router()
+
+    leaked_fields: list[str] = []
+    for config in AdminRegistry().all():
+        for field in config.get_all_field_names():
+            if config.is_sensitive_field(field):
+                leaked_fields.append(f"{config.model.__name__}.{field}")
+
+    assert leaked_fields == []
 
 
 # ---------------------------------------------------------------------------

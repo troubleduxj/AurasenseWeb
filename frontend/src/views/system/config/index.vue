@@ -18,24 +18,18 @@
 
     <div v-if="showSummaryCards" class="summary-strip">
       <MonitorStatCard
-        :label="t('system.config.stats.total')"
-        :value="configs.length"
-        :note="t('system.config.stats.totalNote')"
-        tone="accent"
-      />
-      <MonitorStatCard
-        :label="t('system.config.stats.enabled')"
-        :value="enabledCount"
-        :note="t('system.config.stats.enabledNote')"
-      />
-      <MonitorStatCard
-        :label="t('system.config.stats.secret')"
-        :value="secretCount"
-        :note="t('system.config.stats.secretNote')"
-        tone="warning"
+        v-for="item in summaryItems"
+        :key="item.key"
+        :label="item.label"
+        :value="item.value"
+        :note="item.note"
+        :tone="item.tone"
       />
     </div>
 
+    <div v-if="resourceRegistryError" class="state-banner state-banner-warning">
+      {{ resourceRegistryError }}
+    </div>
     <div v-if="submitSuccess" class="state-banner state-banner-success">{{ submitSuccess }}</div>
 
     <section class="page-card config-workbench">
@@ -259,6 +253,12 @@ import type { SchemaFilterField } from "@/components/common/filterSchema";
 import type { SchemaFormSection } from "@/components/common/formSchema";
 import { useCrudDialog } from "@/composables/useCrudDialog";
 import { useSummaryCardVisibility } from "@/composables/useSummaryCardVisibility";
+import {
+  buildResourceFilterFields,
+  buildResourceSummaryItems,
+} from "@/features/admin/resourceAdapters";
+import type { AdminResourceFieldMeta, AdminResourceMeta } from "@/features/admin/resourceTypes";
+import { useAdminResourceMetadata } from "@/features/admin/useAdminResourceMetadata";
 import MonitorPageHeader from "@/features/monitor/components/MonitorPageHeader.vue";
 import MonitorStatCard from "@/features/monitor/components/MonitorStatCard.vue";
 import { hasPermission } from "@/features/system/access";
@@ -361,18 +361,17 @@ const platformSettingPresets: PlatformSettingPreset[] = [
     key: "table.settings",
     title: "Table Config",
     group: "table",
-    note: "Control default page size, pagination interaction, and footer density.",
+    note: "Control default page size, pagination interaction, and footer display.",
     name: "Table Settings",
     category: "platform",
     valueType: "json",
-    description: "Controls shared table pagination, density, and footer behavior across list pages.",
+    description: "Controls shared table pagination and footer behavior across list pages.",
     sort: "90",
     value: JSON.stringify(
       {
         default: {
           page_size: 10,
           page_size_options: [10, 20, 50, 100],
-          density: "compact",
           pagination_mode: "full",
           show_total: true,
           show_page_size_selector: true,
@@ -397,7 +396,7 @@ const platformSettingPresets: PlatformSettingPreset[] = [
     name: "Filter Settings",
     category: "platform",
     valueType: "json",
-    description: "Controls shared filter bar density, advanced collapse, and action presentation.",
+    description: "Controls shared filter bar visibility, advanced collapse, and action presentation.",
     sort: "100",
     value: JSON.stringify(
       {
@@ -422,17 +421,16 @@ const platformSettingPresets: PlatformSettingPreset[] = [
     key: "layout.settings",
     title: "Shell Layout Config",
     group: "layout",
-    note: "Control sidebar default collapse, page density, and sticky header behavior.",
+    note: "Control sidebar default collapse, page padding, and sticky header behavior.",
     name: "Layout Settings",
     category: "platform",
     valueType: "json",
-    description: "Controls shell layout defaults such as sidebar collapse, sticky header, and page density.",
+    description: "Controls shell layout defaults such as sidebar collapse, sticky header, and page padding.",
     sort: "110",
     value: JSON.stringify(
       {
         sidebar_collapsed_default: false,
         header_sticky: true,
-        content_density: "compact",
         page_padding: "normal",
       },
       null,
@@ -470,6 +468,11 @@ const filterBarRef = ref<HTMLElement | null>(null);
 const platformSettingsStore = usePlatformSettingsStore();
 const showSummaryCards = useSummaryCardVisibility("system.config");
 const activeWorkbenchTab = ref<WorkbenchTabKey>("all");
+const configResource = ref<AdminResourceMeta | null>(null);
+const {
+  errorMessage: resourceRegistryError,
+  loadResources: loadAdminResources,
+} = useAdminResourceMetadata();
 
 const filters = reactive<ConfigFilterState>({
   category: "",
@@ -519,8 +522,6 @@ const isEnabledFilter = computed<boolean | null>(() => {
   return filters.enabled === "true";
 });
 
-const enabledCount = computed(() => configs.value.filter((item) => item.enabled).length);
-const secretCount = computed(() => configs.value.filter((item) => item.is_secret).length);
 const categoryOptions = computed(() =>
   Array.from(new Set(configs.value.map((item) => item.category))).sort((left, right) =>
     left.localeCompare(right, "zh-CN"),
@@ -574,33 +575,51 @@ const visibleWorkbenchCards = computed(() =>
       };
     }),
 );
+const summaryItems = computed(() =>
+  buildResourceSummaryItems(configs.value, configs.value.length, [
+    {
+      kind: "total",
+      label: t("system.config.stats.total"),
+      note: t("system.config.stats.totalNote"),
+      tone: "accent",
+    },
+    {
+      kind: "truthy-count",
+      field: "enabled",
+      label: t("system.config.stats.enabled"),
+      note: t("system.config.stats.enabledNote"),
+    },
+    {
+      kind: "truthy-count",
+      field: "is_secret",
+      label: t("system.config.stats.secret"),
+      note: t("system.config.stats.secretNote"),
+      tone: "warning",
+    },
+  ]),
+);
 
-const filterFields = computed<SchemaFilterField[]>(() => [
-  {
-    key: "keyword",
-    label: t("system.config.field.keyword"),
-    placeholder: t("system.config.placeholder.keyword"),
-  },
-  {
-    key: "category",
-    label: t("system.config.field.category"),
-    type: "select",
-    options: [
-      { label: t("common.all"), value: "" },
-      ...categoryOptions.value.map((item) => ({ label: item, value: item })),
-    ],
-  },
-  {
-    key: "enabled",
-    label: t("system.config.field.enabled"),
-    type: "select",
-    options: [
-      { label: t("common.all"), value: "" },
-      { label: t("system.config.status.enabled"), value: "true" },
-      { label: t("system.config.status.disabled"), value: "false" },
-    ],
-  },
-]);
+const filterFields = computed<SchemaFilterField[]>(() =>
+  configResource.value
+    ? buildConfigFilterFieldsFromResource(configResource.value)
+    : buildFallbackFilterFields(),
+);
+const valueTypeOptions = computed(() => {
+  const valueTypeField = getResourceField("value_type");
+  if (valueTypeField?.choices?.length) {
+    return valueTypeField.choices.map((choice) => ({
+      label: String(choice.label),
+      value: String(choice.value),
+    }));
+  }
+
+  return [
+    { label: t("system.config.valueType.string"), value: "string" },
+    { label: t("system.config.valueType.number"), value: "number" },
+    { label: t("system.config.valueType.boolean"), value: "boolean" },
+    { label: "JSON", value: "json" },
+  ];
+});
 
 const tableColumns = computed<SchemaTableColumn<SystemConfigEntry>[]>(() => [
   {
@@ -692,12 +711,7 @@ const formSections = computed<SchemaFormSection[]>(() => [
         label: t("system.config.field.valueType"),
         type: "select",
         disabled: submitting.value,
-        options: [
-          { label: t("system.config.valueType.string"), value: "string" },
-          { label: t("system.config.valueType.number"), value: "number" },
-          { label: t("system.config.valueType.boolean"), value: "boolean" },
-          { label: "JSON", value: "json" },
-        ],
+        options: valueTypeOptions.value,
       },
       {
         key: "sort",
@@ -786,6 +800,77 @@ function createEmptyForm(): ConfigFormState {
     is_system: false,
     is_secret: false,
   };
+}
+
+function buildFallbackFilterFields(): SchemaFilterField[] {
+  return [
+    {
+      key: "keyword",
+      label: t("system.config.field.keyword"),
+      placeholder: t("system.config.placeholder.keyword"),
+    },
+    {
+      key: "category",
+      label: t("system.config.field.category"),
+      type: "select",
+      options: [
+        { label: t("common.all"), value: "" },
+        ...categoryOptions.value.map((item) => ({ label: item, value: item })),
+      ],
+    },
+    {
+      key: "enabled",
+      label: t("system.config.field.enabled"),
+      type: "select",
+      options: [
+        { label: t("common.all"), value: "" },
+        { label: t("system.config.status.enabled"), value: "true" },
+        { label: t("system.config.status.disabled"), value: "false" },
+      ],
+    },
+  ];
+}
+
+function buildConfigFilterFieldsFromResource(resource: AdminResourceMeta): SchemaFilterField[] {
+  return buildResourceFilterFields(resource).map((field) => {
+    if (field.key === "q") {
+      return {
+        ...field,
+        key: "keyword",
+        label: t("system.config.field.keyword"),
+        placeholder: t("system.config.placeholder.keyword"),
+      };
+    }
+
+    if (field.key === "category") {
+      return {
+        ...field,
+        label: t("system.config.field.category"),
+        options: [
+          { label: t("common.all"), value: "" },
+          ...categoryOptions.value.map((item) => ({ label: item, value: item })),
+        ],
+      };
+    }
+
+    if (field.key === "enabled") {
+      return {
+        ...field,
+        label: t("system.config.field.enabled"),
+        options: [
+          { label: t("common.all"), value: "" },
+          { label: t("system.config.status.enabled"), value: "true" },
+          { label: t("system.config.status.disabled"), value: "false" },
+        ],
+      };
+    }
+
+    return field;
+  });
+}
+
+function getResourceField(fieldName: string): AdminResourceFieldMeta | undefined {
+  return configResource.value?.fields.find((field) => field.name === fieldName);
 }
 
 function openCreateDialog() {
@@ -990,6 +1075,30 @@ function validateForm(): boolean {
   return Object.keys(nextErrors).length === 0;
 }
 
+function isMaskedSecretPlaceholder(value: string): boolean {
+  return value === "******" || value === "********";
+}
+
+function buildUpdatePayload() {
+  const payload: Parameters<typeof updateSystemConfig>[1] = {
+    name: form.name.trim(),
+    category: form.category.trim(),
+    value: form.value,
+    value_type: form.value_type,
+    description: toOptionalString(form.description),
+    sort: toNumberInput(form.sort),
+    enabled: form.enabled,
+    is_system: form.is_system,
+    is_secret: form.is_secret,
+  };
+
+  if (form.is_secret && isMaskedSecretPlaceholder(form.value)) {
+    delete payload.value;
+  }
+
+  return payload;
+}
+
 async function loadWorkspace() {
   await runLoad(async () => {
     configs.value = await fetchSystemConfigs({
@@ -1020,17 +1129,7 @@ async function submitConfig() {
         is_secret: form.is_secret,
       }),
     update: (configId) =>
-      updateSystemConfig(configId, {
-        name: form.name.trim(),
-        category: form.category.trim(),
-        value: form.value,
-        value_type: form.value_type,
-        description: toOptionalString(form.description),
-        sort: toNumberInput(form.sort),
-        enabled: form.enabled,
-        is_system: form.is_system,
-        is_secret: form.is_secret,
-      }),
+      updateSystemConfig(configId, buildUpdatePayload()),
     onSuccess: async () => {
       fieldErrors.value = {};
       await loadWorkspace();
@@ -1044,8 +1143,18 @@ async function submitConfig() {
   });
 }
 
+async function loadConfigResource() {
+  await loadAdminResources(
+    [{ model: "SystemConfigEntry", target: configResource }],
+    {
+      missing: "配置资源元数据未注册，页面已切换为兼容模式。",
+      loadError: "配置资源元数据加载失败，页面已切换为兼容模式。",
+    },
+  );
+}
+
 onMounted(() => {
-  void loadWorkspace();
+  void Promise.all([loadConfigResource(), loadWorkspace()]);
 });
 </script>
 

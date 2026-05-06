@@ -31,7 +31,7 @@ import { computed, useSlots } from "vue";
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 
 const props = withDefaults(defineProps<{
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   linkTo?: RouteLocationRaw;

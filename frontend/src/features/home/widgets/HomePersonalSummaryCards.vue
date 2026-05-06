@@ -19,6 +19,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { Icon } from "@iconify/vue";
+import { useI18n } from "vue-i18n";
 
 import {
   loadWorkbenchFavorites,
@@ -29,9 +30,11 @@ import {
   type WorkbenchRecentVisit,
   WORKBENCH_RECENT_VISITS_UPDATED,
 } from "@/features/workbench/recentVisits";
+import { resolveWorkbenchRouteLabels } from "@/features/workbench/routeLabels";
 import { usePlatformSignalOverview } from "@/features/system/composables/usePlatformSignalOverview";
 import { useAuthStore } from "@/store/auth";
 
+const { t, locale } = useI18n();
 const authStore = useAuthStore();
 const refreshToken = ref(0);
 
@@ -48,7 +51,10 @@ const {
 const recentVisits = computed<WorkbenchRecentVisit[]>(() => {
   const token = refreshToken.value;
   void token;
-  return loadWorkbenchRecentVisits(userIdentity.value);
+  return loadWorkbenchRecentVisits(userIdentity.value).map((visit) => ({
+    ...visit,
+    ...resolveWorkbenchRouteLabels(visit.path, visit.title, visit.path),
+  }));
 });
 
 const favoriteCount = computed(() => {
@@ -64,7 +70,7 @@ const remainingRecentVisitCount = computed(() =>
 );
 const recentVisitNote = computed(() => {
   if (recentVisitCount.value === 0) {
-    return "继续浏览系统后，这里会自动记录你的访问轨迹。";
+    return t("home.personal.recentVisitsEmpty");
   }
 
   const previewText = recentVisitPreview.value.join(" / ");
@@ -78,33 +84,33 @@ const recentVisitNote = computed(() => {
 const personalCards = computed(() => [
   {
     key: "recent-visits",
-    label: "最近访问",
-    value: recentVisitCount.value.toLocaleString("zh-CN"),
+    label: t("home.personal.recentVisitsLabel"),
+    value: recentVisitCount.value.toLocaleString(locale.value),
     note: recentVisitNote.value,
     icon: "carbon:time",
     tone: "primary",
   },
   {
     key: "favorites",
-    label: "收藏入口",
-    value: favoriteCount.value.toLocaleString("zh-CN"),
-    note: favoriteCount.value > 0 ? "高频页面已经固定保留，适合作为长期快捷入口使用。" : "顶部标签页支持收藏当前页，收藏后这里会长期保留。",
+    label: t("home.personal.favoritesLabel"),
+    value: favoriteCount.value.toLocaleString(locale.value),
+    note: favoriteCount.value > 0 ? t("home.personal.favoritesReady") : t("home.personal.favoritesEmpty"),
     icon: "carbon:star",
     tone: "accent",
   },
   {
     key: "messages",
-    label: "未读消息",
-    value: unreadCount.value.toLocaleString("zh-CN"),
-    note: unreadCount.value > 0 ? "建议优先处理未读通知，避免遗漏平台提醒。" : "当前没有待处理消息，可以直接进入今天的主要工作。",
+    label: t("home.personal.unreadMessagesLabel"),
+    value: unreadCount.value.toLocaleString(locale.value),
+    note: unreadCount.value > 0 ? t("home.personal.unreadMessagesReady") : t("home.personal.unreadMessagesEmpty"),
     icon: "carbon:notification",
     tone: "warning",
   },
   {
     key: "priority",
-    label: "优先待处理",
-    value: highPriorityUnreadCount.value.toLocaleString("zh-CN"),
-    note: highPriorityUnreadCount.value > 0 ? "你当前有高优先级消息待处理，建议优先完成这些事项。" : "当前没有高优先级待处理事项，可以按自己的节奏推进工作。",
+    label: t("home.personal.priorityLabel"),
+    value: highPriorityUnreadCount.value.toLocaleString(locale.value),
+    note: highPriorityUnreadCount.value > 0 ? t("home.personal.priorityReady") : t("home.personal.priorityEmpty"),
     icon: "carbon:task",
     tone: highPriorityUnreadCount.value > 0 ? "warning" : "success",
   },

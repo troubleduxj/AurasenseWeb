@@ -3,6 +3,12 @@
 from app.models.base import Base
 from app.models.monitor import AlarmRecord, AlarmRule, Datasource, Device, DeviceField, DeviceType
 from app.models.system import (
+    AdminImportBatch,
+    AdminImportBatchEvent,
+    PlatformNotification,
+    PlatformNotificationChannelConfig,
+    PlatformNotificationDeliveryLog,
+    PlatformNotificationTemplate,
     SystemAuditLog,
     SystemConfigEntry,
     SystemDepartment,
@@ -19,11 +25,17 @@ from app.models.system import (
 __all__ = [
     "AlarmRecord",
     "AlarmRule",
+    "AdminImportBatch",
+    "AdminImportBatchEvent",
     "Base",
     "Datasource",
     "Device",
     "DeviceField",
     "DeviceType",
+    "PlatformNotification",
+    "PlatformNotificationChannelConfig",
+    "PlatformNotificationDeliveryLog",
+    "PlatformNotificationTemplate",
     "SystemAuditLog",
     "SystemConfigEntry",
     "SystemDepartment",

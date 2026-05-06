@@ -50,7 +50,10 @@ export interface WorkbenchOverviewHealth {
   status: "healthy" | "degraded" | "unhealthy";
   metrics_url: string;
   issue_count: number;
-  reasons: string[];
+  reasons: Array<{
+    code: string;
+    count: number;
+  }>;
   signals: {
     plugin_anomaly_count: number;
     failed_task_count: number;

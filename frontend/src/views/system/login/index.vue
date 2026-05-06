@@ -78,6 +78,16 @@
         <button class="primary-button login-submit" :disabled="submitting" type="submit">
           {{ submitting ? t("login.submitLoading") : t("login.submitIdle") }}
         </button>
+
+        <button
+          v-if="ssoProvider?.enabled"
+          class="secondary-button login-sso-submit"
+          :disabled="submitting || ssoSubmitting"
+          type="button"
+          @click="handleSsoSubmit"
+        >
+          {{ ssoSubmitting ? t("login.ssoLoading") : t("login.ssoIdle", { provider: ssoProvider.display_name }) }}
+        </button>
       </form>
 
       <div class="login-dev-hint">
@@ -93,7 +103,7 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 
-import { fetchPublicBranding } from "@/api/system/public";
+import { fetchPublicBranding, fetchPublicSso, type PublicSsoProvider } from "@/api/system/public";
 import { resolveFirstAccessiblePath } from "@/features/system/access";
 import { setLocale, type AppLocale } from "@/i18n";
 import { useAuthStore } from "@/store/auth";
@@ -105,6 +115,7 @@ const { t, locale } = useI18n();
 const publicSystemTitle = ref("");
 const publicSystemSubtitle = ref("");
 const publicLogoText = ref("");
+const ssoProvider = ref<PublicSsoProvider | null>(null);
 
 const localeOptions: Array<{ value: AppLocale; label: string }> = [
   { value: "zh-CN", label: "ZH" },
@@ -117,6 +128,7 @@ const form = reactive({
 });
 
 const submitting = ref(false);
+const ssoSubmitting = ref(false);
 const errorMessage = ref("");
 const sessionNotice = ref(resolveSessionNotice());
 const resolvedSystemTitle = computed(() => publicSystemTitle.value || t("brand.appName"));
@@ -131,6 +143,9 @@ function resolveRedirect(): string {
 }
 
 function resolveSessionNotice(): string {
+  if (typeof route.query.error === "string" && route.query.error) {
+    return route.query.error;
+  }
   if (route.query.reason === "session_revoked") {
     return t("login.reason.sessionRevoked");
   }
@@ -158,6 +173,14 @@ async function loadPublicBranding() {
   }
 }
 
+async function loadPublicSso() {
+  try {
+    ssoProvider.value = await fetchPublicSso();
+  } catch {
+    ssoProvider.value = null;
+  }
+}
+
 async function handleSubmit() {
   errorMessage.value = "";
   sessionNotice.value = "";
@@ -181,8 +204,21 @@ async function handleSubmit() {
   }
 }
 
+function handleSsoSubmit() {
+  if (!ssoProvider.value?.enabled) {
+    return;
+  }
+
+  errorMessage.value = "";
+  sessionNotice.value = "";
+  ssoSubmitting.value = true;
+  const search = new URLSearchParams({ redirect: resolveRedirect() });
+  window.location.assign(`${ssoProvider.value.start_path}?${search.toString()}`);
+}
+
 onMounted(() => {
   void loadPublicBranding();
+  void loadPublicSso();
 });
 
 watch(
@@ -196,22 +232,59 @@ watch(
 
 <style scoped>
 .login-shell {
+  --login-brand-panel-text: var(--color-text-inverse, #eef6ff);
+  --login-brand-panel-border: rgba(255, 255, 255, 0.72);
+  --login-brand-panel-shadow: 0 26px 70px rgba(11, 33, 52, 0.12);
+  --login-brand-panel-frame-border: rgba(236, 243, 250, 0.12);
+  --login-brand-mark-bg: linear-gradient(160deg, var(--color-action-primary) 0%, var(--color-action-primary-strong) 100%);
+  --login-brand-mark-shadow: 0 18px 40px rgba(3, 16, 28, 0.18);
+  --login-brand-lead-color: color-mix(in srgb, var(--color-text-inverse, #eef6ff) 78%, transparent);
+  --login-brand-signal-bg: rgba(255, 255, 255, 0.06);
+  --login-brand-signal-border: rgba(255, 255, 255, 0.12);
+  --login-brand-signal-text: rgba(238, 246, 255, 0.58);
+  --login-brand-panel-bg:
+    linear-gradient(
+      135deg,
+      rgba(23, 50, 75, 0.12) 0 25%,
+      transparent 25% 50%,
+      rgba(255, 255, 255, 0.05) 50% 75%,
+      transparent 75%
+    ),
+    radial-gradient(
+      circle at 78% 18%,
+      color-mix(in srgb, var(--color-action-primary) 44%, white) 0%,
+      transparent 25%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--color-action-primary-strong) 28%, var(--color-bg-surface-inverse, #0e2235)) 0%,
+      var(--color-bg-surface-inverse, #0e2235) 74%
+    );
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(380px, 460px);
   gap: 28px;
   min-height: 100vh;
   padding: 42px;
   background:
-    radial-gradient(circle at 16% 12%, rgba(72, 139, 208, 0.22), transparent 30%),
+    radial-gradient(
+      circle at 16% 12%,
+      color-mix(in srgb, var(--color-action-primary-soft) 88%, white) 0%,
+      transparent 30%
+    ),
     radial-gradient(circle at 84% 86%, rgba(23, 50, 75, 0.16), transparent 28%),
-    linear-gradient(135deg, #e8eff7 0%, #f6f9fc 54%, #dfe8f1 100%);
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-bg-page, #e6edf5) 72%, white) 0%,
+      color-mix(in srgb, var(--color-bg-page-muted, #f3f6fa) 86%, white) 54%,
+      color-mix(in srgb, var(--color-bg-page, #e6edf5) 86%, white) 100%
+    );
 }
 
 .login-brand-panel,
 .login-card {
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--login-brand-panel-border);
   border-radius: 30px;
-  box-shadow: 0 26px 70px rgba(11, 33, 52, 0.12);
+  box-shadow: var(--login-brand-panel-shadow);
 }
 
 .login-brand-panel {
@@ -222,11 +295,8 @@ watch(
   overflow: hidden;
   min-height: 620px;
   padding: 42px;
-  color: #eef6ff;
-  background:
-    linear-gradient(135deg, rgba(23, 50, 75, 0.12) 0 25%, transparent 25% 50%, rgba(255, 255, 255, 0.05) 50% 75%, transparent 75%),
-    radial-gradient(circle at 78% 18%, rgba(102, 178, 245, 0.34), transparent 25%),
-    linear-gradient(145deg, #17324b 0%, #0e2235 74%);
+  color: var(--login-brand-panel-text);
+  background: var(--login-brand-panel-bg);
   background-size: 32px 32px, auto, auto;
 }
 
@@ -234,7 +304,7 @@ watch(
   position: absolute;
   inset: 38px;
   content: "";
-  border: 1px solid rgba(236, 243, 250, 0.12);
+  border: 1px solid var(--login-brand-panel-frame-border);
   border-radius: 26px;
   pointer-events: none;
 }
@@ -248,8 +318,8 @@ watch(
   width: 76px;
   height: 76px;
   border-radius: 24px;
-  background: linear-gradient(160deg, #3c84cf 0%, #20496f 100%);
-  box-shadow: 0 18px 40px rgba(3, 16, 28, 0.18);
+  background: var(--login-brand-mark-bg);
+  box-shadow: var(--login-brand-mark-shadow);
   font-size: 25px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -258,7 +328,7 @@ watch(
 .login-eyebrow,
 .login-card-kicker {
   margin: 0 0 14px;
-  color: #7eb7ef;
+  color: color-mix(in srgb, var(--color-action-primary) 52%, white);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.16em;
@@ -276,7 +346,7 @@ watch(
 .login-lead {
   max-width: 620px;
   margin: 22px 0 0;
-  color: rgba(238, 246, 255, 0.78);
+  color: var(--login-brand-lead-color);
   font-size: 16px;
   line-height: 1.8;
 }
@@ -292,14 +362,14 @@ watch(
   display: grid;
   gap: 6px;
   padding: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--login-brand-signal-border);
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--login-brand-signal-bg);
   backdrop-filter: blur(8px);
 }
 
 .signal-card span {
-  color: rgba(238, 246, 255, 0.58);
+  color: var(--login-brand-signal-text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
@@ -314,7 +384,11 @@ watch(
   align-self: center;
   padding: 34px;
   background:
-    radial-gradient(circle at top right, rgba(63, 129, 194, 0.12), transparent 34%),
+    radial-gradient(
+      circle at top right,
+      color-mix(in srgb, var(--color-action-primary-soft) 76%, white) 0%,
+      transparent 34%
+    ),
     rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(18px);
 }
@@ -354,6 +428,11 @@ watch(
   margin-top: 2px;
 }
 
+.login-sso-submit {
+  width: 100%;
+  min-height: 44px;
+}
+
 .login-dev-hint {
   display: flex;
   justify-content: space-between;
@@ -361,9 +440,9 @@ watch(
   align-items: center;
   margin-top: 18px;
   padding: 14px 16px;
-  border: 1px solid rgba(47, 108, 174, 0.14);
+  border: 1px solid color-mix(in srgb, var(--color-action-primary) 16%, transparent);
   border-radius: 16px;
-  background: rgba(47, 108, 174, 0.07);
+  background: color-mix(in srgb, var(--color-action-primary-soft) 52%, white);
   color: var(--color-text-muted);
   font-size: 13px;
 }
@@ -371,6 +450,42 @@ watch(
 .login-dev-hint strong {
   color: var(--color-primary-strong);
   font-family: Consolas, "Courier New", monospace;
+}
+
+:global(html[data-theme="fresh"] .login-shell) {
+  --login-brand-panel-text: #24324d;
+  --login-brand-panel-border: rgba(255, 255, 255, 0.82);
+  --login-brand-panel-shadow: 0 20px 52px rgba(99, 102, 241, 0.10);
+  --login-brand-panel-frame-border: rgba(99, 102, 241, 0.10);
+  --login-brand-mark-bg: linear-gradient(160deg, #8b92ff 0%, #6366f1 100%);
+  --login-brand-mark-shadow: 0 14px 28px rgba(99, 102, 241, 0.16);
+  --login-brand-lead-color: rgba(71, 85, 105, 0.9);
+  --login-brand-signal-bg: rgba(255, 255, 255, 0.52);
+  --login-brand-signal-border: rgba(129, 140, 248, 0.12);
+  --login-brand-signal-text: rgba(99, 102, 241, 0.72);
+  --login-brand-panel-bg:
+    radial-gradient(circle at 18% 18%, rgba(199, 210, 254, 0.72) 0%, transparent 30%),
+    radial-gradient(circle at 84% 18%, rgba(224, 231, 255, 0.92) 0%, transparent 34%),
+    linear-gradient(140deg, rgba(255, 255, 255, 0.96) 0%, rgba(243, 246, 255, 0.94) 52%, rgba(237, 242, 255, 0.98) 100%);
+}
+
+:global(html[data-theme="fresh"] .login-brand-panel) {
+  backdrop-filter: blur(10px);
+}
+
+:global(html[data-theme="fresh"] .login-brand-panel::after) {
+  position: absolute;
+  inset: auto -8% 16% auto;
+  width: 42%;
+  aspect-ratio: 1;
+  content: "";
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(129, 140, 248, 0.18) 0%, rgba(129, 140, 248, 0) 72%);
+  pointer-events: none;
+}
+
+:global(html[data-theme="fresh"] .signal-card strong) {
+  color: #334155;
 }
 
 @media (max-width: 980px) {

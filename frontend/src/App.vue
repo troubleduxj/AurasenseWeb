@@ -2,41 +2,66 @@
   <div v-if="shouldWaitForPlatformSettings" class="app-boot-shell" aria-hidden="true" />
   <ThemeProvider
     v-else
-    :initial-mode="themeConfig.mode"
-    :initial-preset="themeConfig.preset"
-    :initial-density="themeConfig.density"
-    :initial-custom-hue="themeConfig.brand.hue"
-    :initial-custom-saturation="themeConfig.brand.saturation"
-    :allow-user-override="themeConfig.allow_user_override"
+    :initial-mode="resolvedTheme.mode"
+    :initial-preset="resolvedTheme.preset"
+    :initial-custom-hue="resolvedTheme.brand.hue"
+    :initial-custom-saturation="resolvedTheme.brand.saturation"
+    :allow-user-override="resolvedTheme.allow_user_override"
   >
     <router-view />
   </ThemeProvider>
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import { ThemeProvider } from "@monitor-platform/ui";
+import { fetchPublicTheme, type PublicTheme } from "@/api/system/public";
 import { useAuthStore } from "@/store/auth";
 import { usePlatformSettingsStore } from "@/store/system/platformSettings";
 
 const authStore = useAuthStore();
 const platformSettingsStore = usePlatformSettingsStore();
+const publicTheme = ref<PublicTheme | null>(null);
 
 watch(
   () => authStore.token,
   (token) => {
     if (token) {
       void platformSettingsStore.ensureLoaded();
+      return;
     }
+
+    void loadPublicTheme();
   },
   { immediate: true },
 );
 
 const themeConfig = computed(() => platformSettingsStore.theme);
+const resolvedTheme = computed(() => {
+  if (authStore.token) {
+    return themeConfig.value;
+  }
+
+  return publicTheme.value ?? themeConfig.value;
+});
 const shouldWaitForPlatformSettings = computed(
   () => Boolean(authStore.token) && !platformSettingsStore.loaded,
 );
+
+async function loadPublicTheme() {
+  try {
+    publicTheme.value = await fetchPublicTheme();
+  } catch {
+    publicTheme.value = null;
+  }
+}
+
+onMounted(() => {
+  if (!authStore.token) {
+    void loadPublicTheme();
+  }
+});
 </script>
 
 <style scoped>

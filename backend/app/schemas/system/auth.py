@@ -32,3 +32,11 @@ class LoginResponse(SchemaBase):
 class LogoutResponse(SchemaBase):
     success: bool = True
     session_id: UUID | None = None
+
+
+class SsoAuthorizationResponse(SchemaBase):
+    authorization_url: str
+
+
+class SsoCallbackResponse(SchemaBase):
+    redirect_url: str
